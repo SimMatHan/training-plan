@@ -55,10 +55,11 @@ function productionBefore(): DatabaseSync {
 describe('fase 5-migrationen', () => {
   it('bevarer rækketal, trafiklysfarver, knee-to-wall og planversioner', async () => {
     const db = productionBefore();
-    const before = snapshotBefore(db, TODAY);
-    expect(Object.values(before.lights).map((l) => l.split('/')[2])).toEqual(['grøn', 'gul', 'rød', 'ukendt']);
+    const before = snapshotBefore(db);
+    // Med den gældende regel (shared/painRules.ts): 1/2 er grøn, og en manglende morgenscore afventer.
+    expect(Object.values(before.lights).map((l) => l.split('/')[2])).toEqual(['grøn', 'gul', 'grøn', 'afventer']);
     // 0006 og de senere migrationer (kun tilføjelser) ændrer ingen eksisterende data.
-    expect(applyPending(db)).toEqual(['0006_atleter.sql', '0008_planformat.sql', '0009_mobilitetsrunder.sql', '0010_traeningslayout.sql', '0011_cast.sql', '0012_oevelsesvalg.sql', '0013_paamindelser.sql']);
+    expect(applyPending(db)).toEqual(['0006_atleter.sql', '0008_planformat.sql', '0009_mobilitetsrunder.sql', '0010_traeningslayout.sql', '0011_cast.sql', '0012_oevelsesvalg.sql', '0013_paamindelser.sql', '0014_smertegraenser.sql']);
     const after = await snapshotAfter(db, TODAY);
     expect(compareSnapshots(before, after)).toEqual([]);
 
@@ -81,7 +82,7 @@ describe('fase 5-migrationen', () => {
 
   it('oprydningen fjerner de gamle kolonner uden at ændre noget', async () => {
     const db = productionBefore();
-    const before = snapshotBefore(db, TODAY);
+    const before = snapshotBefore(db);
     applyPending(db, { cleanup: true });
     expect(compareSnapshots(before, await snapshotAfter(db, TODAY))).toEqual([]);
     const cols = (db.prepare('PRAGMA table_info(workouts)').all() as { name: string }[]).map((c) => c.name);
@@ -91,9 +92,9 @@ describe('fase 5-migrationen', () => {
 
   it('fejler højlydt ved en afvigelse', async () => {
     const db = productionBefore();
-    const before = snapshotBefore(db, TODAY);
+    const before = snapshotBefore(db);
     applyPending(db);
     db.exec(`UPDATE pain_scores SET score = 9 WHERE uuid = '${u(1)}'`);
-    expect(compareSnapshots(before, await snapshotAfter(db, TODAY))).toContainEqual(`trafiklys for træning ${u(1)}: 2/0/grøn før, 9/0/gul efter`);
+    expect(compareSnapshots(before, await snapshotAfter(db, TODAY))).toContainEqual(`trafiklys for træning ${u(1)}: 2/0/grøn før, 9/0/rød efter`);
   });
 });

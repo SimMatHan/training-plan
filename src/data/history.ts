@@ -4,8 +4,8 @@ import { assessAllPain } from '../../shared/pain';
 import { exerciseHistory, weeklySummary, type ExerciseHistoryEntry, type WeeklySummary } from '../../shared/history';
 import type { Plan } from '../../shared/plan.schema';
 import { sincePlanStart } from '../../shared/schedule';
-import { todayIso } from '../lib/dates';
 import { db } from './db';
+import { monitorsKey } from './health';
 import { useMonitors, usePlan } from './plan';
 
 /** Samme form som serverens /history/exercises (trænervisningen). */
@@ -50,9 +50,8 @@ export function useExerciseHistory(exerciseId: string): ExerciseHistoryEntry[] |
 
 /** Opsummering af planens uger op til og med `untilWeek`, nyeste først. */
 export function useWeeklySummaries(plan: Plan | undefined, untilWeek: number): WeeklySummary[] | undefined {
-  const today = todayIso();
-  const ids = useMonitors().map((m) => m.id);
-  const key = ids.join(',');
+  const monitors = useMonitors();
+  const key = monitorsKey(monitors);
   const startedAt = usePlan().active?.startedAt;
   return useLiveQuery(async () => {
     if (!plan) return undefined;
@@ -62,13 +61,13 @@ export function useWeeklySummaries(plan: Plan | undefined, untilWeek: number): W
       db.pain_scores.toArray(),
       db.schedule_overrides.toArray(),
     ]);
-    const groin = assessAllPain(workouts, scores, ids, today);
+    const groin = assessAllPain(workouts, scores, monitors);
     return plan.weeks
       .filter((w) => w.weekNo <= untilWeek)
       // En tidligere plans flytninger har samme ugenumre: kun dem fra efter planen begyndte.
       .map((w) => weeklySummary(plan, w.weekNo, workouts, sets, groin, overrides.filter((o) => sincePlanStart(o.updated_at, startedAt))))
       .reverse();
-  }, [plan, untilWeek, today, key, startedAt]);
+  }, [plan, untilWeek, key, startedAt]);
 }
 
 /**

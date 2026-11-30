@@ -109,6 +109,10 @@ interface MonitorRow {
   label: string;
   active: number;
   sort: number;
+  green_max_under: number;
+  green_max_morning: number;
+  yellow_max_under: number;
+  yellow_max_morning: number;
 }
 interface TestRow {
   id: number;
@@ -120,8 +124,17 @@ interface TestRow {
 }
 
 export async function listMonitors(db: D1Database, athleteId: number): Promise<Monitor[]> {
-  const { results } = await db.prepare('SELECT id, label, active, sort FROM monitors WHERE athlete_id = ? ORDER BY sort, id').bind(athleteId).all<MonitorRow>();
-  return results.map((r) => ({ ...r, active: r.active === 1 }));
+  const { results } = await db
+    .prepare('SELECT id, label, active, sort, green_max_under, green_max_morning, yellow_max_under, yellow_max_morning FROM monitors WHERE athlete_id = ? ORDER BY sort, id')
+    .bind(athleteId)
+    .all<MonitorRow>();
+  return results.map((r) => ({
+    id: r.id,
+    label: r.label,
+    active: r.active === 1,
+    sort: r.sort,
+    thresholds: { greenMaxUnder: r.green_max_under, greenMaxMorning: r.green_max_morning, yellowMaxUnder: r.yellow_max_under, yellowMaxMorning: r.yellow_max_morning },
+  }));
 }
 
 export async function listMobilityTests(db: D1Database, athleteId: number): Promise<MobilityTest[]> {

@@ -9,21 +9,22 @@ import { AthletePicker, useViewedAthlete } from '../components/AthletePicker';
 import { CoachNotes } from '../components/CoachNotes';
 import { GateBox } from '../components/GateBox';
 import { WeekSessions } from '../components/WeekSessions';
-import { useWorstLights } from '../data/health';
+import { useMorningTrends, useWorstLights } from '../data/health';
+import { TREND_DAYS } from '../../shared/painRules';
 import { useWeekOverrides } from '../data/schedule';
 import { statusOf, useWeekWorkouts } from '../data/workouts';
 import { effectiveSessions } from '../../shared/schedule';
 import { formatDecimal } from '../logic/numbers';
-import type { PainLight } from '../../shared/pain';
+import type { PainLight } from '../../shared/painRules';
 import type { Week } from '../../shared/plan.schema';
-import { CaretLeft, CaretRight } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight, WarningCircle } from '@phosphor-icons/react';
 import { ButtonLink } from '../ui/Button';
 import { Card } from '../ui/InsetList';
 import { Ring } from '../ui/Ring';
 import { ErrorText, Muted, Screen } from '../ui/Screen';
 import { LIGHT_TEXT, StatusDot } from '../ui/StatusLight';
 import { useCoachNotes } from '../data/notes';
-import { usePlan, type ActivePlan } from '../data/plan';
+import { useMonitors, usePlan, type ActivePlan } from '../data/plan';
 import { useRemote } from '../data/remote';
 import { formatShort, todayIso } from '../lib/dates';
 import { WeekCard } from './HistoryPage';
@@ -62,6 +63,7 @@ function WeekProgress({ week }: { week: Week }) {
   const workouts = useWeekWorkouts(week);
   const overrides = useWeekOverrides(week.weekNo);
   const groin = useWorstLights();
+  const monitors = useMonitors();
   if (!workouts) return null;
   const planned = effectiveSessions(week, overrides ?? []).filter((s) => !s.optional);
   const done = planned.filter((s) => statusOf(workouts, { week, sessionId: s.sessionId, plannedDay: s.plannedDay }).status === 'lavet').length;
@@ -87,7 +89,7 @@ function WeekProgress({ week }: { week: Week }) {
           </dd>
         </div>
         <div>
-          <dt className="text-footnote text-ink-2">Lysken</dt>
+          <dt className="text-footnote text-ink-2">{monitors.length === 1 ? monitors[0].label : 'Smerte'}</dt>
           <dd className="text-secondary">
             {counts.length === 0 ? (
               <span className="text-ink-2">Ingen målinger endnu</span>
@@ -105,6 +107,31 @@ function WeekProgress({ week }: { week: Week }) {
         </div>
       </dl>
     </Card>
+  );
+}
+
+/**
+ * Advarsel når morgenscorerne for en monitor stiger (shared/painRules.ts: de sidste 7 dage mindst 1 over de 7 før).
+ * Ikke en farve: trafiklyset pr. session er uændret, men tendensen er værd at holde øje med.
+ */
+function PainTrendWarning() {
+  const rising = useMorningTrends().filter((t) => t.trend.rising);
+  if (!rising.length) return null;
+  return (
+    <div role="status" className="-mt-7 mb-10 flex flex-col gap-2">
+      {rising.map(({ monitor, trend }) => (
+        <Card key={monitor.id} className="flex items-start gap-3 py-4">
+          <WarningCircle size={22} weight="fill" className="mt-0.5 shrink-0 text-status-yellow" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-headline">{monitor.label}: morgenscorerne stiger</p>
+            <p className="num text-secondary text-ink-2">
+              Snit {formatDecimal(trend.recent)} de sidste {TREND_DAYS} dage mod {formatDecimal(trend.before)} de {TREND_DAYS} dage før. Det er en advarsel, ikke en
+              farve: hold øje med det.
+            </p>
+          </div>
+        </Card>
+      ))}
+    </div>
   );
 }
 
@@ -126,6 +153,7 @@ function OwnWeek({ linked }: { linked: number | undefined }) {
     <Screen title={`Uge ${week.weekNo}`} subtitle={subtitle(week)} accessory={<WeekNav plan={plan} index={index} onStep={step} />}>
       <AthletePicker value={slug} />
       <WeekProgress week={week} />
+      {week.weekNo === current && <PainTrendWarning />}
       {week.focus && <Muted className="mb-3 px-1">{week.focus}</Muted>}
       <CoachNotes notes={notes} plan={plan} />
       <WeekSessions plan={plan} week={week} today={today} />

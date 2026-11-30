@@ -25,6 +25,8 @@ type Scenario = {
   yoga?: boolean;
   /** Planen med mobilitetsblokken som morgenrunde. */
   rounds?: boolean;
+  /** Stigende morgenscorer og et morgenspørgsmål (fixtures.painRising). */
+  rising?: boolean;
   viewport?: { width: number; height: number };
   run: (page: Page) => Promise<void>;
 };
@@ -317,6 +319,26 @@ const scenarios: Scenario[] = [
     },
   },
   { name: '18b-dag-i-dag', full: true, run: (p) => p.goto('/dag/2026-11-02').then(() => p.getByRole('button', { name: /^Start/ }).first().waitFor()) },
+  {
+    name: '20-morgenspoergsmaal',
+    rising: true,
+    run: async (p) => {
+      await p.goto('/');
+      const q = p.getByRole('heading', { name: 'Hvordan er venstre lyske i morges?' });
+      await q.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+      await p.evaluate('window.scrollBy(0, -80)');
+    },
+  },
+  { name: '20b-uge-tendens', rising: true, run: (p) => p.goto('/uge').then(() => p.getByText(/morgenscorerne stiger/).waitFor()) },
+  {
+    name: '20c-overvaagning',
+    run: async (p) => {
+      await p.goto('/indstillinger');
+      const h = p.getByRole('heading', { name: 'Smerte', exact: true });
+      await h.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+      await p.evaluate('window.scrollBy(0, -120)');
+    },
+  },
   { name: '10-indstillinger', full: true, run: (p) => p.goto('/indstillinger').then(() => p.getByText('Version 1').first().waitFor()) },
   { name: '11-mobilitet', run: (p) => p.goto('/mobilitet').then(() => p.getByText('Knee-to-wall').first().waitFor()) },
   {
@@ -409,7 +431,7 @@ const scenarios: Scenario[] = [
 ];
 
 let pulled = false;
-async function api(route: Route, loggedOut: boolean, yoga: boolean, rounds = false) {
+async function api(route: Route, loggedOut: boolean, yoga: boolean, rounds = false, rising = false) {
   const url = new URL(route.request().url());
   const p = url.pathname.replace(/^\/api/, '').replace(/^\/a\/simon/, '');
   const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -431,7 +453,13 @@ async function api(route: Route, loggedOut: boolean, yoga: boolean, rounds = fal
     if (url.searchParams.has('since') || pulled) return json({ changes: {}, cursor: null });
     pulled = true;
     return json({
-      changes: { workouts: f.workouts, set_logs: f.sets, exercise_notes: f.notes, pain_scores: f.pain, mobility_measurements: f.measurements },
+      changes: {
+        workouts: rising ? [...f.workouts, f.sundayRun] : f.workouts,
+        set_logs: f.sets,
+        exercise_notes: f.notes,
+        pain_scores: rising ? f.painRising : f.pain,
+        mobility_measurements: f.measurements,
+      },
       cursor: '2026-11-02T07:00:00.000Z',
     });
   }
@@ -466,7 +494,7 @@ try {
       });
       await context.clock.setFixedTime(new Date(f.NOW));
       pulled = false;
-      await context.route('**/api/**', (r) => api(r, !!s.loggedOut, !!s.yoga, !!s.rounds));
+      await context.route('**/api/**', (r) => api(r, !!s.loggedOut, !!s.yoga, !!s.rounds, !!s.rising));
       // SF Pro findes ikke på Linux: Inter er den nærmeste stedfortræder.
       await context.addInitScript({
         content: `addEventListener('DOMContentLoaded', () => {

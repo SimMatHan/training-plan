@@ -1,4 +1,5 @@
 // Brugere, atleter og overvågning, som API'et sender dem til appen. Uden zod, så frontenden kan importere typerne.
+import type { PainThresholds } from './painRules';
 
 /** ejer: alt. traener: læse og (via Claude) foreslå, men ikke logge eller godkende. */
 export type Role = 'ejer' | 'traener';
@@ -22,6 +23,8 @@ export interface Monitor {
   label: string;
   active: boolean;
   sort: number;
+  /** Trafiklysets grænser for monitoren (shared/painRules.ts). Mangler i en profil cachet før migration 0014. */
+  thresholds: PainThresholds;
 }
 
 export interface MobilityTest {

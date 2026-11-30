@@ -18,7 +18,7 @@ export const SECTIONS = {
     'overvaagning',
     'Overvågning',
     Heartbeat,
-    'Smerte-monitors får en score efter hver træning og et spørgsmål morgenen efter (trafiklys). Mobilitetstests minder dig om en ny måling efter 14 dage.',
+    'Smerte-monitors får en score efter hver træning og et spørgsmål morgenen efter (trafiklys). Grænserne står under hver monitor; Claude kan foreslå at ændre dem. Mobilitetstests minder dig om en ny måling efter 14 dage.',
   ),
   deling: section('deling', 'Deling', Users, 'En træner kan se din uge, historik og Claudes forslag og bruge Claude til at lave dit program. Kun du kan logge og godkende forslag.'),
   paamindelser: section('paamindelser', 'Påmindelser', Bell, 'En notifikation kl. 6 om morgenen på dage uden styrketræning, så du husker mobilitet. Gælder denne telefon.'),

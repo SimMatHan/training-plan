@@ -39,6 +39,8 @@ const callAs = async (slug: 'simon' | 'karo', role: 'ejer' | 'traener', name: st
   return { ...r, json, data: r.ok ? json : undefined };
 };
 const call = (name: string, args: unknown = {}) => callAs('simon', 'ejer', name, args);
+/** Standardgrænserne, som hent_profil og hent_smertetrend viser dem. */
+const STANDARD = { grønMaxUnder: 3, grønMaxMorgen: 2, gulMaxUnder: 5, gulMaxMorgen: 4 };
 
 // Enbens RDL i Styrke A, uge 9–10: 3 × 8/side.
 const RDL_REPS = '/sessions/2/slots/0/variants/2/exercises/0/dose/reps';
@@ -205,7 +207,19 @@ describe('ny plan og overvågning', () => {
 
   it('foreslaa_overvaagning tilføjer og deaktiverer monitors og tests, når det godkendes', async () => {
     const profil = (await call('hent_profil')).data;
-    expect(profil.monitors).toEqual([{ id: 1, monitor: 'Venstre lyske', aktiv: true }]);
+    expect(profil.monitors).toEqual([
+      {
+        id: 1,
+        monitor: 'Venstre lyske',
+        aktiv: true,
+        grænser: STANDARD,
+        regel: {
+          grøn: 'under højst 3/10 og morgenen efter højst 2/10',
+          gul: 'under 4–5/10 eller morgenen efter 3–4/10',
+          rød: 'under mindst 6/10, morgenen efter mindst 5/10, eller gul to sessioner i træk',
+        },
+      },
+    ]);
     const r = await call('foreslaa_overvaagning', {
       summary: 'Overvåg højre knæ',
       rationale: 'Ondt efter løb',
@@ -221,13 +235,35 @@ describe('ny plan og overvågning', () => {
     );
     await approveProposal(db, r.data.id);
     const after = (await call('hent_profil')).data;
-    expect(after.monitors).toEqual([
-      { id: 1, monitor: 'Venstre lyske', aktiv: false },
-      { id: 2, monitor: 'Højre knæ', aktiv: true },
+    expect(after.monitors.map(({ id, monitor, aktiv, grænser }: Record<string, unknown>) => ({ id, monitor, aktiv, grænser }))).toEqual([
+      { id: 1, monitor: 'Venstre lyske', aktiv: false, grænser: STANDARD },
+      { id: 2, monitor: 'Højre knæ', aktiv: true, grænser: STANDARD },
     ]);
     expect(after.mobilitetstests.map((t: { navn: string }) => t.navn)).toEqual(['Knee-to-wall', 'Sit and reach']);
     // Planen er urørt.
     expect(await listPlanVersions(db)).toHaveLength(1);
+  });
+
+  it('foreslaa_overvaagning ændrer en monitors trafiklysgrænser, først når det godkendes', async () => {
+    const r = await call('foreslaa_overvaagning', {
+      summary: 'Lysken tåler mere',
+      rationale: 'Ømhed 3 dagen efter er normalt nu',
+      aendringer: [{ handling: 'aendr_graenser', monitorId: 1, groenMaxMorgen: 3, gulMaxMorgen: 5 }],
+    });
+    expect(r.data.diff).toEqual(['Nye trafiklysgrænser for Venstre lyske: grøn morgen højst 2 → 3, gul morgen højst 4 → 5']);
+    expect((await call('hent_profil')).data.monitors[0].grænser).toEqual(STANDARD);
+    // Ugyldige og uændrede grænser afvises allerede som forslag.
+    for (const aendring of [
+      { handling: 'aendr_graenser', monitorId: 1, groenMaxUnder: 6 },
+      { handling: 'aendr_graenser', monitorId: 1, groenMaxUnder: 3 },
+      { handling: 'aendr_graenser', monitorId: 1, gulMaxMorgen: 11 },
+      { handling: 'aendr_graenser', monitorId: 99, groenMaxUnder: 2 },
+    ])
+      expect((await call('foreslaa_overvaagning', { summary: 'Forkert', rationale: 'x', aendringer: [aendring] })).error).toBe('ugyldigt-input');
+    await approveProposal(db, r.data.id);
+    expect((await call('hent_profil')).data.monitors[0].grænser).toEqual({ ...STANDARD, grønMaxMorgen: 3, gulMaxMorgen: 5 });
+    const trend = (await call('hent_smertetrend')).data.monitors[0];
+    expect(trend.grænser).toEqual({ ...STANDARD, grønMaxMorgen: 3, gulMaxMorgen: 5 });
   });
 });
 
@@ -320,9 +356,9 @@ describe('læseværktøjer', () => {
     expect((await call('hent_uge', { uge: 20 })).error).toBe('ikke-fundet');
     expect((await call('hent_uge', { uge: 99 })).error).toBe('ugyldigt-input');
     expect((await call('hent_mobilitet')).data.tests[0]).toMatchObject({ test: 'Knee-to-wall', enhed: 'cm', målinger: [{ dato: '2026-09-27', højre: 5, venstre: 7, forskel: 2 }] });
-    expect((await call('hent_smertetrend')).data.monitors).toEqual([{ id: 1, monitor: 'Venstre lyske', aktiv: true }]);
+    expect((await call('hent_smertetrend')).data.monitors).toEqual([{ id: 1, monitor: 'Venstre lyske', aktiv: true, grænser: STANDARD }]);
     // Det gamle navn virker som alias.
-    expect((await call('hent_lysketrend')).data.monitors).toEqual([{ id: 1, monitor: 'Venstre lyske', aktiv: true }]);
+    expect((await call('hent_lysketrend')).data.monitors).toEqual([{ id: 1, monitor: 'Venstre lyske', aktiv: true, grænser: STANDARD }]);
     expect((await call('hent_lob')).data).toEqual({ atlet: { slug: 'simon', navn: 'Simon' } });
   });
 
@@ -342,7 +378,8 @@ describe('skriveværktøjer', () => {
   it('log_lob opretter et løb fra Claude knyttet til ugens session', async () => {
     const r = await call('log_lob', { dato: '2026-10-07', distanceKm: 6, tid: '33:00', puls: 142, rpe: 4, smerte: [{ monitorId: 1, score: 1 }], sessionId: 'rh' });
     expect(r.data.oprettet).toMatchObject({ dato: '2026-10-07', uge: 2, session: 'RH', distanceKm: 6, tid: '33:00', tempo: '5:30/km', kilde: 'claude' });
-    expect(r.data.oprettet.smerte).toEqual([{ monitor: 'Venstre lyske', score: 1 }]);
+    // Morgenscoren mangler endnu: afventer.
+    expect(r.data.oprettet.smerte).toEqual([{ monitor: 'Venstre lyske', under: 1, lys: 'afventer' }]);
     const { changes } = await pullChanges(db, SIMON, null);
     expect(changes.workouts?.[0]).toMatchObject({ source: 'claude', planned_session_id: 'rh', type: 'løb', week_no: 2 });
     expect(changes.pain_scores?.[0]).toMatchObject({ monitor_id: 1, kind: 'under', score: 1, workout_uuid: changes.workouts?.[0].uuid });

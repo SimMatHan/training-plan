@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { morningScale, thresholdsOf } from '../../shared/painRules';
 import { getSession } from '../../shared/resolve';
 import { saveMorningScore, useDuringScores, usePendingMorningChecks } from '../data/health';
 import { useMonitors, usePlan } from '../data/plan';
@@ -7,7 +8,10 @@ import type { Workout } from '../../shared/records.schema';
 import { Card } from '../ui/InsetList';
 import { ScoreScale } from './ScoreScale';
 
-/** "Hvordan er venstre lyske i morges?" — én pr. monitor, dagen efter en træning, indtil det er besvaret. */
+/**
+ * "Hvordan er venstre lyske i morges? Ømhed og stramhed tæller med" — én pr. monitor, dagen efter en træning,
+ * indtil det er besvaret. Skalaen under spørgsmålet følger monitorens grænser (shared/painRules.ts).
+ */
 export function MorningPainCards() {
   const pending = usePendingMorningChecks();
   return (
@@ -35,6 +39,7 @@ function MorningPainCard({ monitorId, workout }: { monitorId: number; workout: W
         <h2 id={`morning-${monitorId}`} className="text-title">
           Hvordan er {label} i morges?
         </h2>
+        <p className="mt-0.5 text-body">Ømhed og stramhed tæller med.</p>
         <p className="mb-4 text-secondary text-ink-2">
           Dagen efter {session ? sessionTitle(session) : (workout.activity ?? 'træningen')}
           {during != null && (
@@ -47,6 +52,7 @@ function MorningPainCard({ monitorId, workout }: { monitorId: number; workout: W
         </p>
         <ScoreScale
           label={`${monitor.label} nu`}
+          hint={morningScale(thresholdsOf(monitor))}
           value={null}
           onChange={async (v) => {
             if (saving) return;
