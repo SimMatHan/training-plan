@@ -1,6 +1,7 @@
 // Indstillinger: konto, sikkerhed (passkeys), deling, overvågning og brugere (admin).
 import { useEffect, useState, type FormEvent } from 'react';
 import type { MobilityTest, Monitor, PasskeyInfo, Sharing, UserInfo } from '../../shared/athletes';
+import { ruleText, thresholdsOf } from '../../shared/painRules';
 import { usePlan } from '../data/plan';
 import { signOut } from '../data/session';
 import { api, athleteApi, OfflineError } from '../lib/api';
@@ -163,6 +164,17 @@ export function SharingSection() {
   );
 }
 
+/** Trafiklysets grænser for en monitor i ord. Ændres via et forslag fra Claude (foreslaa_overvaagning). */
+function MonitorRule({ monitor }: { monitor: Monitor }) {
+  const rule = ruleText(thresholdsOf(monitor));
+  return (
+    <span className="mt-0.5 block text-footnote text-ink-2">
+      <span className="font-semibold text-ink">Grøn</span> {rule.grøn}. <span className="font-semibold text-ink">Gul</span> {rule.gul}.{' '}
+      <span className="font-semibold text-ink">Rød</span> {rule.rød}.
+    </span>
+  );
+}
+
 /** Indstillinger → Overvågning: smerte-monitors og mobilitetstests. */
 export function MonitoringSection() {
   const { slug, profile, refresh } = usePlan();
@@ -202,7 +214,10 @@ export function MonitoringSection() {
       <ul className={list}>
         {profile?.monitors.map((m) => (
           <li key={m.id} className="flex min-h-12 items-center gap-3 px-4 py-1.5">
-            <span className={`flex-1 ${m.active ? 'text-row' : 'text-ink-2 line-through'}`}>{m.label}</span>
+            <span className="min-w-0 flex-1">
+              <span className={`block ${m.active ? 'text-row' : 'text-ink-2 line-through'}`}>{m.label}</span>
+              {m.active && <MonitorRule monitor={m} />}
+            </span>
             <button type="button" onClick={() => void toggle(m)} className="min-h-11 rounded-lg px-2 text-secondary font-medium text-ink-2">
               {m.active ? 'Deaktivér' : 'Aktivér'}
             </button>

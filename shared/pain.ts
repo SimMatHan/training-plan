@@ -1,15 +1,16 @@
-// Smerte-trafiklys pr. monitor (fx "Venstre lyske"). Ren logik, brugt af appen, services,
-// MCP og kalenderfeedet. Fase 5 generaliserer fase 1's lyske-trafiklys.
-//
-// Regler pr. monitor:
-//   grøn     højst 3/10 under træning OG 0/10 ("væk") næste morgen
-//   gul      over 3/10 under træning, eller ikke væk næste morgen
-//   rød      gul to sessioner i træk
-//   afventer under-scoren er ≤ 3, men morgenscoren mangler endnu
-//   ukendt   morgenscoren blev aldrig givet
+// Smerte-trafiklys pr. monitor (fx "Venstre lyske") over træningerne. Ren logik, brugt af appen, services,
+// MCP og kalenderfeedet. Selve reglen og grænserne står i shared/painRules.ts; her samles scorerne pr.
+// træning, og lyset beregnes ved læsning, så al historik altid følger den gældende regel.
+import { morningTrend, thresholdsOf, trafficLight, type MorningTrend, type PainLight, type PainThresholds } from './painRules';
 import type { PainScore, Workout } from './records.schema';
 
-export type PainLight = 'grøn' | 'gul' | 'rød' | 'afventer' | 'ukendt';
+export type { PainLight } from './painRules';
+
+/** Det reglen skal vide om en monitor: id og grænser (uden grænser gælder standardværdierne). */
+export interface PainMonitor {
+  id: number;
+  thresholds?: PainThresholds | null;
+}
 
 export interface PainAssessment {
   monitorId: number;
@@ -17,12 +18,11 @@ export interface PainAssessment {
   date: string;
   weekNo: number | null;
   plannedSessionId: string | null;
-  during: number;
+  /** Scoren under træningen; null når kun morgenscoren er givet. */
+  during: number | null;
   morning: number | null;
   light: PainLight;
 }
-
-export const GREEN_MAX_DURING = 3;
 
 export function nextDay(date: string): string {
   return new Date(Date.parse(date + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10);
@@ -45,31 +45,35 @@ export const isAssessableWorkout = (w: Workout) => !w.deleted_at && w.type !== '
 
 const byTime = (a: Workout, b: Workout) => a.date.localeCompare(b.date) || (a.started_at ?? '').localeCompare(b.started_at ?? '');
 
-/** Vurderer én monitor over alle træninger i kronologisk rækkefølge. `today` afgør om en manglende morgenscore stadig kan komme. */
-export function assessPain(workouts: Workout[], scores: PainScore[], monitorId: number, today: string): PainAssessment[] {
+/**
+ * Vurderer én monitor over alle træninger i kronologisk rækkefølge. En træning er med, når den har en score
+ * for monitoren (under eller morgen). "Gul to i træk" ser på samme monitors forrige vurderede træning.
+ */
+export function assessPain(workouts: Workout[], scores: PainScore[], monitor: PainMonitor): PainAssessment[] {
+  const t = thresholdsOf(monitor);
   const out: PainAssessment[] = [];
   for (const w of workouts.filter(isAssessableWorkout).sort(byTime)) {
-    const during = duringScore(scores, w.uuid, monitorId)?.score;
-    if (during == null) continue;
-    const morningDate = nextDay(w.date);
-    const morning = morningScore(scores, w, monitorId)?.score ?? null;
-
-    let light: PainLight;
-    if (during > GREEN_MAX_DURING || (morning !== null && morning > 0)) light = 'gul';
-    else if (morning === 0) light = 'grøn';
-    else light = today <= morningDate ? 'afventer' : 'ukendt';
-
-    const prev = out.at(-1);
-    if (light === 'gul' && prev && (prev.light === 'gul' || prev.light === 'rød')) light = 'rød';
-
-    out.push({ monitorId, workoutUuid: w.uuid, date: w.date, weekNo: w.week_no, plannedSessionId: w.planned_session_id, during, morning, light });
+    const during = duringScore(scores, w.uuid, monitor.id)?.score ?? null;
+    const morningRecord = morningScore(scores, w, monitor.id);
+    const morning = morningRecord?.score ?? null;
+    // Uden score under tæller træningen kun, når en morgenscore er knyttet direkte til den (så en løbetur fra
+    // Strava uden scorer ikke får "ukendt" for en morgenscore, der hørte til gårsdagens styrke).
+    if (during === null && morningRecord?.workout_uuid !== w.uuid) continue;
+    const light = trafficLight({ under: during, morning }, t, out.at(-1)?.light);
+    out.push({ monitorId: monitor.id, workoutUuid: w.uuid, date: w.date, weekNo: w.week_no, plannedSessionId: w.planned_session_id, during, morning, light });
   }
   return out;
 }
 
 /** Alle monitors' vurderinger samlet. */
-export const assessAllPain = (workouts: Workout[], scores: PainScore[], monitorIds: number[], today: string) =>
-  monitorIds.flatMap((id) => assessPain(workouts, scores, id, today));
+export const assessAllPain = (workouts: Workout[], scores: PainScore[], monitors: PainMonitor[]) => monitors.flatMap((m) => assessPain(workouts, scores, m));
+
+/** Tendensen i en monitors morgenscorer (shared/painRules.ts): de sidste 7 dage mod de 7 før. */
+export const morningTrendFor = (scores: PainScore[], monitorId: number, today: string): MorningTrend =>
+  morningTrend(
+    scores.filter((s) => live(s) && s.kind === 'morgen' && s.monitor_id === monitorId),
+    today,
+  );
 
 const SEVERITY: Record<PainLight, number> = { grøn: 0, afventer: 1, ukendt: 2, gul: 3, rød: 4 };
 

@@ -1,11 +1,12 @@
 // Claudes forslag. Tre slags:
 //   patch          JSON Patch mod den aktive planversion
 //   ny-plan        en komplet plan (atletens første plan eller en ny blok)
-//   overvaagning   tilføj/deaktivér monitors og mobilitetstests
+//   overvaagning   tilføj/deaktivér monitors og mobilitetstests, eller ændr en monitors trafiklysgrænser
 // Et forslag valideres ved oprettelse og igen ved godkendelse, og det bliver aldrig aktivt af
 // sig selv: kun approveProposal (kaldt fra appen af atleten selv) ændrer noget. Alt er pr. atlet.
 import { z } from 'zod';
 import { applyPatch, JsonPatch, PatchError } from '../../shared/jsonPatch';
+import { thresholdsOf, thresholdsProblem, type PainThresholds } from '../../shared/painRules';
 import { describePlanChange, formatWeekList } from '../../shared/planDiff';
 import { PlanSchema, type Plan } from '../../shared/plan.schema';
 import { planEndDate } from '../../shared/resolve';
@@ -30,9 +31,19 @@ export type ProposalInput = z.infer<typeof ProposalInput>;
 export const NewPlanInput = z.object({ summary: Summary, rationale: Rationale, plan: z.unknown() });
 export type NewPlanInput = z.infer<typeof NewPlanInput>;
 
+const Grænse = z.int().min(0).max(10);
+
 export const MonitoringChange = z.discriminatedUnion('handling', [
   z.object({ handling: z.literal('tilfoej_monitor'), label: z.string().trim().min(1).max(40) }),
   z.object({ handling: z.literal('deaktiver_monitor'), monitorId: z.int().min(1) }),
+  z.object({
+    handling: z.literal('aendr_graenser'),
+    monitorId: z.int().min(1),
+    groenMaxUnder: Grænse.optional().describe('Højeste score under træning, der stadig er grøn'),
+    groenMaxMorgen: Grænse.optional().describe('Højeste score morgenen efter, der stadig er grøn'),
+    gulMaxUnder: Grænse.optional().describe('Højeste score under træning, der stadig er gul (over er rød)'),
+    gulMaxMorgen: Grænse.optional().describe('Højeste score morgenen efter, der stadig er gul (over er rød)'),
+  }),
   z.object({
     handling: z.literal('tilfoej_test'),
     navn: z.string().trim().min(1).max(40),
@@ -167,10 +178,37 @@ export async function validateNewPlan(db: D1Database, athleteId: number, raw: un
   return { plan, diff: [...intro, `Ændringer i forhold til version ${active.meta.version}:`, ...describePlanChange(active.plan, plan)] };
 }
 
+type ThresholdChange = Extract<MonitoringChange, { handling: 'aendr_graenser' }>;
+
+const THRESHOLD_FIELDS: [keyof PainThresholds, keyof Omit<ThresholdChange, 'handling' | 'monitorId'>, string][] = [
+  ['greenMaxUnder', 'groenMaxUnder', 'grøn under'],
+  ['greenMaxMorning', 'groenMaxMorgen', 'grøn morgen'],
+  ['yellowMaxUnder', 'gulMaxUnder', 'gul under'],
+  ['yellowMaxMorning', 'gulMaxMorgen', 'gul morgen'],
+];
+
+/** Monitorens nye grænser: de nuværende med forslagets felter lagt ovenpå. Fejler, hvis de ikke er gyldige. */
+function mergedThresholds(current: PainThresholds, c: ThresholdChange): PainThresholds {
+  const next = { ...current };
+  for (const [key, field] of THRESHOLD_FIELDS) if (c[field] !== undefined) next[key] = c[field]!;
+  const problem = thresholdsProblem(next);
+  if (problem) throw new ValidationError(problem);
+  return next;
+}
+
 async function describeMonitoring(db: D1Database, athleteId: number, changes: MonitoringChange[]): Promise<string[]> {
   const [monitors, tests] = await Promise.all([listMonitors(db, athleteId), listMobilityTests(db, athleteId)]);
   return changes.map((c) => {
     switch (c.handling) {
+      case 'aendr_graenser': {
+        const m = monitors.find((x) => x.id === c.monitorId);
+        if (!m) throw new ValidationError(`Ukendt monitor: ${c.monitorId}. Brug hent_profil`);
+        const current = thresholdsOf(m);
+        const next = mergedThresholds(current, c);
+        const changed = THRESHOLD_FIELDS.filter(([key]) => next[key] !== current[key]).map(([key, , label]) => `${label} højst ${current[key]} → ${next[key]}`);
+        if (!changed.length) throw new ValidationError(`Grænserne for ${m.label} er uændrede`);
+        return `Nye trafiklysgrænser for ${m.label}: ${changed.join(', ')}`;
+      }
       case 'tilfoej_monitor':
         return `Ny smerteovervågning: ${c.label}`;
       case 'deaktiver_monitor': {
@@ -326,7 +364,8 @@ async function activateNewVersion(db: D1Database, athleteId: number, row: Propos
 }
 
 async function applyMonitoring(db: D1Database, athleteId: number, row: ProposalRow, changes: MonitoringChange[], now: string) {
-  await describeMonitoring(db, athleteId, changes); // id'erne skal stadig tilhøre atleten
+  await describeMonitoring(db, athleteId, changes); // id'erne skal stadig tilhøre atleten, og grænserne være gyldige
+  const monitors = await listMonitors(db, athleteId);
   const statements = changes.map((c) => {
     switch (c.handling) {
       case 'tilfoej_monitor':
@@ -335,6 +374,13 @@ async function applyMonitoring(db: D1Database, athleteId: number, row: ProposalR
           .bind(athleteId, c.label, athleteId);
       case 'deaktiver_monitor':
         return db.prepare('UPDATE monitors SET active = 0 WHERE id = ? AND athlete_id = ?').bind(c.monitorId, athleteId);
+      case 'aendr_graenser': {
+        // Lægges oven på grænserne, som de er nu (de kan være ændret, siden forslaget blev lavet).
+        const t = mergedThresholds(thresholdsOf(monitors.find((m) => m.id === c.monitorId)), c);
+        return db
+          .prepare('UPDATE monitors SET green_max_under = ?, green_max_morning = ?, yellow_max_under = ?, yellow_max_morning = ? WHERE id = ? AND athlete_id = ?')
+          .bind(t.greenMaxUnder, t.greenMaxMorning, t.yellowMaxUnder, t.yellowMaxMorning, c.monitorId, athleteId);
+      }
       case 'tilfoej_test':
         return db
           .prepare('INSERT INTO mobility_tests (athlete_id, name, unit, per_side, active, instructions) VALUES (?, ?, ?, ?, 1, ?)')

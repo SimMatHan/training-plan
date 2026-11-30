@@ -3,6 +3,7 @@
 import planJson from '../../plan/plan.v1.json' with { type: 'json' };
 import type { Me, Profile, Sharing, PasskeyInfo } from '../../shared/athletes';
 import type { CalendarInfo } from '../../shared/calendar';
+import { DEFAULT_THRESHOLDS } from '../../shared/painRules';
 import { PlanSchema, type Exercise } from '../../shared/plan.schema';
 import type { McpAuditEntry } from '../../shared/proposals';
 import type { ExerciseNote, MobilityMeasurement, PainScore, PlanVersionMeta, SetLog, Workout } from '../../shared/records.schema';
@@ -25,7 +26,7 @@ export const meta: PlanVersionMeta = { id: 1, version: 1, created_at: '2026-10-0
 export const profile: Profile = {
   athlete: { slug: 'simon', name: 'Simon', thresholdHr: 172 },
   role: 'ejer',
-  monitors: [{ id: 1, label: 'Venstre lyske', active: true, sort: 1 }],
+  monitors: [{ id: 1, label: 'Venstre lyske', active: true, sort: 1, thresholds: DEFAULT_THRESHOLDS }],
   mobilityTests: [{ id: 1, name: 'Knee-to-wall', unit: 'cm', per_side: true, active: true, instructions: 'Stå med tæerne mod væggen og før knæet frem.' }],
 };
 
@@ -123,6 +124,16 @@ for (const week of plan.weeks.filter((w) => w.weekNo <= 5)) {
     }
   }
 }
+
+/**
+ * Variant til screenshots af smertetendensen: morgenscorerne i uge 5 er 2 (stadig grønne, men stigende mod 0 ugen før),
+ * og et løb søndag venter på morgenspørgsmålet mandag.
+ */
+export const sundayRun = workout({ date: '2026-11-01', type: 'løb', activity: 'Løb', rpe: 4, distance_km: 5, duration_sec: 1680, avg_hr: 141 });
+export const painRising: PainScore[] = [
+  ...pain.map((p) => (p.kind === 'morgen' && p.date >= '2026-10-27' ? { ...p, score: 2 } : p)),
+  { uuid: uuid(), updated_at: sundayRun.updated_at, deleted_at: null, monitor_id: 1, workout_uuid: sundayRun.uuid, date: sundayRun.date, kind: 'under', score: 2 },
+];
 
 export const measurements: MobilityMeasurement[] = [
   ['2026-09-27', 5, 7],

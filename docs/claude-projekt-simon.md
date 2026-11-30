@@ -63,12 +63,16 @@ træning i min egen app, Træningsnav, og du har adgang til den gennem connector
 
 ## Reglerne i appen (dem du skal regne med)
 
-- **Smerte-trafiklys pr. monitor** (fx "Venstre lyske"): **grøn** = højst 3/10 under træning og 0/10 næste morgen;
-  **gul** = over 3/10 under, eller ikke væk næste morgen; **rød** = gul to sessioner i træk; **afventer** = morgenscoren
-  mangler. Handling: grøn → fortsæt og progressér; gul → ét trin tilbage i den øvelse eller det løb; rød → stop, nogen
-  skal se på det.
+- **Smerte-trafiklys pr. monitor og pr. session** (fx "Venstre lyske"). Grænserne står pr. monitor i `hent_profil`;
+  standard: **grøn** = under højst 3/10 og morgenen efter højst 2/10 (ømhed og stramhed på 1–2 dagen efter er forventet
+  i en genopbygning); **gul** = under 4–5/10 eller morgenen efter 3–4/10; **rød** = under mindst 6/10, morgenen efter
+  mindst 5/10, eller gul to sessioner i træk; **afventer** = morgenscoren mangler; **ukendt** = scoren under træning
+  mangler. **Tendens "stigende"** (i `hent_status`) er en advarsel, ikke en farve: morgenscorernes snit de sidste 7 dage
+  er mindst 1 over de 7 dage før. Handling: grøn → fortsæt og progressér; gul → ét trin tilbage i den øvelse eller det
+  løb; rød → stop, nogen skal se på det. Grænserne kan ændres med `foreslaa_overvaagning` (`aendr_graenser`), som jeg
+  godkender i appen.
 - **Porte og regler i planen** (fx "kun videre til næste fase med grønt lys"): står i `hent_plan` under `port` og
-  `trafiklysregler`. Følg dem; en gentaget eller forskudt uge laves som en ny planversion.
+  `trafiklys` (handlingerne; signalet kommer altid fra monitorens grænser). Følg dem; en gentaget eller forskudt uge laves som en ny planversion.
 - **Klar til mere vægt:** når alle planlagte sæt sidste gang ramte toppen af rep-intervallet, og RPE var logget og ≤
   planens mål. Appen hæver aldrig selv vægten; det gør jeg.
 - **Mobilitet:** planens mobilitetsblok køres dagligt (opvarmning på træningsdage, alene på andre) og skal altid have

@@ -2,7 +2,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { MobilityTest } from '../../shared/athletes';
 import { mobilityTrend, type MobilityPoint } from '../../shared/mobility';
-import { assessAllPain, pendingMorningChecks, worstByWorkout, type PainAssessment } from '../../shared/pain';
+import type { Monitor } from '../../shared/athletes';
+import { assessAllPain, morningTrendFor, pendingMorningChecks, worstByWorkout, type PainAssessment, type PainMonitor } from '../../shared/pain';
+import { thresholdsOf, type MorningTrend } from '../../shared/painRules';
 import type { PainScore, Workout } from '../../shared/records.schema';
 import { todayIso } from '../lib/dates';
 import { deterministicUuid } from '../logic/uuid';
@@ -10,20 +12,39 @@ import { db } from './db';
 import { useMonitors } from './plan';
 import { newUuid, saveRecord, upsertRecord } from './records';
 
-/** Alle vurderinger for de aktive monitors. */
+/** Nøgle for monitors og deres grænser, så vurderingerne regnes om, når grænserne ændres. */
+export const monitorsKey = (monitors: PainMonitor[]) => JSON.stringify(monitors.map((m) => [m.id, thresholdsOf(m)]));
+
+/** Alle vurderinger for de aktive monitors, med hver monitors grænser. */
 export function usePainAssessments(): PainAssessment[] {
-  const today = todayIso();
-  const ids = useMonitors().map((m) => m.id);
-  const key = ids.join(',');
+  const monitors = useMonitors();
+  const key = monitorsKey(monitors);
   return useLiveQuery(
     async () => {
       const [workouts, scores] = await Promise.all([db.workouts.toArray(), db.pain_scores.toArray()]);
-      return assessAllPain(workouts, scores, ids, today);
+      return assessAllPain(workouts, scores, monitors);
+    },
+    [key],
+    [],
+  );
+}
+
+/** Tendensen i morgenscorerne pr. aktiv monitor (de sidste 7 dage mod de 7 før). */
+export function useMorningTrends(): { monitor: Monitor; trend: MorningTrend }[] {
+  const today = todayIso();
+  const monitors = useMonitors();
+  const key = monitors.map((m) => m.id).join(',');
+  return useLiveQuery(
+    async () => {
+      const scores = await db.pain_scores.where('date').aboveOrEqual(addDaysIso(today, -13)).toArray();
+      return monitors.map((monitor) => ({ monitor, trend: morningTrendFor(scores, monitor.id, today) }));
     },
     [today, key],
     [],
   );
 }
+
+const addDaysIso = (iso: string, n: number) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Det værste trafiklys pr. træning på tværs af monitors, slået op på workout-uuid. */
 export function useWorstLights(): Map<string, PainAssessment> {

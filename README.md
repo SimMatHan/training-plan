@@ -460,18 +460,18 @@ Projektinstruktionerne ligger i [`docs/claude-projekt-simon.md`](docs/claude-pro
 
 | Værktøj | Hvad |
 |---|---|
-| `hent_status` | Dato, uge X af N, fase, dagens og ugens sessioner med status, trafiklys pr. monitor de sidste 7 dage, dage siden måling pr. mobilitetstest, ventende forslag. Uden plan: en henvisning til `foreslaa_ny_plan` |
-| `hent_profil` | Navn, tærskelpuls, monitors og mobilitetstests (med id), aktiv planversion og periode, og hvem der har adgang med hvilken rolle |
+| `hent_status` | Dato, uge X af N, fase, dagens og ugens sessioner med status, trafiklys pr. monitor de sidste 7 dage med tendens (`stigende`) og morgensnit, dage siden måling pr. mobilitetstest, ventende forslag. Uden plan: en henvisning til `foreslaa_ny_plan` |
+| `hent_profil` | Navn, tærskelpuls, monitors med trafiklysets grænser og reglen i ord, mobilitetstests (med id), aktiv planversion og periode, og hvem der har adgang med hvilken rolle |
 | `hent_plan` | Aktiv (eller angivet) planversion kompakt, med JSON Pointer-stier. `sti` giver rå JSON til patches |
 | `hent_uge` | Planlagt vs. lavet, volumen pr. øvelse, løbe-km, trafiklys, smerte, noter |
 | `hent_ovelseshistorik` | Hver gang en øvelse er logget: sæt, RPE, note, "Klar til mere vægt" |
 | `list_ovelser` | Alle `exerciseId` med navn |
-| `hent_smertetrend` | Pr. monitor: score under og morgenen efter pr. træning med trafiklys. `hent_lysketrend` er et alias i én version mere |
+| `hent_smertetrend` | Pr. monitor: grænser, tendens og score under og morgenen efter pr. træning med trafiklys (beregnet ved hvert kald). `hent_lysketrend` er et alias i én version mere |
 | `hent_mobilitet` | Målinger pr. mobilitetstest; for tests pr. side også forskel venstre − højre |
 | `hent_lob` | Løb med distance, tid, tempo, puls, RPE, smerte, note |
 | `foreslaa_planaendring` | JSON Patch mod aktiv version → gemmes som `afventer`. Uden aktiv plan: fejl der henviser til `foreslaa_ny_plan` |
 | `foreslaa_ny_plan` | En komplet plan (første plan eller ny blok), valideret mod plan-skemaet → forslag |
-| `foreslaa_overvaagning` | Tilføj/deaktivér en monitor eller mobilitetstest → forslag |
+| `foreslaa_overvaagning` | Tilføj/deaktivér en monitor eller mobilitetstest, eller ændr en monitors trafiklysgrænser (`aendr_graenser`) → forslag |
 | `list_yogastillinger` | Katalog over yogastillinger (med figur i appen) og hvilke områder de gør mere mobile |
 | `foreslaa_yogarutine` | Yogarutine som session i planen: `minutter`, `omraader`, `gangePrUge` (eller `dage`), evt. egne `stillinger` → patch-forslag. Mobilitetstestene giver områder og ekstra tid på den stramme side |
 | `log_lob` | Opretter et løb med `source = 'claude'` og evt. smerte pr. monitor. Kræver rollen ejer |
@@ -735,16 +735,28 @@ Trænervisningen har samme fane (hentet fra serveren, én forespørgsel pr. øve
 
 ### Smerte-trafiklys (pr. monitor)
 
-Fase 1's lyske-trafiklys gælder nu pr. monitor (`monitors`, fx "Venstre lyske"); scorerne ligger i `pain_scores`
-(`kind = 'under'` pr. træning, `'morgen'` morgenen efter). Reglerne ligger i `shared/pain.ts` og bruges af appen,
-services, MCP og kalenderfeedet:
+Trafiklyset gælder pr. monitor (`monitors`, fx "Venstre lyske") og pr. session; scorerne ligger i `pain_scores`
+(`kind = 'under'` pr. træning, `'morgen'` morgenen efter). Reglen står ét sted, `shared/painRules.ts` (`trafficLight`,
+`morningTrend`), og bruges af appen, services, MCP og kalenderfeedet. Grænserne gemmes pr. monitor (migration `0014`:
+`green_max_under`, `green_max_morning`, `yellow_max_under`, `yellow_max_morning`, standard 3, 2, 5 og 4):
 
-- **Grøn:** højst 3/10 under træning og 0/10 næste morgen.
-- **Gul:** over 3/10 under træning, eller ikke væk næste morgen.
-- **Rød:** gul to sessioner i træk.
-- **Afventer:** morgenscoren mangler endnu. Den spørges dagen efter, første gang appen åbnes (ét spørgsmål pr. monitor).
+- **Grøn:** under højst 3/10 **og** morgenen efter højst 2/10. Ømhed og stramhed på 1–2 dagen efter er forventet.
+- **Gul:** under 4–5/10 **eller** morgenen efter 3–4/10.
+- **Rød:** under mindst 6/10, morgenen efter mindst 5/10, **eller** gul to sessioner i træk for samme monitor.
+- **Afventer:** morgenscoren mangler. **Ukendt:** scoren under træning mangler. En kendt score i det gule eller røde
+  område afgør farven, selv om den anden mangler.
+- **Tendens** (en advarsel, ikke en farve): "stigende", når gennemsnittet af morgenscorerne de sidste 7 dage er mindst 1
+  højere end i de 7 dage før. Vises på **Uge** (i den aktuelle uge) og i `hent_status`.
+- **Handling:** grøn → fortsæt og progressér; gul → ét trin tilbage; rød → stop, nogen skal se på det.
 
-En session kan ikke afsluttes uden en score for hver aktiv monitor. Ugeprikker og status viser det værste lys pr. træning.
+Farven gemmes ingen steder: den beregnes ved læsning ud fra scorerne og monitorens grænser, så al historik altid vises
+efter den gældende regel. Grænserne står under **Indstillinger → Overvågning** og ændres med et forslag fra Claude
+(`foreslaa_overvaagning`, handlingen `aendr_graenser`), som godkendes i appen.
+
+Morgenspørgsmålet ("Hvordan er venstre lyske i morges? Ømhed og stramhed tæller med.") kommer dagen efter, første gang
+appen åbnes (ét pr. monitor), med skalaen fra monitorens grænser under: 0–2 normal ømhed · 3–4 mere end normalt · 5+
+smerte. En session kan ikke afsluttes uden en score for hver aktiv monitor. Ugeprikker og status viser det værste lys pr.
+træning.
 
 ### Yoga og TV
 

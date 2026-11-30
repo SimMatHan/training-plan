@@ -12,7 +12,7 @@ import { createSeededD1 } from './d1';
 // Atleten simon (id 1).
 const pushChanges = (d: D1Database, changes: Parameters<typeof push>[2]) => push(d, 1, changes);
 const pullChanges = (d: D1Database, since: string | null, now?: Date) => pull(d, 1, since, now);
-const getWeeklySummary = (d: D1Database, weekNo: number, asOf?: string) => summary(d, 1, weekNo, asOf);
+const getWeeklySummary = (d: D1Database, weekNo: number) => summary(d, 1, weekNo);
 const getWeek = (d: D1Database, weekNo: number) => week(d, 1, weekNo);
 
 const plan = PlanSchema.parse(planJson);
@@ -54,7 +54,7 @@ describe('flytning og aktiviteter i D1', () => {
       ['rehab-b', '2026-10-08'],
       ['ct', '2026-10-10'],
     ]);
-    expect((await getWeeklySummary(db, 2, '2026-10-12')).sessions.find((s) => s.sessionId === 'rh')).toMatchObject({ day: 2, plannedDay: 3 });
+    expect((await getWeeklySummary(db, 2)).sessions.find((s) => s.sessionId === 'rh')).toMatchObject({ day: 2, plannedDay: 3 });
     const { changes } = await pullChanges(db, null, new Date('2026-10-12T00:00:00Z'));
     expect(changes.schedule_overrides).toHaveLength(1);
   });
@@ -84,7 +84,7 @@ describe('flytning og aktiviteter i D1', () => {
       ],
       pain_scores: [{ uuid: '50000000-0000-4000-8000-0000000000ab', monitor_id: 1, workout_uuid: '50000000-0000-4000-8000-0000000000aa', date: '2026-10-09', kind: 'under', score: 4, updated_at: ts }],
     });
-    const w = await getWeeklySummary(db, 2, '2026-10-12');
+    const w = await getWeeklySummary(db, 2);
     expect(w.extras).toEqual([{ workoutUuid: '50000000-0000-4000-8000-0000000000aa', date: '2026-10-09', name: 'Padel', durationSec: 5400, light: 'gul' }]);
     // Aktiviteten tæller ikke som en planlagt session.
     expect(w.done).toBe(0);
@@ -165,7 +165,7 @@ describe('sprunget over', () => {
         },
       ],
     });
-    const w = await getWeeklySummary(db, 2, '2026-10-12');
+    const w = await getWeeklySummary(db, 2);
     expect(w.sessions.find((s) => s.sessionId === 'rehab-b')).toMatchObject({ status: 'sprunget-over', skipReason: 'Lyske/smerte' });
     expect(w).toMatchObject({ done: 0, skipped: 1, lights: [] });
     const { changes } = await pullChanges(db, null, new Date('2026-10-12T00:00:00Z'));

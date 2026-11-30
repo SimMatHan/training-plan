@@ -12,7 +12,8 @@ import { formatDuration, formatPace } from '../../shared/pace';
 import { IsoDate, Slug, type Dose, type Plan, type Session, type WeekRange } from '../../shared/plan.schema';
 import { formatWeekList } from '../../shared/planDiff';
 import { readyForMoreWeight, findPlannedDose } from '../../shared/progression';
-import type { PainScore, Workout } from '../../shared/records.schema';
+import { ACTION, ruleSummary, ruleText, thresholdsOf, type PainLight, type PainThresholds } from '../../shared/painRules';
+import type { Workout } from '../../shared/records.schema';
 import { dateOfDay, formatDose, formatIntensity, getExercise, getSession, planEndDate, weekForDate } from '../../shared/resolve';
 import { getAt, JsonPatch, PatchError } from '../../shared/jsonPatch';
 import { assignToOccurrences, inPlanWeek, isRepeated, occurrenceKey } from '../../shared/schedule';
@@ -20,7 +21,7 @@ import { getSharing, listMobilityTests, listMonitors, type Athlete } from '../se
 import { recordMcpCall, type McpErrorKind } from '../services/audit';
 import { addDays, todayInCopenhagen } from '../services/clock';
 import { ForbiddenError, NotFoundError, ValidationError } from '../services/errors';
-import { getExerciseHistory, getWeeklySummary, readPainScores } from '../services/history';
+import { getExerciseHistory, getWeeklySummary } from '../services/history';
 import { listCoachNotes, createCoachNote } from '../services/notes';
 import { findActivePlan, getActivePlan, getPlanVersion, getWeek } from '../services/plan';
 import { createMonitoringProposal, createNewPlanProposal, createProposal, listProposals, MAX_PATCH_BYTES, MAX_PLAN_BYTES, MonitoringChange } from '../services/proposals';
@@ -57,16 +58,23 @@ function doseText(plan: Plan, exerciseId: string, dose: Dose) {
   return ex ? [formatDose(ex, dose), formatIntensity(dose), `pause ${dose.restSec} s`].filter(Boolean).join(', ') : '?';
 }
 
-/** Under-scorer pr. træning: [{ monitor: "Venstre lyske", score: 2 }]. */
-type PainOf = (workoutUuid: string) => { monitor: string; score: number }[];
+/** Smerte pr. træning og monitor: [{ monitor: "Venstre lyske", under: 2, morgen: 1, lys: "grøn" }]. */
+type PainOf = (workoutUuid: string) => { monitor: string; under: number | null; morgen: number | null; lys: PainLight }[];
 
+/** Trafiklyset pr. træning, beregnet over hele historikken med hver monitors grænser (shared/painRules.ts). */
 async function painLookup(ctx: ToolContext): Promise<PainOf> {
-  const [scores, monitors] = await Promise.all([readPainScores(ctx.db, ctx.athlete.id), listMonitors(ctx.db, ctx.athlete.id)]);
-  const label = new Map(monitors.map((m) => [m.id, m.label]));
-  const byWorkout = new Map<string, PainScore[]>();
-  for (const s of scores) if (s.kind === 'under' && s.workout_uuid) byWorkout.set(s.workout_uuid, [...(byWorkout.get(s.workout_uuid) ?? []), s]);
-  return (uuid) => (byWorkout.get(uuid) ?? []).map((s) => ({ monitor: label.get(s.monitor_id) ?? `monitor ${s.monitor_id}`, score: s.score }));
+  const trend = await getPainTrend(ctx.db, ctx.athlete.id, '0000-01-01', todayInCopenhagen(ctx.now), { includeInactive: true });
+  const byWorkout = new Map<string, ReturnType<PainOf>>();
+  for (const { monitor, assessments } of trend)
+    for (const a of assessments) byWorkout.set(a.workoutUuid, [...(byWorkout.get(a.workoutUuid) ?? []), { monitor: monitor.label, under: a.during, morgen: a.morning, lys: a.light }]);
+  return (uuid) => byWorkout.get(uuid) ?? [];
 }
+
+/** En monitors grænser i svarene: højeste score der stadig er grøn, og højeste der stadig er gul. */
+const graenser = (t: PainThresholds) => ({ grønMaxUnder: t.greenMaxUnder, grønMaxMorgen: t.greenMaxMorning, gulMaxUnder: t.yellowMaxUnder, gulMaxMorgen: t.yellowMaxMorning });
+
+/** Reglen til beskrivelser og instruktioner, med standardgrænserne fra shared/painRules.ts. */
+const PAIN_RULE = `Trafiklyset gælder pr. monitor og pr. session med monitorens egne grænser (se hent_profil). Med standardgrænserne: ${ruleSummary()}`;
 
 function runOut(w: Workout, plan: Plan | null, pain: PainOf) {
   return {
@@ -156,18 +164,21 @@ const smerteTrend = tool({
   name: 'hent_smertetrend',
   title: 'Smerte-trend',
   description:
-    'Smerte pr. monitor (fx "Venstre lyske") og træning: score under træning og morgenen efter (0–10) og trafiklys (grøn, gul, rød, afventer, ukendt). ' +
-    'Grøn = højst 3 under og 0 næste morgen; rød = gul to gange i træk. Reglen gælder pr. monitor.',
+    'Smerte pr. monitor (fx "Venstre lyske") og træning: score under træning og morgenen efter (0–10) og trafiklys (grøn, gul, rød, afventer, ukendt), ' +
+    'monitorens grænser og tendensen i morgenscorerne. Lyset beregnes ved hvert kald, så al historik følger den gældende regel. ' +
+    PAIN_RULE,
   input: z.object({ fra: IsoDate.optional().describe('Fra og med dato (YYYY-MM-DD). Standard: planens start.') }),
   readOnly: true,
   async run(ctx, { fra }) {
     const active = await findActivePlan(ctx.db, ctx.athlete.id);
     const trend = await getPainTrend(ctx.db, ctx.athlete.id, fra ?? active?.plan.startDate ?? '0000-01-01', todayInCopenhagen(ctx.now), { includeInactive: true });
     return {
-      monitors: trend.map(({ monitor, assessments }) => ({
+      monitors: trend.map(({ monitor, assessments, trend: morning }) => ({
         id: monitor.id,
         monitor: monitor.label,
         aktiv: monitor.active,
+        grænser: graenser(thresholdsOf(monitor)),
+        tendens: morning.rising ? 'stigende' : null,
         træninger: assessments.map((t) => ({
           dato: t.date,
           uge: t.weekNo,
@@ -186,8 +197,10 @@ export const TOOLS: ToolDef[] = [
     name: 'hent_status',
     title: 'Status lige nu',
     description:
-      'Overblik lige nu: dags dato, hvilken uge af planen og fase, dagens og ugens sessioner med status, trafiklys pr. smerte-monitor de sidste 7 dage, ' +
-      'dage siden sidste måling pr. mobilitetstest, ventende forslag og åbne noter. Brug det først i en samtale om træningen.',
+      'Overblik lige nu: dags dato, hvilken uge af planen og fase, dagens og ugens sessioner med status, trafiklys pr. smerte-monitor de sidste 7 dage ' +
+      'med tendens ("stigende" er en advarsel, ikke en farve), dage siden sidste måling pr. mobilitetstest, ventende forslag og åbne noter. ' +
+      'Brug det først i en samtale om træningen. ' +
+      PAIN_RULE,
     input: z.object({}),
     readOnly: true,
     async run(ctx) {
@@ -203,9 +216,11 @@ export const TOOLS: ToolDef[] = [
       const base = {
         dato: today,
         ugedag: UGEDAG[weekdayOf(today)],
-        smerteSeneste7Dage: pain.map(({ monitor, assessments }) => ({
+        smerteSeneste7Dage: pain.map(({ monitor, assessments, trend }) => ({
           monitor: monitor.label,
           træninger: assessments.map((l) => ({ dato: l.date, under: l.during, morgen: l.morning, lys: l.light })),
+          tendens: trend.rising ? 'stigende' : null,
+          morgensnit: { seneste7Dage: trend.recent, de7DageFør: trend.before },
         })),
         ventendeForslag: proposals.map((p) => ({ id: p.id, slags: p.kind, summary: p.summary, oprettet: p.createdAt.slice(0, 10) })),
         åbneNoter: notes.length,
@@ -215,7 +230,7 @@ export const TOOLS: ToolDef[] = [
       const week = weekForDate(plan, today);
       let uge: unknown = null;
       if (week) {
-        const summary = await getWeeklySummary(db, athlete.id, week.weekNo, today);
+        const summary = await getWeeklySummary(db, athlete.id, week.weekNo);
         const sessions = summary.sessions.map((s) => ({
           sessionId: s.sessionId,
           navn: s.name,
@@ -263,8 +278,8 @@ export const TOOLS: ToolDef[] = [
     name: 'hent_profil',
     title: 'Atletens profil',
     description:
-      'Atletens navn, tærskelpuls, aktive smerte-monitors og mobilitetstests (med id), aktiv planversion og periode, og hvem der har adgang med hvilken rolle. ' +
-      'Brug den før du laver en ny plan eller foreslår ændringer af overvågningen.',
+      'Atletens navn, tærskelpuls, smerte-monitors med trafiklysets grænser og mobilitetstests (med id), aktiv planversion og periode, og hvem der har adgang med hvilken rolle. ' +
+      'Brug den før du laver en ny plan eller foreslår ændringer af overvågningen (også grænserne, med foreslaa_overvaagning).',
     input: z.object({}),
     readOnly: true,
     async run({ db, athlete }) {
@@ -278,7 +293,7 @@ export const TOOLS: ToolDef[] = [
       return {
         navn: athlete.name,
         tærskelpuls: athlete.threshold_hr,
-        monitors: monitors.map((m) => ({ id: m.id, monitor: m.label, aktiv: m.active })),
+        monitors: monitors.map((m) => ({ id: m.id, monitor: m.label, aktiv: m.active, grænser: graenser(thresholdsOf(m)), regel: ruleText(thresholdsOf(m)) })),
         mobilitetstests: tests.map((t) => ({ id: t.id, navn: t.name, enhed: t.unit, prSide: t.per_side, aktiv: t.active, instruktion: t.instructions })),
         plan: active
           ? {
@@ -368,7 +383,11 @@ export const TOOLS: ToolDef[] = [
           runder: plan.mobility.schedule ?? 'én gang dagligt',
           målingUger: plan.mobility.measurement?.weeks,
         },
-        trafiklysregler: plan.groin?.rules.map((r) => `${r.color}: ${r.signal} → ${r.action}`),
+        // Signalet kommer fra monitorens grænser, ikke fra planens tekst (som kan være skrevet efter en ældre regel).
+        trafiklys: plan.groin && {
+          regel: 'Beregnes pr. monitor og session ud fra grænserne i hent_profil (se hent_smertetrend). Planens egne signaltekster bruges ikke.',
+          handling: Object.fromEntries((['grøn', 'gul', 'rød'] as const).map((c) => [c, plan.groin!.rules.find((r) => r.color === c)?.action ?? ACTION[c]])),
+        },
         port: plan.groin?.gate,
         mål: plan.goals,
       };
@@ -379,16 +398,17 @@ export const TOOLS: ToolDef[] = [
     name: 'hent_uge',
     title: 'En uge: planlagt og lavet',
     description:
-      'Én uge: planlagt vs. lavet pr. session (dosering, løbetal, RPE, smerte, note), trafiklys pr. session, volumen pr. øvelse, løbe-km, ' +
-      'aktiviteter uden for planen, mobilitetsrunder (morgen/aften) og noter til ugen. Brug sessionId herfra, når et løb skal knyttes til en planlagt session.',
+      'Én uge: planlagt vs. lavet pr. session (dosering, løbetal, RPE, smerte under og morgen pr. monitor med lys, note), trafiklys pr. session ' +
+      '(det værste på tværs af monitors), volumen pr. øvelse, løbe-km, aktiviteter uden for planen, mobilitetsrunder (morgen/aften) og noter til ugen. ' +
+      'Brug sessionId herfra, når et løb skal knyttes til en planlagt session. ' +
+      PAIN_RULE,
     input: z.object({ uge: Uge.describe('Ugenummer i planen, fx 5') }),
     readOnly: true,
     async run(ctx, { uge }) {
-      const { db, now, athlete } = ctx;
-      const today = todayInCopenhagen(now);
+      const { db, athlete } = ctx;
       const [{ plan }, summary, view, workouts, notes, pain] = await Promise.all([
         getActivePlan(db, athlete.id),
-        getWeeklySummary(db, athlete.id, uge, today),
+        getWeeklySummary(db, athlete.id, uge),
         getWeek(db, athlete.id, uge),
         listWorkouts(db, athlete.id, { weekNo: uge }),
         listCoachNotes(db, athlete.id, { weekNo: uge }),
@@ -610,8 +630,10 @@ export const TOOLS: ToolDef[] = [
     name: 'foreslaa_overvaagning',
     title: 'Foreslå ændret overvågning',
     description:
-      'Foreslår at tilføje eller deaktivere en smerte-monitor (fx "Højre knæ") eller en mobilitetstest (fx "Knee-to-wall", cm, pr. side). ' +
-      'Godkendes i appen som andre forslag. Id\'er til deaktivering findes med hent_profil.',
+      'Foreslår at tilføje eller deaktivere en smerte-monitor (fx "Højre knæ"), ændre en monitors trafiklysgrænser, eller tilføje/deaktivere en ' +
+      'mobilitetstest (fx "Knee-to-wall", cm, pr. side). Grænserne (aendr_graenser) er højeste score der stadig er grøn og gul, under træning og ' +
+      'morgenen efter, hele tal 0–10, grøn højst lig gul; udeladte felter beholder deres værdi. Godkendes i appen som andre forslag. ' +
+      'Id\'er og nuværende grænser findes med hent_profil.',
     input: z.object({
       summary: Summary.describe('Kort titel, fx "Overvåg højre knæ"'),
       rationale: Rationale,
@@ -814,7 +836,8 @@ export function serverInfo(athlete: Pick<Athlete, 'name'>, role: Role) {
     name: `Træningsnav – ${athlete.name}`,
     instructions:
       `Denne forbindelse indeholder kun ${whose} træningsdata (plan, logs, smerte og mobilitet). Brug den ikke til andres træning. ` +
-      'Start med hent_status, og hent_profil når du skal kende monitors, tests og tærskelpuls. Datoer er YYYY-MM-DD i dansk tid. ' +
+      'Start med hent_status, og hent_profil når du skal kende monitors (med trafiklysets grænser), tests og tærskelpuls. Datoer er YYYY-MM-DD i dansk tid. ' +
+      `Smerte-trafiklys: ${PAIN_RULE} ` +
       `Ændringer foreslås med foreslaa_planaendring, foreslaa_ny_plan og foreslaa_overvaagning og godkendes af ${athlete.name} i appen. ` +
       'Yoga- og mobilitetsrutiner (tid, områder, hvor ofte) laves med foreslaa_yogarutine. ' +
       (role === 'ejer'

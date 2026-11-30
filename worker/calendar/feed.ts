@@ -11,6 +11,7 @@
 // ved hver ændring uden at noget skal gemmes.
 import { defaultSetting, type CalendarSetting } from '../../shared/calendar';
 import { assessAllPain, nextDay, type PainAssessment } from '../../shared/pain';
+import type { PainThresholds } from '../../shared/painRules';
 import { countedSets } from '../../shared/history';
 import { formatDuration, formatPace } from '../../shared/pace';
 import type { Plan, RunSession, ScheduledSession, Session, StrengthSession, Week } from '../../shared/plan.schema';
@@ -31,8 +32,8 @@ export interface FeedInput {
   sets: SetLog[];
   /** Smertescorer, inklusive tombstones (de tæller med i SEQUENCE). */
   painScores: PainScore[];
-  /** Aktive monitors (fx "Venstre lyske"), i visningsrækkefølge. */
-  monitors: { id: number; label: string }[];
+  /** Aktive monitors (fx "Venstre lyske") med trafiklysets grænser, i visningsrækkefølge. */
+  monitors: { id: number; label: string; thresholds?: PainThresholds }[];
   /** Flytninger, inklusive tombstones (en tombstone flytter sessionen tilbage). */
   overrides: ScheduleOverride[];
   settings: CalendarSetting[];
@@ -180,7 +181,8 @@ function resultLines(
     if (parts.length) lines.push(parts.join(' · '));
   }
   if (w.rpe != null) lines.push(`RPE ${formatNumber(w.rpe)}`);
-  for (const { label, assessment: a } of pain) lines.push(`${label}: ${a.during}/10 under${a.morning != null ? `, ${a.morning}/10 næste morgen` : ''}`);
+  for (const { label, assessment: a } of pain)
+    lines.push(`${label}: ${[a.during != null && `${a.during}/10 under`, a.morning != null && `${a.morning}/10 næste morgen`].filter(Boolean).join(', ')}`);
   if (w.note) lines.push(`Note: ${w.note}`);
   return lines;
 }
@@ -203,7 +205,7 @@ export function buildEvents(input: FeedInput): CalendarEvent[] {
   const setsByWorkout = new Map<string, SetLog[]>();
   for (const s of input.sets) setsByWorkout.set(s.workout_uuid, [...(setsByWorkout.get(s.workout_uuid) ?? []), s]);
   const liveWorkouts = input.workouts.filter(alive);
-  const assessments = assessAllPain(liveWorkouts, input.painScores, input.monitors.map((m) => m.id), today);
+  const assessments = assessAllPain(liveWorkouts, input.painScores, input.monitors);
   const painOf = (workoutUuid: string) =>
     input.monitors.flatMap((m) => {
       const assessment = assessments.find((a) => a.workoutUuid === workoutUuid && a.monitorId === m.id);

@@ -97,7 +97,7 @@ describe('historik-services (uden HTTP)', () => {
   });
 
   it('getWeeklySummary: sessioner, løbe-km, volumen og trafiklys', async () => {
-    const w = await getWeeklySummary(db, 1, 2, '2026-10-12');
+    const w = await getWeeklySummary(db, 1, 2);
     expect(w.sessions.map((s) => [s.sessionId, s.status])).toEqual([
       ['rehab-a', 'ikke-lavet'],
       ['rh', 'lavet'],
@@ -106,8 +106,8 @@ describe('historik-services (uden HTTP)', () => {
     ]);
     expect(w).toMatchObject({ done: 2, planned: 4, runKm: 5.05, mobilityDays: 1 });
     expect(w.volume).toEqual([{ exerciseId: 'rows', name: 'Kabelrows eller håndvægtsrows', sets: 3, reps: 29, volumeKg: 895 }]);
-    // Ingen morgenscorer: under ≤ 3 → ukendt; under 5 → gul.
-    expect(w.lights).toEqual(['ukendt', 'ukendt', 'gul']);
+    // Ingen morgenscorer: under højst 3 → afventer; under 5 → gul.
+    expect(w.lights).toEqual(['afventer', 'afventer', 'gul']);
   });
 
   it('getWeeklySummary: en tidligere plans uge med samme nummer tælles ikke med', async () => {
@@ -121,7 +121,7 @@ describe('historik-services (uden HTTP)', () => {
       pain_scores: [pain(oldRun, 6), pain(oldStrength, 7)],
       set_logs: [set(oldStrength.uuid, 'biceps-curl', 1, null, 10, 10)],
     });
-    const w = await getWeeklySummary(db, 1, 2, '2026-10-14');
+    const w = await getWeeklySummary(db, 1, 2);
     expect(w.sessions.map((s) => [s.sessionId, s.status])).toEqual([
       ['rehab-a', 'ikke-lavet'],
       ['rh', 'lavet'],

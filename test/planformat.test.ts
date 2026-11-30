@@ -230,7 +230,7 @@ describe('samme session flere gange i en uge', () => {
   it('status pr. forekomst i ugeopsummeringen, hent_uge og hent_status', async () => {
     await install(twice('rehab-a', 3, 'Rehab A (onsdag)'));
     await pushChanges(db, SIMON, { workouts: [workout({ planned_session_id: 'rehab-a', planned_day: 1 })] });
-    const summary = await getWeeklySummary(db, SIMON, 2, '2026-10-07');
+    const summary = await getWeeklySummary(db, SIMON, 2);
     expect(summary.sessions.filter((s) => s.sessionId === 'rehab-a').map((s) => [s.plannedDay, s.status])).toEqual([
       [1, 'lavet'],
       [3, 'ikke-lavet'],
@@ -346,7 +346,7 @@ describe('mobilitet morgen og aften', () => {
       // En mobilitetsdag på den gamle måde tæller stadig med.
       workouts: [workout({ planned_session_id: 'mobilitet', type: 'mobilitet', date: '2026-10-05' })],
     });
-    const summary = await getWeeklySummary(db, SIMON, 2, '2026-10-07');
+    const summary = await getWeeklySummary(db, SIMON, 2);
     expect(summary.mobilityRounds).toEqual([
       { date: '2026-10-06', round: 'morgen', done: 3, total: ITEMS.length },
       { date: '2026-10-06', round: 'aften', done: 1, total: ITEMS.length },

@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { DEFAULT_THRESHOLDS, trafficLight, type PainLight } from '../shared/painRules';
 import { createTestD1, migrationFiles } from '../test/d1';
 import { getPainTrend, getMobilityTrend } from '../worker/services/trends';
 import { listPlanVersions } from '../worker/services/plan';
@@ -34,8 +35,11 @@ const TABLES = [
 
 const nextDay = (d: string) => new Date(Date.parse(d + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10);
 
-/** Fase 1's lyske-trafiklys direkte på de gamle kolonner (workouts.groin_during, groin_checks). */
-function oldLights(db: DatabaseSync, today: string): Record<string, string> {
+/**
+ * Lyske-trafiklyset direkte på de gamle kolonner (workouts.groin_during, groin_checks), beregnet med den gældende
+ * regel og standardgrænserne (shared/painRules.ts), så sammenligningen kun afhænger af, at scorerne er flyttet rigtigt.
+ */
+function oldLights(db: DatabaseSync): Record<string, string> {
   const workouts = db
     .prepare("SELECT uuid, date, started_at, groin_during FROM workouts WHERE deleted_at IS NULL AND type <> 'mobilitet' AND groin_during IS NOT NULL")
     .all() as { uuid: string; date: string; started_at: string | null; groin_during: number }[];
@@ -46,13 +50,12 @@ function oldLights(db: DatabaseSync, today: string): Record<string, string> {
   }[];
   workouts.sort((a, b) => a.date.localeCompare(b.date) || (a.started_at ?? '').localeCompare(b.started_at ?? ''));
   const out: Record<string, string> = {};
-  let prev: string | undefined;
+  let prev: PainLight | undefined;
   for (const w of workouts) {
     const morningDate = nextDay(w.date);
     const check = checks.find((c) => c.workout_uuid === w.uuid) ?? checks.find((c) => c.date === morningDate && !c.workout_uuid);
     const morning = check?.morning_score ?? null;
-    let light = w.groin_during > 3 || (morning !== null && morning > 0) ? 'gul' : morning === 0 ? 'grøn' : today <= morningDate ? 'afventer' : 'ukendt';
-    if (light === 'gul' && (prev === 'gul' || prev === 'rød')) light = 'rød';
+    const light = trafficLight({ under: w.groin_during, morning }, DEFAULT_THRESHOLDS, prev);
     out[w.uuid] = `${w.groin_during}/${morning}/${light}`;
     prev = light;
   }
@@ -75,7 +78,7 @@ export interface Snapshot {
 }
 
 /** Tilstanden før migrationen, læst med de gamle kolonner. */
-export function snapshotBefore(db: DatabaseSync, today: string): Snapshot {
+export function snapshotBefore(db: DatabaseSync): Snapshot {
   const counts = Object.fromEntries(TABLES.map((t) => [t, count(db, t)]));
   const ktw = db
     .prepare('SELECT date, knee_to_wall_right_cm AS r, knee_to_wall_left_cm AS l FROM mobility_measurements WHERE deleted_at IS NULL AND knee_to_wall_right_cm IS NOT NULL AND knee_to_wall_left_cm IS NOT NULL ORDER BY date, updated_at')
@@ -83,7 +86,7 @@ export function snapshotBefore(db: DatabaseSync, today: string): Snapshot {
   const versions = db.prepare('SELECT version, is_active, length(plan_json) AS n FROM plan_versions ORDER BY version').all() as Row[];
   return {
     counts,
-    lights: oldLights(db, today),
+    lights: oldLights(db),
     kneeToWall: ktw.map((m) => `${m.date}:${m.r}/${m.l}`),
     planVersions: versions.map((v) => `${v.version}:${v.is_active === 1}:${v.n}`),
   };
@@ -148,7 +151,7 @@ async function main() {
   const today = new Date().toISOString().slice(0, 10);
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync(file, 'utf8'));
-  const before = snapshotBefore(db, today);
+  const before = snapshotBefore(db);
   console.log('Før:', before.counts, `${Object.keys(before.lights).length} trafiklys, ${before.kneeToWall.length} knee-to-wall-målinger`);
   const ran = applyPending(db, { cleanup: process.argv.includes('--cleanup') });
   console.log('Kørte:', ran.join(', ') || '(ingen)');

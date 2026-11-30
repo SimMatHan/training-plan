@@ -27,7 +27,6 @@ export async function readTable<T extends SyncTable>(db: D1Database, athleteId: 
   });
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** Alle gange en øvelse er logget, nyeste først. */
 export async function getExerciseHistory(db: D1Database, athleteId: number, exerciseId: string, limit?: number): Promise<ExerciseHistoryEntry[]> {
@@ -68,7 +67,7 @@ export async function getExerciseOverview(db: D1Database, athleteId: number): Pr
 export const readPainScores = (db: D1Database, athleteId: number) => readTable(db, athleteId, 'pain_scores', 'deleted_at IS NULL') as Promise<PainScore[]>;
 
 /** Ugens sessioner, volumen pr. øvelse, løbe-km og trafiklys. */
-export async function getWeeklySummary(db: D1Database, athleteId: number, weekNo: number, asOf = today()): Promise<WeeklySummary> {
+export async function getWeeklySummary(db: D1Database, athleteId: number, weekNo: number): Promise<WeeklySummary> {
   const { plan, startedAt } = await getActivePlan(db, athleteId);
   const week = plan.weeks.find((w) => w.weekNo === weekNo);
   if (!week) throw new NotFoundError(`Uge ${weekNo} findes ikke i planen`);
@@ -85,7 +84,7 @@ export async function getWeeklySummary(db: D1Database, athleteId: number, weekNo
       MobilityRoundCheck[]
     >,
   ]);
-  const pain = assessAllPain(workouts, scores, monitors.filter((m) => m.active).map((m) => m.id), asOf);
+  const pain = assessAllPain(workouts, scores, monitors.filter((m) => m.active));
   return weeklySummary(plan, weekNo, workouts, sets, pain, overrides, rounds);
 }
 
@@ -94,7 +93,10 @@ export async function exportAll(db: D1Database, athleteId: number) {
   const athlete = await db.prepare('SELECT slug, name, threshold_hr FROM athletes WHERE id = ?').bind(athleteId).first<Row>();
   const { results: versions } = await db.prepare('SELECT * FROM plan_versions WHERE athlete_id = ? ORDER BY version').bind(athleteId).all<Row>();
   const { results: proposals } = await db.prepare('SELECT * FROM plan_proposals WHERE athlete_id = ? ORDER BY created_at').bind(athleteId).all<Row>();
-  const { results: monitors } = await db.prepare('SELECT id, label, active, sort FROM monitors WHERE athlete_id = ? ORDER BY sort, id').bind(athleteId).all<Row>();
+  const { results: monitors } = await db
+    .prepare('SELECT id, label, active, sort, green_max_under, green_max_morning, yellow_max_under, yellow_max_morning FROM monitors WHERE athlete_id = ? ORDER BY sort, id')
+    .bind(athleteId)
+    .all<Row>();
   const { results: tests } = await db
     .prepare('SELECT id, name, unit, per_side, active, instructions FROM mobility_tests WHERE athlete_id = ? ORDER BY id')
     .bind(athleteId)

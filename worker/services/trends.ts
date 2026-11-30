@@ -1,7 +1,8 @@
 // Trends for smerte (pr. monitor) og mobilitet (pr. test). Kaldes af API'et og MCP.
 import type { MobilityTest, Monitor } from '../../shared/athletes';
 import { mobilityTrend, type MobilityPoint } from '../../shared/mobility';
-import { assessPain, type PainAssessment } from '../../shared/pain';
+import { assessPain, morningTrendFor, type PainAssessment } from '../../shared/pain';
+import type { MorningTrend } from '../../shared/painRules';
 import type { MobilityMeasurement, Workout } from '../../shared/records.schema';
 import { listMobilityTests, listMonitors } from './athletes';
 import { readPainScores, readTable } from './history';
@@ -9,9 +10,14 @@ import { readPainScores, readTable } from './history';
 export interface PainTrend {
   monitor: Monitor;
   assessments: PainAssessment[];
+  /** Morgenscorerne de sidste 7 dage mod de 7 før (advarsel ved stigning). */
+  trend: MorningTrend;
 }
 
-/** Trafiklys pr. monitor og træning fra og med `fromDate` (YYYY-MM-DD). Inaktive monitors kun med `includeInactive`. */
+/**
+ * Trafiklys pr. monitor og træning fra og med `fromDate` (YYYY-MM-DD) med monitorens grænser, og tendensen i
+ * morgenscorerne frem til `today`. Inaktive monitors kun med `includeInactive`.
+ */
 export async function getPainTrend(
   db: D1Database,
   athleteId: number,
@@ -27,7 +33,7 @@ export async function getPainTrend(
   ]);
   return monitors
     .filter((m) => m.active || opts.includeInactive)
-    .map((monitor) => ({ monitor, assessments: assessPain(workouts, scores, monitor.id, today).filter((a) => a.date >= fromDate) }));
+    .map((monitor) => ({ monitor, assessments: assessPain(workouts, scores, monitor).filter((a) => a.date >= fromDate), trend: morningTrendFor(scores, monitor.id, today) }));
 }
 
 export interface MobilityTrend {

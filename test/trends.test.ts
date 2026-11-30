@@ -39,48 +39,50 @@ const morning = (date: string, score: number, w: W | null = null, monitor = LYSK
   PainScore.parse({ uuid: id(), monitor_id: monitor, workout_uuid: w?.uuid ?? null, date, kind: 'morgen', score, updated_at: ts });
 
 describe('smerte-trafiklys pr. monitor', () => {
-  it('grøn: ≤ 3 under og 0 næste morgen', () => {
+  // Selve grænserne testes i test/painRules.test.ts; her vurderingen over træningerne.
+  it('grøn: højst 3 under og højst 2 næste morgen', () => {
     const w = workout('2026-10-05');
-    const [a] = assessPain([w], [under(w, 3), morning('2026-10-06', 0, w)], LYSKE, '2026-10-07');
+    const [a] = assessPain([w], [under(w, 3), morning('2026-10-06', 2, w)], { id: LYSKE });
     expect(a.light).toBe('grøn');
   });
 
-  it('gul: over 3 under, eller ikke væk næste morgen; rød ved to i træk', () => {
+  it('gul: 4–5 under eller 3–4 næste morgen; rød ved to i træk', () => {
     const w1 = workout('2026-10-05');
     const w2 = workout('2026-10-08');
-    const res = assessPain([w1, w2], [under(w1, 4), under(w2, 1), morning('2026-10-06', 0, w1), morning('2026-10-09', 1, w2)], LYSKE, '2026-10-10');
+    const res = assessPain([w1, w2], [under(w1, 4), under(w2, 1), morning('2026-10-06', 0, w1), morning('2026-10-09', 3, w2)], { id: LYSKE });
     expect(res.map((r) => r.light)).toEqual(['gul', 'rød']);
   });
 
-  it('rød kun ved to ikke-grønne i træk', () => {
+  it('rød kun ved to gule i træk', () => {
     const [a, b, c] = [workout('2026-10-01'), workout('2026-10-03'), workout('2026-10-05')];
-    const res = assessPain([a, b, c], [under(a, 5), under(b, 2), under(c, 5), morning('2026-10-04', 0, b)], LYSKE, '2026-10-10');
+    const res = assessPain([a, b, c], [under(a, 5), under(b, 2), under(c, 5), morning('2026-10-04', 0, b)], { id: LYSKE });
     expect(res.map((r) => r.light)).toEqual(['gul', 'grøn', 'gul']);
   });
 
-  it('afventer morgenscore til dagen efter, derefter ukendt; morgenscore uden træning bruges også', () => {
+  it('afventer, så længe morgenscoren mangler; morgenscore uden træning bruges også', () => {
     const w = workout('2026-10-05');
-    expect(assessPain([w], [under(w, 2)], LYSKE, '2026-10-06')[0].light).toBe('afventer');
-    expect(assessPain([w], [under(w, 2)], LYSKE, '2026-10-07')[0].light).toBe('ukendt');
-    expect(assessPain([w], [under(w, 2), morning('2026-10-06', 0)], LYSKE, '2026-10-07')[0].light).toBe('grøn');
+    expect(assessPain([w], [under(w, 2)], { id: LYSKE })[0].light).toBe('afventer');
+    expect(assessPain([w], [under(w, 2), morning('2026-10-06', 1)], { id: LYSKE })[0].light).toBe('grøn');
   });
 
   it('ignorerer mobilitet, slettede træninger og træninger uden score for monitoren', () => {
     const a = workout('2026-10-05');
     const b = workout('2026-10-05', { type: 'mobilitet' });
     const c = workout('2026-10-05', { deleted_at: ts });
-    expect(assessPain([a, b, c], [under(a, 2, KNAE), under(b, 2), under(c, 2)], LYSKE, '2026-10-06')).toHaveLength(0);
+    expect(assessPain([a, b, c], [under(a, 2, KNAE), under(b, 2), under(c, 2)], { id: LYSKE })).toHaveLength(0);
   });
 
-  it('reglen gælder pr. monitor; det værste lys vises pr. træning', () => {
+  it('reglen gælder pr. monitor med dens egne grænser; det værste lys vises pr. træning', () => {
     const w = workout('2026-10-05');
-    const scores = [under(w, 1), under(w, 6, KNAE), morning('2026-10-06', 0, w), morning('2026-10-06', 0, w, KNAE)];
-    const all = assessAllPain([w], scores, [LYSKE, KNAE], '2026-10-07');
+    const scores = [under(w, 1), under(w, 4, KNAE), morning('2026-10-06', 0, w), morning('2026-10-06', 0, w, KNAE)];
+    const all = assessAllPain([w], scores, [{ id: LYSKE }, { id: KNAE }]);
     expect(all.map((a) => [a.monitorId, a.light])).toEqual([
       [LYSKE, 'grøn'],
       [KNAE, 'gul'],
     ]);
     expect(worstByWorkout(all).get(w.uuid)?.light).toBe('gul');
+    const loose = { greenMaxUnder: 4, greenMaxMorning: 2, yellowMaxUnder: 5, yellowMaxMorning: 4 };
+    expect(assessAllPain([w], scores, [{ id: KNAE, thresholds: loose }])[0].light).toBe('grøn');
   });
 
   it('morgenspørgsmålet gælder gårsdagens træning pr. monitor og forsvinder når det er besvaret', () => {
@@ -132,6 +134,24 @@ describe('trend-services (uden HTTP)', () => {
     expect(trend.monitor.label).toBe('Venstre lyske');
     expect(trend.assessments).toMatchObject([{ workoutUuid: w.uuid, during: 2, morning: 0, light: 'grøn' }]);
     expect((await getPainTrend(db, 1, '2026-10-06', '2026-10-07'))[0].assessments).toHaveLength(0);
+  });
+
+  it('bruger monitorens grænser fra D1 (standard 3/2 og 5/4) og giver tendensen i morgenscorerne', async () => {
+    const db = await createSeededD1();
+    const [{ monitor }] = await getPainTrend(db, 1, '2026-10-01', '2026-10-07');
+    expect(monitor.thresholds).toEqual({ greenMaxUnder: 3, greenMaxMorning: 2, yellowMaxUnder: 5, yellowMaxMorning: 4 });
+    // Morgen 1 lige efter træning er grøn med standardgrænserne, gul med strengere.
+    const [a, b, c] = [workout('2026-10-01'), workout('2026-10-08'), workout('2026-10-12')];
+    await pushChanges(db, 1, {
+      workouts: [a, b, c],
+      pain_scores: [under(a, 1), morning('2026-10-02', 0, a), under(b, 1), morning('2026-10-09', 2, b), under(c, 2), morning('2026-10-13', 2, c)],
+    });
+    const [trend] = await getPainTrend(db, 1, '2026-10-01', '2026-10-14');
+    expect(trend.assessments.map((x) => x.light)).toEqual(['grøn', 'grøn', 'grøn']);
+    // 8/10–14/10: snit 2; 1/10–7/10: snit 0. Stigende, selv om alle lys er grønne.
+    expect(trend.trend).toEqual({ recent: 2, before: 0, rising: true });
+    await db.prepare('UPDATE monitors SET green_max_morning = 1 WHERE id = 1').run();
+    expect((await getPainTrend(db, 1, '2026-10-01', '2026-10-14'))[0].assessments.map((x) => x.light)).toEqual(['grøn', 'gul', 'rød']);
   });
 
   it('virker også efter oprydningsmigrationen', async () => {
