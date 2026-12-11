@@ -362,6 +362,20 @@ export const ILLUSTRATIONS: Record<string, Illustration> = {
     props: [{ kind: 'bench', x: 48, y: 112, w: 46, h: 38 }, { kind: 'bench', x: 122, y: 143, w: 26, h: 7 }, { kind: 'dumbbell', hands: 'naer' }],
     seconds: 2.6,
   },
+  // Det ene knæ og den ene hånd på bænken (fjerne side), den anden fod i gulvet; håndvægten trækkes op mod hoften.
+  'enarms-haandvaegtsrow': {
+    from: pose('hip', [100, 84], { torso: 96, head: 10, uaN: 0, laN: 0, uaF: 15, laF: 15, thN: -6, shN: 6, thF: 0, shF: -90, ftF: -90 }),
+    to: pose('hip', [100, 84], { torso: 96, head: 10, uaN: -75, laN: 5, uaF: 15, laF: 15, thN: -6, shN: 6, thF: 0, shF: -90, ftF: -90 }),
+    props: [{ kind: 'bench', x: 50, y: 118, w: 106, h: 32 }, { kind: 'dumbbell', hands: 'naer' }],
+    seconds: 2.8,
+  },
+  // Set forfra: står på det ene ben med en hånd på kabeltårnet; kablet sidder om den anden ankel, som føres ud til siden.
+  'kabel-hofteabduktion': {
+    from: pose('ankleF', [96, 147], { torso: 180, head: 0, uaN: 20, laN: 10, uaF: -70, laF: -80, thN: 3, shN: 3, ftN: 90, thF: -3, shF: -3, ftF: -90 }),
+    to: pose('ankleF', [96, 147], { torso: 178, head: 0, uaN: 22, laN: 12, uaF: -70, laF: -80, thN: 35, shN: 35, ftN: 125, thF: -3, shF: -3, ftF: -90 }),
+    props: [{ kind: 'wall', x: 56 }, { kind: 'cable', from: [56, 142], to: 'ankleN' }],
+    seconds: 2.6,
+  },
   // Brystet mod en skråbænk, armene hænger med håndvægtene og trækkes op langs siden.
   'skraabaenk-haandvaegtsrow': {
     from: pose('ankleN', [52, 147], { torso: 122, head: 10, thN: -54, shN: -54, thF: -54, shF: -54, uaN: 0, laN: 0, uaF: 0, laF: 0 }),
@@ -496,6 +510,8 @@ ILLUSTRATIONS['liggende-figur-4'] = ILLUSTRATIONS['baldestraek-figur-4'];
 ILLUSTRATIONS['sommerfugl'] = ILLUSTRATIONS['lyskestraek-sommerfugl'];
 ILLUSTRATIONS['liggende-baglaarsstraek'] = ILLUSTRATIONS['baglaarsstraek-elastik'];
 ILLUSTRATIONS['brystaabner-vaeg'] = ILLUSTRATIONS['brystmuskelstraek-doeraabning'];
+// Ankel-rocks mod væg er knæ-til-væg-bevægelsen gentaget.
+ILLUSTRATIONS['ankel-rock'] = ILLUSTRATIONS['knae-til-vaeg-hojre'];
 {
   // Knæ over tå uden væg: hænderne hviler på det forreste knæ.
   const k = kneeToWall(true);
@@ -516,6 +532,8 @@ const BY_NAME: [RegExp, string][] = [
   [/ben op ad væg|legs up the wall/i, 'ben-op-ad-vaeggen'],
   [/adduktorklem|adductor squeeze/i, 'adduktorklem'],
   [/adduktor.?rock|adductor.?rock|rock.?back/i, 'adduktor-rock'],
+  [/ankel.?rock|ankle.?rock|knæ.?til.?væg|knee.?to.?wall|knæ over tæ/i, 'ankel-rock'],
+  [/abduktion|abduction|abduktor/i, 'kabel-hofteabduktion'],
   [/siddende benløft|seated leg raise/i, 'siddende-benloeft'],
   [/barnets stilling|child'?s pose/i, 'barnets-stilling'],
   [/due\b|pigeon/i, 'due'],
@@ -545,6 +563,7 @@ const BY_NAME: [RegExp, string][] = [
   [/tåhæv|calf raise/i, 'tahaev-trin-strakt'],
   [/pulldown|pull-?up|chin/i, 'lat-pulldown'],
   [/t-bar/i, 't-bar-row'],
+  [/(etarms|enarms|one.?arm|single.?arm).*row/i, 'enarms-haandvaegtsrow'],
   [/row.*(bryst|chest|skrå|incline)|(bryst|chest|skrå|incline).*row|chest.?supported/i, 'skraabaenk-haandvaegtsrow'],
   [/row/i, 'rows'],
   [/face pull/i, 'face-pull'],
