@@ -174,11 +174,15 @@ describe('øvelsesillustrationer', () => {
       ['Chest supported row', 'skraabaenk-haandvaegtsrow'],
       ['Kabelrows eller håndvægtsrows', 'rows'],
       ['Skråbænkspres, håndvægt', 'skraapres-haandvaegt'],
+      ['Etarms håndvægtsrow', 'enarms-haandvaegtsrow'],
+      ['One arm dumbbell row', 'enarms-haandvaegtsrow'],
+      ['Hofteabduktion i kabel, stående', 'kabel-hofteabduktion'],
+      ['Ankel-rocks mod væg (knæ over tæer)', 'ankel-rock'],
     ];
     for (const [name, id] of expected) expect(illustrationFor('ukendt-id', name), name).toBe(ILLUSTRATIONS[id]);
   });
 
-  it('findes for alle øvelser og mobilitetspunkter i Simons plan (version 19)', () => {
+  it('findes for alle øvelser og mobilitetspunkter i Simons plan (version 19–23)', () => {
     // [id, navn] som planen har dem (list_ovelser og mobility.items).
     const v19: [string, string][] = [
       ['adduktorklem', 'Adduktorklem'], ['hip-thrust', 'Hip thrust'], ['dead-bug', 'Dead bug'], ['lat-pulldown', 'Lat pulldown'],
@@ -200,6 +204,9 @@ describe('øvelsesillustrationer', () => {
       ['yoga-hukstilling', 'Dyb hukstilling med støtte'], ['yoga-traad-naalen', 'Tråd nålen (liggende figur-4)'],
       ['yoga-ben-op-ad-vaeg', 'Ben op ad væg med mavevejrtrækning'], ['daglig-adduktor-rock', 'Adduktor-rock på alle fire, venstre ben ud'],
       ['daglig-siddende-benloeft', 'Siddende benløft, strakte ben'], ['daglig-adduktorklem', 'Adduktorklem, liggende'],
+      // Kommet til i version 23.
+      ['kabel-hofteabduktion', 'Hofteabduktion i kabel, stående'], ['enarms-haandvaegtsrow', 'Etarms håndvægtsrow'],
+      ['daglig-ankel-rock', 'Ankel-rocks mod væg (knæ over tæer)'],
     ];
     expect(v19.filter(([id, name]) => !illustrationFor(id, name)).map(([id]) => id)).toEqual([]);
   });
