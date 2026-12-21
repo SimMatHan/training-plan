@@ -172,4 +172,6 @@ export const planWithYoga = PlanSchema.parse({
 });
 // Mobilitetsblokken som morgenrunde (mobility.schedule), som i planer med "mobilitet hver morgen".
 export const planWithRounds = PlanSchema.parse({ ...planJson, mobility: { ...planJson.mobility, schedule: ['morgen'] } });
+/** Som Simons plan version 25: mobilitetsblok med morgenrunde, men ingen "mobilitet"-session i sessions. */
+export const planWithoutMobilitySession = { ...planWithRounds, sessions: planWithRounds.sessions.filter((s) => s.id !== 'mobilitet') };
 export const castToken = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
