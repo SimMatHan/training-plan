@@ -1,4 +1,5 @@
 import { CaretLeft, CaretRight } from '@phosphor-icons/react';
+import { MeAvatar } from '../ui/Avatar';
 import type { CSSProperties } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { weekForDate } from '../../shared/resolve';
@@ -81,7 +82,7 @@ export function CalendarPage() {
     <Screen
       title={cap(monthName.format(fromIsoDate(`${month}-01`)))}
       subtitle={month.slice(0, 4)}
-      accessory={<MonthNav month={month} onStep={step} showToday={month !== thisMonth} />}
+      accessory={<><MonthNav month={month} onStep={step} showToday={month !== thisMonth} /><MeAvatar /></>}
     >
       <Card className="mb-3 px-2 pt-3 pb-2">
         <div className="grid grid-cols-[22px_repeat(7,minmax(0,1fr))] items-center">

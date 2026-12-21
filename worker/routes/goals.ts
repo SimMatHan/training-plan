@@ -9,7 +9,7 @@ import { GOAL_PROPOSAL_STATUSES } from '../../shared/goals';
 import { addDays, mondayOf } from '../../shared/progress';
 import { todayInCopenhagen } from '../services/clock';
 import { ValidationError } from '../services/errors';
-import { getGoalDetail, getGoalOverview, getMetricSeries, getTimeline } from '../services/goals';
+import { getCharts, getGoalDetail, getGoalOverview, getMetricSeries, getTimeline } from '../services/goals';
 import { approveGoalProposal, getGoalProposal, listGoalProposals, rejectGoalProposal } from '../services/goals/proposals';
 import { corosOverview } from '../services/goals/snapshots';
 
@@ -34,6 +34,7 @@ export const goalRoutes = new Hono<AppEnv>()
     const to = date(c.req.query('to'), 'til-dato') ?? addDays(monday, 7 * 16 - 1);
     return c.json(await getTimeline(c.env.DB, c.var.access.athleteId, from, to));
   })
+  .get('/charts', async (c) => c.json(await getCharts(c.env.DB, c.var.access.athleteId, todayInCopenhagen())))
   .get('/:id', async (c) => c.json(await getGoalDetail(c.env.DB, c.var.access.athleteId, uuid(c.req.param('id'), 'mål-id'), todayInCopenhagen())));
 
 export const metricRoutes = new Hono<AppEnv>().get('/:key', async (c) =>
@@ -54,6 +55,7 @@ export const goalProposalRoutes = new Hono<AppEnv>()
     if (parsed && !parsed.success) throw new ValidationError(`Ugyldig status: ${status}`);
     return c.json(await listGoalProposals(c.env.DB, c.var.access.athleteId, { status: parsed?.data }));
   })
+  .get('/charts', async (c) => c.json(await getCharts(c.env.DB, c.var.access.athleteId, todayInCopenhagen())))
   .get('/:id', async (c) => c.json(await getGoalProposal(c.env.DB, c.var.access.athleteId, uuid(c.req.param('id'), 'forslags-id'))))
   .post('/:id/approve', async (c) =>
     c.json(await approveGoalProposal(c.env.DB, ownerOnly(c).athleteId, uuid(c.req.param('id'), 'forslags-id'), todayInCopenhagen())),

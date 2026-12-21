@@ -10,6 +10,9 @@ import { InvitePage, LoginPage, OnboardingPage, Splash } from './pages/AuthPages
 import { CalendarPage } from './pages/CalendarPage';
 import { DayPage } from './pages/DayPage';
 import { ExerciseHistoryPage } from './pages/ExerciseHistoryPage';
+import { GoalEditPage } from './pages/GoalEditPage';
+import { GoalProposalPage, GoalProposalsPage } from './pages/GoalProposalPage';
+import { GoalChartPage, GoalDetailPage, GoalsPage, GoalTimelinePage } from './pages/GoalsPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { MobilityPage } from './pages/MobilityPage';
 import { PlanEditPage } from './pages/PlanEditPage';
@@ -80,6 +83,14 @@ export function App() {
         <Route path="/ankel" component={MobilityPage} />
         <Route path="/uge" component={WeekPage} />
         <Route path="/kalender" component={CalendarPage} />
+        <Route path="/maal/ny" component={GoalEditPage} />
+        <Route path="/maal/tidslinje" component={GoalTimelinePage} />
+        <Route path="/maal/forslag/:id" component={GoalProposalPage} />
+        <Route path="/maal/forslag" component={GoalProposalsPage} />
+        <Route path="/maal/graf/:id" component={GoalChartPage} />
+        <Route path="/maal/:id/ret" component={GoalEditPage} />
+        <Route path="/maal/:id" component={GoalDetailPage} />
+        <Route path="/maal" component={GoalsPage} />
         <Route path="/dag/:date" component={DayPage} />
         <Route path="/historik/oevelse/:id" component={ExerciseHistoryPage} />
         <Route path="/historik" component={HistoryPage} />

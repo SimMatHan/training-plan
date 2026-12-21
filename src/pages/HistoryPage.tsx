@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
+import { MeAvatar } from '../ui/Avatar';
 import { Link, useSearch } from 'wouter';
 import type { Plan } from '../../shared/plan.schema';
 import { getSession, weekForDate } from '../../shared/resolve';
@@ -55,7 +56,7 @@ export function HistoryPage() {
   };
 
   return (
-    <Screen title="Historik">
+    <Screen title="Historik" accessory={<MeAvatar />}>
       <AthletePicker value={viewed.slug} />
       {!viewed.own && <ReadOnlyNote name={viewed.name} />}
       <Segmented

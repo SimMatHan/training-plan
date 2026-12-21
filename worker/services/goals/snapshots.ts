@@ -5,6 +5,9 @@
 import { CorosInput, CorosRow, MAX_COROS_BYTES, snapshotProblem } from '../../../shared/goals.schema';
 import { STORED_METRICS } from '../../../shared/metrics';
 import { snapshotUuid } from '../../../shared/uuid';
+import type { CorosOverview } from '../../../shared/goals';
+
+export type { CorosOverview };
 import { ValidationError } from '../errors';
 
 export interface CorosSaveResult {
@@ -104,13 +107,6 @@ export async function corosLatest(db: D1Database, athleteId: number): Promise<st
     .first<string | null>('d');
 }
 
-export interface CorosOverview {
-  corosSenest: string | null;
-  /** Seneste værdi pr. gemt metrik og kilde. */
-  metrikker: { metricKey: string; dato: string; vaerdi: number; kilde: string }[];
-  /** Løb med en COROS-aktivitet. */
-  loebFraUret: { antal: number; senest: string | null };
-}
 
 /** Indstillinger → COROS: seneste værdi pr. metrik og antal løb fra uret. */
 export async function corosOverview(db: D1Database, athleteId: number): Promise<CorosOverview> {

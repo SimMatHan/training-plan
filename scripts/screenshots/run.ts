@@ -29,6 +29,10 @@ type Scenario = {
   rising?: boolean;
   /** Planen uden "mobilitet"-session (fixtures.planWithoutMobilitySession). */
   noMobilitySession?: boolean;
+  /** Eksempelmål, milepæle og COROS-målinger (fixtures.goals …). */
+  goals?: boolean;
+  /** Lysken gul ved seneste session (fixtures.painYellow). */
+  painYellow?: boolean;
   viewport?: { width: number; height: number };
   run: (page: Page) => Promise<void>;
 };
@@ -440,11 +444,83 @@ const scenarios: Scenario[] = [
       await p.getByRole('button', { name: 'Start rutinen' }).waitFor();
     },
   },
+  // ─── Mål (eksempeldata) ──────────────────────────────────────────────────
+  { name: '30-maal-tom', run: (p) => p.goto('/maal').then(() => p.getByRole('heading', { name: 'Ingen mål endnu' }).waitFor()) },
+  { name: '30a-maal', goals: true, full: true, run: (p) => p.goto('/maal').then(() => p.getByText('Næste A-mål').waitFor()) },
+  { name: '30b-maal-smerte-foerst', goals: true, painYellow: true, run: (p) => p.goto('/maal').then(() => p.getByText(/fremdrift kommer efter/).waitFor()) },
+  {
+    name: '30c-maal-detalje',
+    goals: true,
+    full: true,
+    run: async (p) => {
+      await p.goto('/maal');
+      await p.getByText('Næste A-mål').click();
+      await p.getByRole('heading', { name: 'Tendens' }).waitFor();
+    },
+  },
+  {
+    name: '30d-maal-vaegt-detalje',
+    goals: true,
+    full: true,
+    run: async (p) => {
+      await p.goto('/maal/10000000-0000-4000-8000-000000000002');
+      await p.getByRole('heading', { name: 'Graf' }).waitFor();
+    },
+  },
+  {
+    name: '30e-maal-proces',
+    goals: true,
+    full: true,
+    run: async (p) => {
+      await p.goto('/maal/10000000-0000-4000-8000-000000000004');
+      await p.getByRole('heading', { name: 'Procesmål' }).waitFor();
+    },
+  },
+  { name: '30f-maal-tidslinje', goals: true, full: true, run: (p) => p.goto('/maal/tidslinje').then(() => p.getByText('denne uge', { exact: false }).first().waitFor()) },
+  { name: '30g-maal-graf-km', goals: true, run: (p) => p.goto('/maal/graf/km').then(() => p.getByText('Løbet', { exact: true }).first().waitFor()) },
+  { name: '30h-maal-graf-taerskel', goals: true, run: (p) => p.goto('/maal/graf/taerskel').then(() => p.getByText(/profilen siger 172/).waitFor()) },
+  {
+    name: '30i-maal-vaegt-hjul',
+    goals: true,
+    run: async (p) => {
+      await p.goto('/maal');
+      await p.getByRole('button', { name: 'Indtast vægt' }).click();
+      await p.getByRole('spinbutton', { name: 'Vægt i kg' }).waitFor();
+    },
+  },
+  {
+    name: '30j-maal-nyt',
+    full: true,
+    run: async (p) => {
+      await p.goto('/maal/ny');
+      await p.getByLabel('Metrik').first().selectOption('none');
+      await p.getByRole('heading', { name: 'Procesmål' }).waitFor();
+    },
+  },
+  { name: '30k-maal-forslag', goals: true, run: (p) => p.goto('/maal/forslag/30000000-0000-4000-8000-000000000001').then(() => p.getByRole('button', { name: 'Godkend' }).waitFor()) },
+  { name: '30l-i-dag-maalforslag', goals: true, full: true, run: (p) => p.goto('/').then(() => p.getByText('Claude foreslår en ændring til dine mål').waitFor()) },
+  {
+    name: '30m-indstillinger-coros',
+    goals: true,
+    run: async (p) => {
+      await p.goto('/indstillinger');
+      const s = p.locator('#coros');
+      await s.getByText('Løb fra uret').waitFor();
+      await s.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    },
+  },
+  {
+    name: '30n-maal-desktop',
+    goals: true,
+    full: true,
+    viewport: { width: 1280, height: 900 },
+    run: (p) => p.goto('/maal').then(() => p.getByRole('heading', { name: 'Tidslinje' }).waitFor()),
+  },
   { name: '12-login', loggedOut: true, run: (p) => p.goto('/').then(() => p.getByRole('button', { name: /Face ID/ }).waitFor()) },
 ];
 
 let pulled = false;
-async function api(route: Route, loggedOut: boolean, yoga: boolean, rounds = false, rising = false, noMobilitySession = false) {
+async function api(route: Route, loggedOut: boolean, yoga: boolean, rounds = false, rising = false, noMobilitySession = false, goals = false, painYellow = false) {
   const url = new URL(route.request().url());
   const p = url.pathname.replace(/^\/api/, '').replace(/^\/a\/simon/, '');
   const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -470,13 +546,20 @@ async function api(route: Route, loggedOut: boolean, yoga: boolean, rounds = fal
         workouts: rising ? [...f.workouts, f.sundayRun] : f.workouts,
         set_logs: f.sets,
         exercise_notes: f.notes,
-        pain_scores: rising ? f.painRising : f.pain,
+        pain_scores: rising ? f.painRising : painYellow ? f.painYellow : f.pain,
         mobility_measurements: f.measurements,
+        ...(goals && { goals: f.goals, goal_milestones: f.milestones, metric_snapshots: f.snapshots }),
       },
       cursor: '2026-11-02T07:00:00.000Z',
     });
   }
   if (p.startsWith('/proposals')) return json([]);
+  if (p.startsWith('/goal-proposals/')) return json(f.goalProposal);
+  if (p === '/goal-proposals') return json(goals ? [f.goalProposal] : []);
+  if (p === '/goals/timeline')
+    return json({ from: url.searchParams.get('from'), to: url.searchParams.get('to'), blocks: [{ version: 1, title: f.plan.title, start: f.plan.weeks[0].startDate, end: '2027-01-03', goalUuid: goals ? f.goalRace.uuid : null, active: true }], goals: [], milestones: [] });
+  if (p === '/coros') return json(goals ? f.corosOverview : { corosSenest: null, metrikker: [], loebFraUret: { antal: 0, senest: null } });
+  if (p === '/calendar/goals') return json({ showGoals: true, showMilestones: true });
   if (p === '/sharing') return json(f.sharing);
   if (p === '/calendar') return json(f.calendar);
   if (p === '/mcp/audit') return json(f.audit);
@@ -507,7 +590,7 @@ try {
       });
       await context.clock.setFixedTime(new Date(f.NOW));
       pulled = false;
-      await context.route('**/api/**', (r) => api(r, !!s.loggedOut, !!s.yoga, !!s.rounds, !!s.rising, !!s.noMobilitySession));
+      await context.route('**/api/**', (r) => api(r, !!s.loggedOut, !!s.yoga, !!s.rounds, !!s.rising, !!s.noMobilitySession, !!s.goals, !!s.painYellow));
       // SF Pro findes ikke på Linux: Inter er den nærmeste stedfortræder.
       await context.addInitScript({
         content: `addEventListener('DOMContentLoaded', () => {

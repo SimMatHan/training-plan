@@ -140,7 +140,7 @@ describe('projektion', () => {
     expect(p.state).toBe('bagud');
     expect(p.from).toBe('2026-11-16');
     expect(p.to).toBe(TODAY);
-    expect(p.reason).toBe('Tendens over 6 målinger, 2026-11-16 – 2026-12-21');
+    expect(p.reason).toBe('Tendens over 6 målinger, 16. nov – 21. dec');
   });
 
   it('på sporet, tæt på og opnået', () => {

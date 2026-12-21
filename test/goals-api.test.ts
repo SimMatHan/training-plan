@@ -47,12 +47,16 @@ describe('mål-API', () => {
     expect((await call(w, w.simon, '/api/a/simon/metrics/skridt')).status).toBe(400);
     const coros = await (await call(w, w.simon, '/api/a/simon/coros')).json() as any;
     expect(coros.corosSenest).toBe('2026-12-19');
+    const charts = await (await call(w, w.simon, '/api/a/simon/goals/charts')).json() as any;
+    expect(charts.form.map((s: { key: string }) => s.key)).toContain('vo2max');
+    expect(charts.km.length).toBe(17);
+    expect(charts.threshold).toHaveProperty('profileHr');
   });
 
   it('Karo kan hverken læse eller godkende Simons mål, milepæle, målinger eller forslag', async () => {
     const { goalId } = await simonWithGoal();
     const p = await createGoalProposal(w.db, w.simon.athleteId, { ...prague, ops: [{ op: 'saet_status', goalId, status: 'pauset' }] }, '2026-12-21');
-    for (const path of ['goals', `goals/${goalId}`, 'goals/timeline', 'metrics/vo2max', 'coros', 'goal-proposals', `goal-proposals/${p.id}`])
+    for (const path of ['goals', `goals/${goalId}`, 'goals/timeline', 'goals/charts', 'metrics/vo2max', 'coros', 'goal-proposals', `goal-proposals/${p.id}`])
       expect((await call(w, w.karo, `/api/a/simon/${path}`)).status, path).toBe(404);
     expect((await call(w, w.karo, `/api/a/simon/goal-proposals/${p.id}/approve`, { method: 'POST' })).status).toBe(404);
     // Karos egne ruter kender ikke Simons id'er.
@@ -70,6 +74,7 @@ describe('mål-API', () => {
     const { goalId } = await simonWithGoal();
     await w.db.prepare("INSERT INTO athlete_access (user_id, athlete_id, role, granted_at) VALUES (?, ?, 'traener', '2026-12-01T00:00:00.000Z')").bind(w.karo.userId, w.simon.athleteId).run();
     expect((await call(w, w.karo, `/api/a/simon/goals/${goalId}`)).status).toBe(200);
+    expect((await call(w, w.karo, '/api/a/simon/goals/charts')).status).toBe(200);
     const p = await createGoalProposal(w.db, w.simon.athleteId, { ...prague, ops: [{ op: 'saet_status', goalId, status: 'pauset' }] }, '2026-12-21');
     expect((await call(w, w.karo, `/api/a/simon/goal-proposals/${p.id}`)).status).toBe(200);
     expect((await call(w, w.karo, `/api/a/simon/goal-proposals/${p.id}/approve`, { method: 'POST' })).status).toBe(403);

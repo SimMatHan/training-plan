@@ -1,8 +1,8 @@
 // Mål og fremdrift samlet til API og MCP. Selve beregningerne er rene funktioner i shared/progress.ts (som appen også
 // bruger offline); her hentes data fra D1 for én atlet. Alt er pr. atlet.
-import type { Goal, GoalMilestone } from '../../../shared/goals';
+import { chartsData, type ChartsData } from '../../../shared/charts';
 import { parseMetricKey } from '../../../shared/metrics';
-import { goalDetail, goalOverview, metricSeries, planBlocks, type GoalDetail, type GoalOverview, type MetricSeries, type PlanBlock } from '../../../shared/progress';
+import { goalDetail, goalOverview, metricSeries, planBlocks, type GoalDetail, type GoalOverview, type MetricSeries, type PlanBlock, type Timeline } from '../../../shared/progress';
 import { planEndDate } from '../../../shared/resolve';
 import { getAthlete } from '../athletes';
 import { NotFoundError, ValidationError } from '../errors';
@@ -11,6 +11,7 @@ import { loadProgressData } from './data';
 import { listGoals, listMilestones } from './records';
 
 export { loadProgressData } from './data';
+export type { Timeline };
 
 export async function getGoalOverview(db: D1Database, athleteId: number, today: string): Promise<GoalOverview> {
   return goalOverview(await loadProgressData(db, athleteId, today));
@@ -20,6 +21,12 @@ export async function getGoalDetail(db: D1Database, athleteId: number, uuid: str
   const detail = goalDetail(await loadProgressData(db, athleteId, today), uuid);
   if (!detail) throw new NotFoundError('Målet findes ikke');
   return detail;
+}
+
+/** Alle graferne i Mål på én gang (samme beregning som appen laver offline). */
+export async function getCharts(db: D1Database, athleteId: number, today: string): Promise<ChartsData> {
+  const [data, athlete] = await Promise.all([loadProgressData(db, athleteId, today), getAthlete(db, athleteId)]);
+  return chartsData(data, athlete.threshold_hr ?? null);
 }
 
 export interface MetricView extends MetricSeries {
@@ -50,14 +57,6 @@ export async function listPlanBlocks(db: D1Database, athleteId: number): Promise
     out.push({ version: v.version, title: plan.title, start, end: planEndDate(plan), goalUuid: goalOf.get(v.version) ?? null, active: v.is_active });
   }
   return planBlocks(out);
-}
-
-export interface Timeline {
-  from: string;
-  to: string;
-  blocks: PlanBlock[];
-  goals: Goal[];
-  milestones: GoalMilestone[];
 }
 
 /** Tidslinjen: blokke, mål og milepæle der overlapper [from, to]. */

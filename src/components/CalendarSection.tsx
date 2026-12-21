@@ -4,7 +4,7 @@ import { kvGet, kvSet } from '../data/db';
 import { usePlan } from '../data/plan';
 import { athleteApi, OfflineError } from '../lib/api';
 import { PrimaryButton, SecondaryButton, smallButton } from '../ui/Button';
-import { TextField } from '../ui/Field';
+import { Switch, TextField } from '../ui/Field';
 import { Group, Subheading } from '../ui/InsetList';
 import { groupProps, SECTIONS } from './settingsSections';
 import { ErrorText, Muted } from '../ui/Screen';
@@ -70,6 +70,19 @@ export function CalendarSection() {
     }
   }
 
+  async function toggleGoals(next: { showGoals?: boolean; showMilestones?: boolean }) {
+    setError(undefined);
+    const before = info;
+    setInfo((i) => i && { ...i, ...next });
+    try {
+      const saved = await athleteApi<{ showGoals: boolean; showMilestones: boolean }>(slug, '/calendar/goals', { method: 'PUT', json: next });
+      setInfo((i) => i && { ...i, ...saved });
+    } catch (e) {
+      setInfo(before);
+      setError(e instanceof OfflineError ? 'Ingen forbindelse.' : (e as Error).message);
+    }
+  }
+
   return (
     <Group {...groupProps(SECTIONS.kalender)}>
       <Subheading className="mt-0">Abonnementslink</Subheading>
@@ -113,6 +126,20 @@ export function CalendarSection() {
             Adressen er hemmelig: alle med den kan se planen. Kalenderen henter ændringer et par gange i døgnet. Lavede sessioner står på den dag, de blev
             lavet, med ✓.
           </p>
+        </>
+      )}
+      {info && (
+        <>
+          <Subheading>Mål i kalenderen</Subheading>
+          <ul className="inset-list overflow-hidden rounded-card bg-surface">
+            <li className="px-4 py-1">
+              <Switch label="Vis mål" checked={info.showGoals} onChange={(v) => void toggleGoals({ showGoals: v })} />
+            </li>
+            <li className="px-4 py-1">
+              <Switch label="Vis milepæle" checked={info.showMilestones} onChange={(v) => void toggleGoals({ showMilestones: v })} />
+            </li>
+          </ul>
+          <p className="mt-2 mb-2 px-4 text-footnote text-ink-2">🎯 mål som heldagsbegivenheder; 🏁 løb, ✅ checkpoint, 📏 test, 📌 aftale og ⛔ blokeringer over flere dage. Droppede og slettede forsvinder.</p>
         </>
       )}
       {info && <Subheading>Tidspunkt i kalenderen</Subheading>}

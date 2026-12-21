@@ -5,7 +5,7 @@
 //  - Smerte går forud. painNow() fortæller, om en monitor er gul eller rød lige nu; appen viser det før al fremdrift.
 //  - Opfind aldrig værdier. Et punkt findes kun, hvor der er data; huller interpoleres ikke.
 //  - Er kilderne uenige, vises begge (conflicts), i stedet for stille at vælge én.
-import type { Direction, Goal, GoalMilestone, MetricSnapshot, ProgressState } from './goals';
+import { dayLabel, type Direction, type Goal, type GoalMilestone, type MetricSnapshot, type ProgressState } from './goals';
 import { countedSets } from './history';
 import { assessPain, type PainLight, type PainMonitor } from './pain';
 import { formatMetric, meetsTarget, parseMetricKey, STALE_AFTER_DAYS, type PointSource } from './metrics';
@@ -351,7 +351,7 @@ export function project(series: { date: string; value: number }[], today: string
   const gap = shortfall(c, projected);
   const near = c.direction === 'hold' ? (c.tolerance ?? 0) : Math.abs(c.target) * NEAR_FRACTION;
   const state: ProgressState = gap === 0 ? 'på sporet' : gap <= near ? 'tæt på' : 'bagud';
-  return { ...base, from: points[0].date, state, perWeek: round(fit.slope * 7, 3), projected, reason: `Tendens over ${points.length} målinger, ${points[0].date} – ${latest!.date}` };
+  return { ...base, from: points[0].date, state, perWeek: round(fit.slope * 7, 3), projected, reason: `Tendens over ${points.length} målinger, ${dayLabel(points[0].date, false)} – ${dayLabel(latest!.date, false)}` };
 }
 
 // ─── Km-rampe ───────────────────────────────────────────────────────────────
@@ -671,4 +671,13 @@ export function goalDetail(data: ProgressData, uuid: string): GoalDetail | null 
     ramp: goal.kind === 'løb' ? kmRamp(data, rampFrom, rampTo < rampFrom ? rampFrom : rampTo) : null,
     coros: corosAge(data),
   };
+}
+
+/** Tidslinjen: blokke, mål og milepæle der overlapper [from, to]. */
+export interface Timeline {
+  from: string;
+  to: string;
+  blocks: PlanBlock[];
+  goals: Goal[];
+  milestones: GoalMilestone[];
 }

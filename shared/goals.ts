@@ -128,3 +128,12 @@ export function dayLabel(date: string, withYear = true): string {
   const [y, m, d] = date.split('-').map(Number);
   return `${d}. ${MONTHS[m - 1]}${withYear ? ` ${y}` : ''}`;
 }
+
+/** Indstillinger → COROS: seneste værdi pr. gemt metrik og kilde, og løb med en COROS-aktivitet. */
+export interface CorosOverview {
+  corosSenest: string | null;
+  /** Seneste værdi pr. gemt metrik og kilde. */
+  metrikker: { metricKey: string; dato: string; vaerdi: number; kilde: string }[];
+  /** Løb med en COROS-aktivitet. */
+  loebFraUret: { antal: number; senest: string | null };
+}

@@ -3,6 +3,7 @@
 import planJson from '../../plan/plan.v1.json' with { type: 'json' };
 import type { Me, Profile, Sharing, PasskeyInfo } from '../../shared/athletes';
 import type { CalendarInfo } from '../../shared/calendar';
+import type { CorosOverview, Goal, GoalMilestone, GoalProposal, MetricSnapshot } from '../../shared/goals';
 import { DEFAULT_THRESHOLDS } from '../../shared/painRules';
 import { PlanSchema, type Exercise } from '../../shared/plan.schema';
 import type { McpAuditEntry } from '../../shared/proposals';
@@ -178,3 +179,74 @@ export const planWithRounds = PlanSchema.parse({ ...planJson, mobility: { ...pla
 /** Som Simons plan version 25: mobilitetsblok med morgenrunde, men ingen "mobilitet"-session i sessions. */
 export const planWithoutMobilitySession = { ...planWithRounds, sessions: planWithRounds.sessions.filter((s) => s.id !== 'mobilitet') };
 export const castToken = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+
+// ─── Mål (kun til screenshots: eksempeldata, ingen mål seedes i appen) ──────
+
+
+const goalBase = { exercise_id: null, parent_uuid: null, target_tolerance: null, unit: null, baseline_value: null, baseline_date: null, status: 'aktiv', note: null, source: 'app', created_at: ts('2026-10-01'), updated_at: ts('2026-10-01'), deleted_at: null } as const;
+export const goalRace: Goal = { ...goalBase, uuid: '10000000-0000-4000-8000-000000000001', title: 'Halvmaraton (eksempel)', kind: 'løb', priority: 'A', target_date: '2027-04-03', metric_key: 'prognose_halvmaraton_sek', target_value: 6300, direction: 'min', source: 'claude' };
+export const goalWeight: Goal = { ...goalBase, uuid: '10000000-0000-4000-8000-000000000002', title: 'Vægt 80 ± 1 kg (eksempel)', kind: 'vægt', priority: 'B', target_date: '2027-03-01', metric_key: 'kropsvaegt_kg', target_value: 80, target_tolerance: 1, direction: 'hold' };
+export const goalStrength: Goal = { ...goalBase, uuid: '10000000-0000-4000-8000-000000000003', title: 'Hip thrust 100 kg (eksempel)', kind: 'styrke', priority: 'B', exercise_id: 'hip-thrust', target_date: '2027-02-01', metric_key: 'e1rm:hip-thrust', target_value: 100, direction: 'max' };
+export const goalGroin: Goal = { ...goalBase, uuid: '10000000-0000-4000-8000-000000000004', title: 'Rolig lyske (eksempel)', kind: 'andet', priority: 'C', target_date: '2027-01-31', metric_key: null, target_value: null, direction: null };
+export const goalGroinProcess: Goal = { ...goalBase, uuid: '10000000-0000-4000-8000-000000000005', title: 'Lysken grøn i 85 % af sessionerne', kind: 'proces', priority: 'C', parent_uuid: goalGroin.uuid, target_date: '2027-01-31', metric_key: 'smerte_groen_andel:1', target_value: 0.85, direction: 'max' };
+export const goals: Goal[] = [goalRace, goalWeight, goalStrength, goalGroin, goalGroinProcess];
+
+const msBase = { criteria: null, outcome: null, decided_at: null, source: 'app', created_at: ts('2026-10-01'), updated_at: ts('2026-10-01'), deleted_at: null, end_date: null } as const;
+export const milestones: GoalMilestone[] = [
+  { ...msBase, uuid: '20000000-0000-4000-8000-000000000001', goal_uuid: goalRace.uuid, date: '2027-04-03', kind: 'løb', title: 'Halvmaraton (eksempel)' },
+  { ...msBase, uuid: '20000000-0000-4000-8000-000000000002', goal_uuid: goalRace.uuid, date: '2026-11-21', kind: 'test', title: '5 km test', criteria: 'Under 23:00' },
+  { ...msBase, uuid: '20000000-0000-4000-8000-000000000003', goal_uuid: null, date: '2026-12-21', end_date: '2026-12-27', kind: 'blokering', title: 'Juleferie (eksempel)' },
+  { ...msBase, uuid: '20000000-0000-4000-8000-000000000004', goal_uuid: goalRace.uuid, date: '2027-01-09', kind: 'checkpoint', title: 'Checkpoint: 10 km rolig' },
+];
+
+const snap = (date: string, metric_key: string, value: number, unit: string, source: MetricSnapshot['source'] = 'coros'): MetricSnapshot => ({ uuid: uuid(), date, metric_key, value, unit, source, meta_json: null, created_at: ts(date, 7), updated_at: ts(date, 7), deleted_at: null });
+const weeksBack = (k: number) => new Date(Date.parse('2026-11-01T00:00:00Z') - k * 7 * 86_400_000).toISOString().slice(0, 10);
+export const snapshots: MetricSnapshot[] = [
+  ...[6880, 6840, 6815, 6790, 6760, 6745, 6720].map((v, i) => snap(weeksBack(6 - i), 'prognose_halvmaraton_sek', v, 'sek')),
+  ...[47.1, 47.3, 47.6, 47.8, 48.0, 48.2].map((v, i) => snap(weeksBack(5 - i), 'vo2max', v, 'ml/kg/min')),
+  ...[171, 170, 169, 168].map((v, i) => snap(weeksBack(6 - i * 2), 'taerskelpuls', v, 'bpm')),
+  ...[300, 296, 293, 291].map((v, i) => snap(weeksBack(6 - i * 2), 'taerskeltempo_sek_km', v, 'sek/km')),
+  ...[52, 51, 53, 50, 49, 50, 48].map((v, i) => snap(weeksBack(6 - i), 'hvilepuls', v, 'bpm')),
+  ...[58, 61, 57, 63, 66, 64, 68].map((v, i) => snap(weeksBack(6 - i), 'hrv_nat', v, 'ms')),
+  ...[310, 340, 280, 360, 390, 420].map((v, i) => snap(weeksBack(5 - i), 'traeningsbelastning_7d', v, 'point')),
+  ...[
+    ['2026-10-12', 82.4],
+    ['2026-10-14', 82.1],
+    ['2026-10-17', 81.9],
+    ['2026-10-20', 81.8],
+    ['2026-10-23', 81.5],
+    ['2026-10-26', 81.6],
+    ['2026-10-29', 81.2],
+    ['2026-11-01', 81.0],
+  ].map(([d, v]) => snap(String(d), 'kropsvaegt_kg', Number(v), 'kg', 'manuel')),
+  snap('2026-10-29', 'kropsvaegt_kg', 81.6, 'kg', 'coros'),
+];
+
+export const goalProposal: GoalProposal = {
+  id: '30000000-0000-4000-8000-000000000001',
+  createdAt: '2026-11-01T19:00:00.000Z',
+  summary: 'Tilføj en 10 km-test før juleferien',
+  rationale: 'Prognosen er faldet 2:40 på seks uger. En test giver et rigtigt tal at sammenligne med, før blokken efter jul planlægges.',
+  status: 'afventer',
+  decidedAt: null,
+  diff: ['Ny milepæl: 📏 Test · 12. dec · 10 km test (Halvmaraton (eksempel))', 'Halvmaraton (eksempel): note tilføjet'],
+};
+
+export const corosOverview: CorosOverview = {
+  corosSenest: '2026-11-01',
+  metrikker: [
+    { metricKey: 'prognose_halvmaraton_sek', dato: '2026-11-01', vaerdi: 6720, kilde: 'coros' },
+    { metricKey: 'vo2max', dato: '2026-11-01', vaerdi: 48.2, kilde: 'coros' },
+    { metricKey: 'hvilepuls', dato: '2026-11-01', vaerdi: 48, kilde: 'coros' },
+    { metricKey: 'hrv_nat', dato: '2026-11-01', vaerdi: 68, kilde: 'coros' },
+    { metricKey: 'kropsvaegt_kg', dato: '2026-11-01', vaerdi: 81, kilde: 'manuel' },
+    { metricKey: 'kropsvaegt_kg', dato: '2026-10-29', vaerdi: 81.6, kilde: 'coros' },
+  ],
+  loebFraUret: { antal: 4, senest: '2026-10-31' },
+};
+
+/** Variant: lysken gul ved seneste session (smerte går forud for fremdrift). */
+export const painYellow: PainScore[] = (() => {
+  const last = [...pain].filter((p) => p.kind === 'under').sort((a, b) => a.date.localeCompare(b.date)).at(-1)!;
+  return pain.map((p) => (p.uuid === last.uuid ? { ...p, score: 4 } : p));
+})();
