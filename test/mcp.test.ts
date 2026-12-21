@@ -287,9 +287,24 @@ describe('læseværktøjer', () => {
       'foreslaa_yogarutine',
       'log_lob',
       'skriv_note',
+      'hent_maal',
+      'hent_maalfremdrift',
+      'hent_metrik',
+      'list_metrikker',
+      'foreslaa_maal',
+      'gem_coros_data',
     ]);
-    expect(TOOLS.filter((t) => !t.readOnly).map((t) => t.name)).toEqual(['foreslaa_planaendring', 'foreslaa_ny_plan', 'foreslaa_overvaagning', 'foreslaa_yogarutine', 'log_lob', 'skriv_note']);
-    expect(TOOLS.filter((t) => t.ownerOnly).map((t) => t.name)).toEqual(['log_lob']);
+    expect(TOOLS.filter((t) => !t.readOnly).map((t) => t.name)).toEqual([
+      'foreslaa_planaendring',
+      'foreslaa_ny_plan',
+      'foreslaa_overvaagning',
+      'foreslaa_yogarutine',
+      'log_lob',
+      'skriv_note',
+      'foreslaa_maal',
+      'gem_coros_data',
+    ]);
+    expect(TOOLS.filter((t) => t.ownerOnly).map((t) => t.name)).toEqual(['log_lob', 'gem_coros_data']);
   });
 
   it('alle feltnavne i input-skemaerne er gyldige for Claudes API (ingen æøå)', () => {

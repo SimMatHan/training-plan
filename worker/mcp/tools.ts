@@ -30,6 +30,11 @@ import { listWorkouts, logRun } from '../services/workouts';
 import { proposeYogaRoutine } from '../services/yoga';
 import { AREA_LABEL, AREA_POSES, catalogPose, poseName, poseSides, routineSeconds, YOGA_AREAS, YOGA_POSES } from '../../shared/yoga';
 import { YogaArea, type YogaRoutine } from '../../shared/plan.schema';
+import { dayLabel, MILESTONE_EMOJI } from '../../shared/goals';
+import { corosAge, goalOverview, upcomingMilestones } from '../../shared/progress';
+import { loadProgressData } from '../services/goals';
+import { listGoalProposals } from '../services/goals/proposals';
+import { GOAL_TOOLS, painText } from './goalTools';
 
 const DAG = ['', 'man', 'tir', 'ons', 'tor', 'fre', 'lør', 'søn'];
 const UGEDAG = ['', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag', 'søndag'];
@@ -39,7 +44,7 @@ const weekdayOf = (date: string) => ((new Date(date + 'T00:00:00Z').getUTCDay() 
 const weeksText = (ranges: WeekRange[]) => formatWeekList(ranges.flatMap((r) => Array.from({ length: r.to - r.from + 1 }, (_, i) => r.from + i)));
 
 /** Felter der står med null i svaret i stedet for at blive fjernet: null betyder noget her ("ingen løbsdato"). */
-const KEEP_NULL = new Set(['løbsdato']);
+const KEEP_NULL = new Set(['løbsdato', 'corosSenest', 'naesteMaal']);
 
 /** Fjerner null, undefined og tomme lister, så svarene er kompakte. */
 function compact<T>(value: T): T {
@@ -90,6 +95,7 @@ function runOut(w: Workout, plan: Plan | null, pain: PainOf) {
     smerte: pain(w.uuid),
     note: w.note,
     ...(w.source !== 'app' && { kilde: w.source }),
+    corosActivityId: w.coros_activity_id,
     ...(w.skipped_at && { sprungetOver: w.skip_reason ?? true }),
   };
 }
@@ -208,13 +214,17 @@ export const TOOLS: ToolDef[] = [
     async run(ctx) {
       const { db, now, athlete } = ctx;
       const today = todayInCopenhagen(now);
-      const [active, pain, mobility, proposals, notes] = await Promise.all([
+      const [active, pain, mobility, proposals, notes, goalData, goalProposals] = await Promise.all([
         findActivePlan(db, athlete.id),
         getPainTrend(db, athlete.id, addDays(today, -6), today),
         getMobilityTrend(db, athlete.id),
         listProposals(db, athlete.id, { status: 'afventer' }),
         listCoachNotes(db, athlete.id),
+        loadProgressData(db, athlete.id, today),
+        listGoalProposals(db, athlete.id, { status: 'afventer' }),
       ]);
+      const goals = goalOverview(goalData);
+      const coros = corosAge(goalData);
       const base = {
         dato: today,
         ugedag: UGEDAG[weekdayOf(today)],
@@ -224,8 +234,25 @@ export const TOOLS: ToolDef[] = [
           tendens: trend.rising ? 'stigende' : null,
           morgensnit: { seneste7Dage: trend.recent, de7DageFør: trend.before },
         })),
-        ventendeForslag: proposals.map((p) => ({ id: p.id, slags: p.kind, summary: p.summary, oprettet: p.createdAt.slice(0, 10) })),
+        ventendeForslag: [
+          ...proposals.map((p) => ({ id: p.id, slags: p.kind, summary: p.summary, oprettet: p.createdAt.slice(0, 10) })),
+          ...goalProposals.map((p) => ({ id: p.id, slags: 'mål', summary: p.summary, oprettet: p.createdAt.slice(0, 10) })),
+        ],
         åbneNoter: notes.length,
+        smerteFoerMaal: goals.pain.map(painText),
+        naesteMaal: goals.next
+          ? {
+              id: goals.next.goal.uuid,
+              titel: goals.next.goal.title,
+              dato: goals.next.goal.target_date,
+              dageTilbage: goals.next.progress.daysLeft,
+              kriterium: goals.next.progress.criterion?.text ?? 'uden tal',
+              fremdrift: goals.next.progress.projection?.state ?? null,
+            }
+          : null,
+        milepaeleNaeste14Dage: upcomingMilestones(goalData).map((m) => `${MILESTONE_EMOJI[m.kind]} ${dayLabel(m.date, false)}${m.end_date ? `–${dayLabel(m.end_date, false)}` : ''} ${m.title}`),
+        corosSenest: coros?.date ?? null,
+        ...(coros?.stale && { corosBesked: `Nyeste COROS-måling er ${coros.ageDays} dage gammel. Hent nye med COROS og gem dem med gem_coros_data` }),
       };
       if (!active) return { ...base, plan: 'Ingen aktiv plan endnu. Hent profilen med hent_profil og lav en plan med foreslaa_ny_plan.' };
       const { meta, plan } = active;
@@ -600,10 +627,11 @@ export const TOOLS: ToolDef[] = [
       summary: Summary.describe('Kort titel, bliver noten på den nye planversion. Fx "Enbens RDL 3 × 10 i uge 5–8"'),
       rationale: Rationale,
       patch: JsonPatch.describe(`JSON Patch mod den aktive planversion. Højst 200 operationer og ${MAX_PATCH_BYTES / 1000} KB.`),
+      maalId: z.uuid().optional().describe('Målet planen arbejder mod (hent_maal). Knyttes til planversionen ved godkendelse'),
     }),
     readOnly: false,
-    async run({ db, now, athlete }, input) {
-      const p = await createProposal(db, athlete.id, input, now.toISOString());
+    async run({ db, now, athlete }, { maalId, ...input }) {
+      const p = await createProposal(db, athlete.id, { ...input, goalId: maalId }, now.toISOString());
       return { id: p.id, status: p.status, modVersion: p.baseVersion, diff: p.diff, besked: 'Forslaget venter på godkendelse i appen. Intet er ændret endnu.' };
     },
   }),
@@ -620,10 +648,11 @@ export const TOOLS: ToolDef[] = [
       summary: Summary.describe('Kort titel, fx "Første plan: 12 uger mod 10 km"'),
       rationale: Rationale,
       plan: z.record(z.string(), z.unknown()).describe(`Hele planen som JSON (schemaVersion 1). Højst ${MAX_PLAN_BYTES / 1000} KB.`),
+      maalId: z.uuid().optional().describe('Målet blokken arbejder mod (hent_maal). Knyttes til planversionen ved godkendelse'),
     }),
     readOnly: false,
-    async run({ db, now, athlete }, input) {
-      const p = await createNewPlanProposal(db, athlete.id, input, now.toISOString());
+    async run({ db, now, athlete }, { maalId, ...input }) {
+      const p = await createNewPlanProposal(db, athlete.id, { ...input, goalId: maalId }, now.toISOString());
       return { id: p.id, status: p.status, diff: p.diff, besked: 'Planen venter på godkendelse i appen. Intet er ændret endnu.' };
     },
   }),
@@ -767,7 +796,9 @@ export const TOOLS: ToolDef[] = [
     title: 'Log et løb',
     description:
       'Logger et løb i appen. Brug KUN når atleten selv beder om det (kræver at forbindelsen er atletens egen, ikke en træners). ' +
-      'Angiv sessionId (fra hent_uge), hvis løbet er en planlagt session; ellers logges det som et løb uden for planen. Svarer med det oprettede.',
+      'Angiv sessionId (fra hent_uge), hvis løbet er en planlagt session; ellers logges det som et løb uden for planen. ' +
+      'Et løb fra uret logges med corosActivityId (labelId fra COROS): findes et løb med samme aktivitet allerede, oprettes intet, og det eksisterende returneres. ' +
+      'Svarer med det oprettede.',
     input: z.object({
       dato: IsoDate.optional().describe('YYYY-MM-DD. Standard: i dag'),
       distanceKm: z.number().positive().max(100),
@@ -781,13 +812,14 @@ export const TOOLS: ToolDef[] = [
         .describe('Smerte under løbet pr. monitor (id fra hent_profil), 0–10'),
       note: z.string().trim().max(1000).optional(),
       sessionId: Slug.max(80).optional().describe('Planens løbesession i ugen, fx "t1"'),
+      corosActivityId: z.string().trim().min(1).max(40).optional().describe('Aktivitetens id i COROS (labelId), så løbet aldrig logges to gange'),
     }),
     readOnly: false,
     ownerOnly: true,
     async run(ctx, i) {
       const { db, now, athlete } = ctx;
       const { plan } = await getActivePlan(db, athlete.id);
-      const { workout } = await logRun(
+      const { workout, existing } = await logRun(
         db,
         athlete.id,
         {
@@ -799,9 +831,11 @@ export const TOOLS: ToolDef[] = [
           pain: i.smerte ?? [],
           note: i.note ?? null,
           sessionId: i.sessionId ?? null,
+          corosActivityId: i.corosActivityId ?? null,
         },
         now,
       );
+      if (existing) return { findesAllerede: runOut(workout, plan, await painLookup(ctx)), besked: 'Løbet med denne COROS-aktivitet er allerede logget. Intet er oprettet' };
       return { oprettet: runOut(workout, plan, await painLookup(ctx)) };
     },
   }),
@@ -829,6 +863,7 @@ export const TOOLS: ToolDef[] = [
       return { id: n.uuid, uge: n.week_no, session: n.session_id, tekst: n.text, besked: 'Noten vises i appen.' };
     },
   }),
+  ...GOAL_TOOLS,
 ];
 
 /** Navn og instruktioner for forbindelsen, så Claude ved hvis data den indeholder. */
@@ -842,8 +877,11 @@ export function serverInfo(athlete: Pick<Athlete, 'name'>, role: Role) {
       `Smerte-trafiklys: ${PAIN_RULE} ` +
       `Ændringer foreslås med foreslaa_planaendring, foreslaa_ny_plan og foreslaa_overvaagning og godkendes af ${athlete.name} i appen. ` +
       'Yoga- og mobilitetsrutiner (tid, områder, hvor ofte) laves med foreslaa_yogarutine. ' +
+      `Mål og fremdrift: hent_maal, hent_maalfremdrift og hent_metrik (list_metrikker viser metrikkerne). Nye eller ændrede mål og milepæle foreslås med foreslaa_maal og venter på ${genitive(athlete.name)} godkendelse; gæt aldrig mål, tider eller datoer. ` +
+      'Smerte-trafiklyset går forud for al fremdrift. ' +
       (role === 'ejer'
-        ? 'log_lob og skriv_note bruges kun, når der bliver bedt om det.'
+        ? 'Målinger fra COROS gemmes med gem_coros_data (fra dagen efter corosSenest i hent_status), og løb fra uret logges med log_lob og corosActivityId. ' +
+          'log_lob og skriv_note bruges kun, når der bliver bedt om det.'
         : `Du er forbundet som træner: du kan læse og foreslå, men ikke logge løb for ${athlete.name}.`),
   };
 }

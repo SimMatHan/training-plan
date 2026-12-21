@@ -41,6 +41,8 @@ export const RunInput = z.object({
   pain: z.array(z.object({ monitorId: z.int().min(1), score: z.int().min(0).max(10) })).max(20).default([]),
   /** Planens løbesession (fx "t1"), hvis løbet er en planlagt session. */
   sessionId: z.string().nullable().default(null),
+  /** Aktivitetens id i COROS (labelId). Samme id giver aldrig to løb. */
+  corosActivityId: z.string().trim().min(1).max(40).nullable().default(null),
 });
 export type RunInput = z.input<typeof RunInput>;
 
@@ -50,9 +52,24 @@ export type RunInput = z.input<typeof RunInput>;
  * Står sessionen flere gange i ugen, bruges forekomsten på løbets ugedag (efter flytninger),
  * ellers den første, der ikke er logget. Gemmes via sync-servicen, så appen henter det ved næste sync.
  */
-export async function logRun(db: D1Database, athleteId: number, raw: RunInput, now = new Date()): Promise<{ workout: Workout; pain: PainScore[] }> {
+/** Løbet med denne COROS-aktivitet, hvis det allerede er logget. */
+export async function findRunByCorosId(db: D1Database, athleteId: number, corosActivityId: string): Promise<Workout | null> {
+  const rows = (await readTable(db, athleteId, 'workouts', 'deleted_at IS NULL AND coros_activity_id = ?', corosActivityId)) as Workout[];
+  return rows[0] ?? null;
+}
+
+export async function logRun(
+  db: D1Database,
+  athleteId: number,
+  raw: RunInput,
+  now = new Date(),
+): Promise<{ workout: Workout; pain: PainScore[]; existing?: boolean }> {
   const input = RunInput.parse(raw);
   if (input.date > todayInCopenhagen(now)) throw new ValidationError('Datoen ligger i fremtiden');
+  if (input.corosActivityId) {
+    const existing = await findRunByCorosId(db, athleteId, input.corosActivityId);
+    if (existing) return { workout: existing, pain: [], existing: true };
+  }
   const { meta, plan, startedAt } = await getActivePlan(db, athleteId);
   const week = weekForDate(plan, input.date);
 
@@ -97,7 +114,7 @@ export async function logRun(db: D1Database, athleteId: number, raw: RunInput, n
     skipped_at: null,
     skip_reason: null,
     layout: null,
-    coros_activity_id: null,
+    coros_activity_id: input.corosActivityId,
     updated_at: ts,
     deleted_at: null,
   };
@@ -113,6 +130,13 @@ export async function logRun(db: D1Database, athleteId: number, raw: RunInput, n
     updated_at: ts,
     deleted_at: null,
   }));
-  await pushChanges(db, athleteId, { workouts: [record], pain_scores: pain }, ts);
+  try {
+    await pushChanges(db, athleteId, { workouts: [record], pain_scores: pain }, ts, { trusted: true });
+  } catch (e) {
+    // To samtidige kald med samme aktivitet: det unikke indeks afviser det ene; svar med det andet.
+    const existing = input.corosActivityId ? await findRunByCorosId(db, athleteId, input.corosActivityId) : null;
+    if (existing) return { workout: existing, pain: [], existing: true };
+    throw e;
+  }
   return { workout: record, pain };
 }

@@ -177,3 +177,37 @@ describe('MCP: én forbindelse pr. atlet', () => {
     expect((await fetchWorker(w, '/mcp', { method: 'POST' })).status).toBe(410);
   });
 });
+
+describe('mål og målinger via MCP over HTTP (fase 6, som MCP Inspector)', () => {
+  const coros = { maalinger: [{ date: '2026-10-05', metricKey: 'vo2max', value: 52, unit: 'ml/kg/min' }] };
+  const text = (r: Awaited<ReturnType<typeof mcp>>) => JSON.parse(r.json!.result!.content![0].text);
+
+  it('tools/list viser værktøjerne med skemaer, og gem_coros_data er idempotent', async () => {
+    const token = await connect(w.simon, 'simon');
+    const list = (await mcp('simon', token, 'tools/list', {})).json as { result: { tools: { name: string; inputSchema: { properties?: object }; annotations: { readOnlyHint: boolean } }[] } };
+    const tools = new Map(list.result.tools.map((t) => [t.name, t]));
+    for (const name of ['hent_maal', 'hent_maalfremdrift', 'hent_metrik', 'list_metrikker', 'foreslaa_maal', 'gem_coros_data']) expect(tools.has(name), name).toBe(true);
+    expect(Object.keys(tools.get('foreslaa_maal')!.inputSchema.properties!)).toEqual(['summary', 'rationale', 'ops']);
+    expect(tools.get('gem_coros_data')!.annotations.readOnlyHint).toBe(false);
+    const first = await mcp('simon', token, 'tools/call', { name: 'gem_coros_data', arguments: coros });
+    expect(text(first)).toMatchObject({ atlet: { slug: 'simon' }, nye: 1 });
+    const second = await mcp('simon', token, 'tools/call', { name: 'gem_coros_data', arguments: coros });
+    expect(text(second)).toMatchObject({ nye: 0, uaendrede: 1 });
+  });
+
+  it("Karos forbindelse ser ingen af Simons målinger, og en træner kan ikke gemme målinger", async () => {
+    const simon = await connect(w.simon, 'simon');
+    await mcp('simon', simon, 'tools/call', { name: 'gem_coros_data', arguments: coros });
+    const karo = await connect(w.karo, 'karo');
+    const metric = text(await mcp('karo', karo, 'tools/call', { name: 'hent_metrik', arguments: { metricKey: 'vo2max', fra: '2026-01-01' } }));
+    expect(metric.atlet.slug).toBe('karo');
+    expect(metric.punkter).toBeUndefined();
+    // Karo som træner for Simon: kan læse målene, men ikke skrive målinger.
+    await w.db.prepare("INSERT INTO athlete_access (user_id, athlete_id, role, granted_at) VALUES (?, ?, 'traener', '2026-10-01T00:00:00.000Z')").bind(w.karo.userId, w.simon.athleteId).run();
+    const coach = await connect(w.karo, 'simon');
+    expect((await mcp('simon', coach, 'tools/call', { name: 'hent_maal', arguments: {} })).json!.result!.isError).toBeUndefined();
+    const denied = await mcp('simon', coach, 'tools/call', { name: 'gem_coros_data', arguments: coros });
+    expect(denied.json!.result!.isError).toBe(true);
+    expect(text(denied).fejl).toMatch(/egen forbindelse/);
+  });
+});

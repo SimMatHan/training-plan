@@ -45,7 +45,14 @@ async function assertOwnIds(db: D1Database, athleteId: number, table: 'monitors'
  * Gemmer poster for en atlet. En post overskrives kun hvis den indkomne updated_at er nyere,
  * så gentagne push er idempotente og en gammel enhed ikke overskriver nyere data.
  */
-export async function pushChanges(db: D1Database, athleteId: number, changes: Partial<Record<SyncTable, unknown[]>>, now = new Date().toISOString()) {
+export async function pushChanges(
+  db: D1Database,
+  athleteId: number,
+  changes: Partial<Record<SyncTable, unknown[]>>,
+  now = new Date().toISOString(),
+  /** Kun Worker'ens egne kald (fx log_lob): de kolonner Worker'en ejer, gemmes også. */
+  opts: { trusted?: boolean } = {},
+) {
   const statements: D1PreparedStatement[] = [];
   const monitorIds = new Set<number>();
   const testIds = new Set<number>();
@@ -56,7 +63,7 @@ export async function pushChanges(db: D1Database, athleteId: number, changes: Pa
     if (!rows?.length) continue;
     const schema = SyncTables[table];
     const cols = columnsOf(table);
-    const serverOwned = SERVER_OWNED[table] ?? [];
+    const serverOwned = opts.trusted ? [] : (SERVER_OWNED[table] ?? []);
     const updates = cols.filter((c) => c !== 'uuid').map((c) => (serverOwned.includes(c) ? `${c} = ${table}.${c}` : `${c} = excluded.${c}`));
     const sql =
       `INSERT INTO ${table} (${cols.join(', ')}, athlete_id, server_updated_at) VALUES (${cols.map(() => '?').join(', ')}, ?, ?) ` +
