@@ -147,6 +147,8 @@ export const passkeys: PasskeyInfo[] = [{ id: 1, label: 'iPhone', createdAt: '20
 export const calendar: CalendarInfo = {
   hasFeed: true,
   settings: (['styrke', 'løb', 'cardio'] as const).map((t) => ({ session_type: t, all_day: t !== 'styrke', start_time: t === 'styrke' ? '07:00' : null, duration_min: t === 'styrke' ? 60 : null, updated_at: null })),
+  showGoals: true,
+  showMilestones: true,
 };
 export const audit: McpAuditEntry[] = [
   { at: '2026-11-01T19:02:00.000Z', tool: 'get_week', ok: true, error: null, durationMs: 40 },

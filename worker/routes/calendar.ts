@@ -7,8 +7,10 @@ import {
   buildCalendarFeed,
   CalendarSettingInput,
   CalendarType,
+  getCalendarGoalToggles,
   getCalendarSettings,
   hasCalendarToken,
+  setCalendarGoalToggles,
   rotateCalendarToken,
   setCalendarSetting,
   verifyCalendarToken,
@@ -18,8 +20,14 @@ import {
 export const calendarRoutes = new Hono<AppEnv>()
   .get('/', async (c) => {
     const { athleteId } = ownerOnly(c);
-    return c.json<CalendarInfo>({ hasFeed: await hasCalendarToken(c.env.DB, athleteId), settings: await getCalendarSettings(c.env.DB, athleteId) });
+    return c.json<CalendarInfo>({
+      hasFeed: await hasCalendarToken(c.env.DB, athleteId),
+      settings: await getCalendarSettings(c.env.DB, athleteId),
+      ...(await getCalendarGoalToggles(c.env.DB, athleteId)),
+    });
   })
+  // "Vis mål" og "Vis milepæle".
+  .put('/goals', async (c) => c.json(await setCalendarGoalToggles(c.env.DB, ownerOnly(c).athleteId, await c.req.json())))
   // Nyt link: det gamle holder straks op med at virke. Tokenet gemmes kun hashet, så URL'en vises kun her.
   .post('/token', async (c) => {
     const { athleteId, athlete } = ownerOnly(c);

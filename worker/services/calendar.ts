@@ -8,6 +8,8 @@ import { randomToken, sha256Hex, timingSafeEqualHex } from '../crypto';
 import { getAthleteBySlug, listMonitors } from './athletes';
 import { readTable } from './history';
 import { findActivePlan } from './plan';
+import { listGoals, listMilestones } from './goals/records';
+import type { GoalFeedInput } from '../calendar/goals';
 
 interface SettingRow {
   session_type: WorkoutType;
@@ -64,9 +66,30 @@ export async function setCalendarSetting(
 }
 
 /** Hele kalenderfeedet (.ics) for atletens aktive plan. `origin` bruges til dybe links ind i appen. */
+/** Om mål og milepæle står i feedet (begge til som standard). */
+export async function getCalendarGoalToggles(db: D1Database, athleteId: number): Promise<{ showGoals: boolean; showMilestones: boolean }> {
+  const r = await db.prepare('SELECT cal_show_goals, cal_show_milestones FROM athletes WHERE id = ?').bind(athleteId).first<{ cal_show_goals: number; cal_show_milestones: number }>();
+  return { showGoals: (r?.cal_show_goals ?? 1) === 1, showMilestones: (r?.cal_show_milestones ?? 1) === 1 };
+}
+
+export const CalendarGoalToggles = z.object({ showGoals: z.boolean().optional(), showMilestones: z.boolean().optional() });
+
+export async function setCalendarGoalToggles(db: D1Database, athleteId: number, raw: unknown) {
+  const input = CalendarGoalToggles.parse(raw);
+  const current = await getCalendarGoalToggles(db, athleteId);
+  const next = { ...current, ...input };
+  await db.prepare('UPDATE athletes SET cal_show_goals = ?, cal_show_milestones = ? WHERE id = ?').bind(next.showGoals ? 1 : 0, next.showMilestones ? 1 : 0, athleteId).run();
+  return next;
+}
+
+async function goalFeedInput(db: D1Database, athleteId: number): Promise<GoalFeedInput> {
+  const [goals, milestones, toggles] = await Promise.all([listGoals(db, athleteId), listMilestones(db, athleteId), getCalendarGoalToggles(db, athleteId)]);
+  return { goals, milestones, ...toggles };
+}
+
 export async function buildCalendarFeed(db: D1Database, athleteId: number, opts: { origin: string; now?: Date }): Promise<string> {
-  const active = await findActivePlan(db, athleteId);
-  if (!active) return renderEmptyFeed();
+  const [active, goalFeed] = await Promise.all([findActivePlan(db, athleteId), goalFeedInput(db, athleteId)]);
+  if (!active) return renderEmptyFeed(goalFeed, opts.origin);
   const { meta, plan, startedAt } = active;
   const planned = 'planned_session_id IS NOT NULL';
   const [activation, workouts, sets, painScores, overrides, settings, monitors] = await Promise.all([
@@ -92,6 +115,7 @@ export async function buildCalendarFeed(db: D1Database, athleteId: number, opts:
     settings,
     origin: opts.origin,
     now: (opts.now ?? new Date()).getTime(),
+    goalFeed,
   });
 }
 

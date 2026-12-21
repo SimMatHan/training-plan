@@ -19,6 +19,7 @@ import type { PainScore, ScheduleOverride, SetLog, Workout } from '../../shared/
 import { dateOfDay, formatDose, formatIntensity, formatNumber, formatRange, getExercise, getSession, resolveStrengthSession } from '../../shared/resolve';
 import { assignToOccurrences, effectiveSessions, inPlanWeek, occurrenceKey } from '../../shared/schedule';
 import { poseName, poseSides, routineSeconds } from '../../shared/yoga';
+import { goalCalendarEvents, type GoalFeedInput } from './goals';
 import { copenhagenDate, copenhagenMidnight, copenhagenTimezone, icalDate, icalLocal, icalUtc, serialize, text, TZID, type Component, type Prop } from './ical';
 
 export interface FeedInput {
@@ -41,6 +42,8 @@ export interface FeedInput {
   origin: string;
   /** Nu (ms). Afgør hvilke uger der er passeret. */
   now: number;
+  /** Mål og milepæle (fase 6) med atletens to kalendervalg. */
+  goalFeed?: GoalFeedInput;
 }
 
 export type EventState = 'planlagt' | 'lavet' | 'i-gang' | 'sprunget-over' | 'misset' | 'mål';
@@ -50,6 +53,8 @@ export interface CalendarEvent {
   summary: string;
   description: string;
   date: string;
+  /** Sidste dag (med) for en heldagsevent over flere dage, fx en blokering. */
+  endDate?: string | null;
   /** 'HH:MM' (dansk tid), eller null for heldag. */
   startTime: string | null;
   durationMin: number | null;
@@ -301,7 +306,10 @@ export function buildEvents(input: FeedInput): CalendarEvent[] {
     }
   }
 
-  events.push(...goalEvents(plan, planChanged));
+  // Mål og milepæle fra Mål-modulet. Planens egne "Mål: …" udelades en dag, hvor et mål eller et 🏁 allerede står.
+  const fromGoals = input.goalFeed ? goalCalendarEvents(input.goalFeed, origin) : [];
+  const covered = new Set(fromGoals.filter((e) => e.uid.startsWith('goal-') || e.summary.startsWith('🏁')).map((e) => e.date));
+  events.push(...goalEvents(plan, planChanged).filter((e) => !covered.has(e.date)), ...fromGoals);
   // Stabil rækkefølge: dato, derefter planens rækkefølge.
   return events.map((e, i) => ({ e, i })).sort((a, b) => a.e.date.localeCompare(b.e.date) || a.i - b.i).map((x) => x.e);
 }
@@ -355,7 +363,7 @@ function vevent(e: CalendarEvent): Component {
       ]
     : [
         ['DTSTART', icalDate(e.date), { VALUE: 'DATE' }],
-        ['DTEND', icalDate(nextDay(e.date)), { VALUE: 'DATE' }],
+        ['DTEND', icalDate(nextDay(e.endDate ?? e.date)), { VALUE: 'DATE' }],
       ];
   return {
     name: 'VEVENT',
@@ -388,8 +396,10 @@ const calendarProps = (desc: string): Prop[] => [
 ];
 
 /** Feed uden events, til en atlet der endnu ikke har en plan. */
-export function renderEmptyFeed(): string {
-  return serialize({ name: 'VCALENDAR', props: calendarProps('Ingen plan endnu'), components: [copenhagenTimezone] });
+/** Feedet uden aktiv plan: kun mål og milepæle, hvis der er nogen. */
+export function renderEmptyFeed(goalFeed?: GoalFeedInput, origin = ''): string {
+  const events = goalFeed ? goalCalendarEvents(goalFeed, origin).sort((a, b) => a.date.localeCompare(b.date)) : [];
+  return serialize({ name: 'VCALENDAR', props: calendarProps('Ingen plan endnu'), components: [copenhagenTimezone, ...events.map(vevent)] });
 }
 
 /** Hele feedet som iCalendar-tekst. */
