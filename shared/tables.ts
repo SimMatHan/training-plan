@@ -13,4 +13,7 @@ export const SYNC_TABLES = [
   'schedule_overrides',
   'coach_notes',
   'mobility_round_checks',
+  'goals',
+  'goal_milestones',
+  'metric_snapshots',
 ] as const;

@@ -73,6 +73,7 @@ const workout = (w: Partial<Workout> & Pick<Workout, 'date' | 'type'>): Workout 
   skipped_at: null,
   skip_reason: null,
   layout: null,
+  coros_activity_id: null,
   ...w,
 });
 

@@ -120,3 +120,11 @@ export interface GoalProposal {
   /** Læsbar diff, fx "Nyt mål: Prag halvmaraton · 3. apr 2027 · A". */
   diff: string[];
 }
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
+/** "3. apr 2027" (eller "3. apr" uden år). Ens i Worker, MCP og app, uanset Intl-data. */
+export function dayLabel(date: string, withYear = true): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return `${d}. ${MONTHS[m - 1]}${withYear ? ` ${y}` : ''}`;
+}

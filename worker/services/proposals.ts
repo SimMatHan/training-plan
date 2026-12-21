@@ -75,7 +75,7 @@ interface ProposalRow {
 const byteLength = (s: string) => new TextEncoder().encode(s).length;
 
 /** Id'er atleten har brugt før: i alle planversioner og i loghistorikken, med deres seneste definition. */
-async function knownExercises(db: D1Database, athleteId: number): Promise<Map<string, { name: string; kind: string; perSide: boolean } | null>> {
+export async function knownExercises(db: D1Database, athleteId: number): Promise<Map<string, { name: string; kind: string; perSide: boolean } | null>> {
   const known = new Map<string, { name: string; kind: string; perSide: boolean } | null>();
   const versions = await listPlanVersions(db, athleteId);
   for (const v of [...versions].reverse())

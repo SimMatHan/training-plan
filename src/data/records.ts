@@ -76,6 +76,7 @@ export function emptyWorkout(fields: Pick<Workout, 'date' | 'type'> & Partial<Wo
     skipped_at: null,
     skip_reason: null,
     layout: null,
+    coros_activity_id: null,
     ...fields,
   };
 }

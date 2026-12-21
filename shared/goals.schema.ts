@@ -4,8 +4,7 @@
 import { z } from 'zod';
 import { DIRECTIONS, GOAL_KINDS, GOAL_PROPOSAL_STATUSES, GOAL_SOURCES, GOAL_STATUSES, MILESTONE_KINDS, PRIORITIES, type Direction, type GoalKind } from './goals';
 import { parseMetricKey, SNAPSHOT_SOURCES } from './metrics';
-import { IsoDate, Slug } from './plan.schema';
-import { IsoTimestamp } from './records.schema';
+import { IsoDate, IsoTimestamp, Slug } from './plan.schema';
 
 export const GoalKindSchema = z.enum(GOAL_KINDS);
 export const PrioritySchema = z.enum(PRIORITIES);
