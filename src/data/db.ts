@@ -14,6 +14,7 @@ import type {
   SyncTable,
   Workout,
 } from '../../shared/records.schema';
+import type { Goal, GoalMilestone, MetricSnapshot } from '../../shared/goals';
 
 export interface KvRow {
   key: string;
@@ -40,6 +41,9 @@ export interface RecordTypes {
   schedule_overrides: ScheduleOverride;
   coach_notes: CoachNote;
   mobility_round_checks: MobilityRoundCheck;
+  goals: Goal;
+  goal_milestones: GoalMilestone;
+  metric_snapshots: MetricSnapshot;
 }
 
 export class LocalDb extends Dexie {
@@ -54,6 +58,9 @@ export class LocalDb extends Dexie {
   schedule_overrides!: Table<ScheduleOverride, string>;
   coach_notes!: Table<CoachNote, string>;
   mobility_round_checks!: Table<MobilityRoundCheck, string>;
+  goals!: Table<Goal, string>;
+  goal_milestones!: Table<GoalMilestone, string>;
+  metric_snapshots!: Table<MetricSnapshot, string>;
 
   constructor(name: string) {
     super(name);
@@ -73,6 +80,11 @@ export class LocalDb extends Dexie {
     // igen: en ældre app-version kan have hentet rækker til tabellen uden at gemme dem.
     this.version(2)
       .stores({ mobility_round_checks: 'uuid, date' })
+      .upgrade((tx) => tx.table('kv').delete('syncCursor'));
+    // Fase 6: mål, milepæle og målinger. Cursoren nulstilles igen, så mål og målinger Claude har lavet før
+    // opdateringen også hentes.
+    this.version(3)
+      .stores({ goals: 'uuid, status, target_date', goal_milestones: 'uuid, date, goal_uuid', metric_snapshots: 'uuid, metric_key, date' })
       .upgrade((tx) => tx.table('kv').delete('syncCursor'));
   }
 }

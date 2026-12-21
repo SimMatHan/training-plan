@@ -25,10 +25,13 @@ export const MAX_PLAN_BYTES = 300_000;
 const Summary = z.string().trim().min(3).max(200);
 const Rationale = z.string().trim().min(1).max(4000);
 
-export const ProposalInput = z.object({ summary: Summary, rationale: Rationale, patch: JsonPatch });
+/** Målet en plan eller blok arbejder mod (hent_maal). Sættes på planversionen, når forslaget godkendes. */
+const GoalId = z.uuid().optional();
+
+export const ProposalInput = z.object({ summary: Summary, rationale: Rationale, patch: JsonPatch, goalId: GoalId });
 export type ProposalInput = z.infer<typeof ProposalInput>;
 
-export const NewPlanInput = z.object({ summary: Summary, rationale: Rationale, plan: z.unknown() });
+export const NewPlanInput = z.object({ summary: Summary, rationale: Rationale, plan: z.unknown(), goalId: GoalId });
 export type NewPlanInput = z.infer<typeof NewPlanInput>;
 
 const Grænse = z.int().min(0).max(10);
@@ -75,7 +78,7 @@ interface ProposalRow {
 const byteLength = (s: string) => new TextEncoder().encode(s).length;
 
 /** Id'er atleten har brugt før: i alle planversioner og i loghistorikken, med deres seneste definition. */
-async function knownExercises(db: D1Database, athleteId: number): Promise<Map<string, { name: string; kind: string; perSide: boolean } | null>> {
+export async function knownExercises(db: D1Database, athleteId: number): Promise<Map<string, { name: string; kind: string; perSide: boolean } | null>> {
   const known = new Map<string, { name: string; kind: string; perSide: boolean } | null>();
   const versions = await listPlanVersions(db, athleteId);
   for (const v of [...versions].reverse())
@@ -84,6 +87,16 @@ async function knownExercises(db: D1Database, athleteId: number): Promise<Map<st
   for (const r of results) if (!known.has(r.exercise_id)) known.set(r.exercise_id, null);
   return known;
 }
+
+/** Diff-linjen for målet, et forslag knyttes til. Målet skal være atletens eget og ikke slettet. */
+async function goalLine(db: D1Database, athleteId: number, goalId: string | undefined): Promise<string[]> {
+  if (!goalId) return [];
+  const title = await db.prepare('SELECT title FROM goals WHERE uuid = ? AND athlete_id = ? AND deleted_at IS NULL').bind(goalId, athleteId).first<string>('title');
+  if (!title) throw new ValidationError(`Målet ${goalId} findes ikke. Brug hent_maal`);
+  return [`Planen knyttes til målet: ${title}`];
+}
+
+const goalIdOf = (r: ProposalRow) => (JSON.parse(r.payload_json ?? '{}') as { goalId?: string }).goalId ?? null;
 
 function schemaError(error: z.ZodError): ValidationError {
   const issues = error.issues.slice(0, 8).map((i) => `${i.path.length ? '/' + i.path.join('/') : '(rod)'}: ${i.message}`);
@@ -241,6 +254,8 @@ async function toProposal(db: D1Database, r: ProposalRow): Promise<Proposal> {
     if (r.kind === 'patch') {
       const { plan } = await getPlanVersion(db, r.athlete_id, r.base_version);
       diff = describePlanChange(plan, applyPatch(plan, JsonPatch.parse(JSON.parse(r.patch_json))));
+      const goal = (JSON.parse(r.payload_json ?? '{}') as { goalLine?: string }).goalLine;
+      if (goal) diff.push(goal);
     } else {
       diff = (JSON.parse(r.payload_json ?? '{}') as { diff?: string[] }).diff ?? [];
     }
@@ -292,20 +307,28 @@ async function insertProposal(
 
 /** Gemmer et patch-forslag som 'afventer' mod den aktive planversion. Aktiverer intet. */
 export async function createProposal(db: D1Database, athleteId: number, input: ProposalInput, now = new Date().toISOString()): Promise<Proposal> {
-  const { summary, rationale, patch } = ProposalInput.parse(input);
+  const { summary, rationale, patch, goalId } = ProposalInput.parse(input);
   const active = await findActivePlan(db, athleteId);
   if (!active) throw new ValidationError('Atleten har ingen aktiv plan endnu. Brug foreslaa_ny_plan med en komplet plan');
   const { diff } = await validatePatch(db, athleteId, active.plan, patch);
-  const row = await insertProposal(db, athleteId, { kind: 'patch', base: active.meta.version, summary, rationale, patch, payload: null }, now);
-  return { ...(await toProposal(db, row)), diff };
+  const goal = await goalLine(db, athleteId, goalId);
+  const payload = goalId ? { goalId, goalLine: goal[0] } : null;
+  const row = await insertProposal(db, athleteId, { kind: 'patch', base: active.meta.version, summary, rationale, patch, payload }, now);
+  return { ...(await toProposal(db, row)), diff: [...diff, ...goal] };
 }
 
 /** Gemmer en komplet ny plan som forslag. Godkendes den, bliver den en ny aktiv planversion. */
 export async function createNewPlanProposal(db: D1Database, athleteId: number, input: NewPlanInput, now = new Date().toISOString()): Promise<Proposal> {
-  const { summary, rationale, plan: raw } = NewPlanInput.parse(input);
-  const { plan, diff } = await validateNewPlan(db, athleteId, raw);
+  const { summary, rationale, plan: raw, goalId } = NewPlanInput.parse(input);
+  const { plan, diff: planDiff } = await validateNewPlan(db, athleteId, raw);
+  const diff = [...planDiff, ...(await goalLine(db, athleteId, goalId))];
   const active = await findActivePlan(db, athleteId);
-  const row = await insertProposal(db, athleteId, { kind: 'ny-plan', base: active?.meta.version ?? 0, summary, rationale, patch: [], payload: { plan, diff } }, now);
+  const row = await insertProposal(
+    db,
+    athleteId,
+    { kind: 'ny-plan', base: active?.meta.version ?? 0, summary, rationale, patch: [], payload: { plan, diff, ...(goalId && { goalId }) } },
+    now,
+  );
   return toProposal(db, row);
 }
 
@@ -346,6 +369,9 @@ export async function getProposal(db: D1Database, athleteId: number, id: string)
 
 /** Indsætter en ny aktiv planversion fra Claude og afgør forslaget; andre ventende planforslag bliver forældede. */
 async function activateNewVersion(db: D1Database, athleteId: number, row: ProposalRow, plan: Plan, basedOn: number | null, now: string) {
+  // Målet skal stadig findes; ellers knyttes versionen ikke til noget mål.
+  const wanted = goalIdOf(row);
+  const goalId = wanted && (await db.prepare('SELECT 1 FROM goals WHERE uuid = ? AND athlete_id = ? AND deleted_at IS NULL').bind(wanted, athleteId).first()) ? wanted : null;
   const max = await db.prepare('SELECT MAX(version) AS v FROM plan_versions WHERE athlete_id = ?').bind(athleteId).first<number>('v');
   const version = (max ?? 0) + 1;
   // (athlete_id, version) er UNIQUE, så to samtidige godkendelser kan ikke begge lykkes.
@@ -353,9 +379,9 @@ async function activateNewVersion(db: D1Database, athleteId: number, row: Propos
     db.prepare('UPDATE plan_versions SET is_active = 0 WHERE athlete_id = ? AND is_active = 1').bind(athleteId),
     db
       .prepare(
-        "INSERT INTO plan_versions (athlete_id, version, created_at, source, note, plan_json, is_active, based_on_version, activated_at) VALUES (?, ?, ?, 'claude', ?, ?, 1, ?, ?)",
+        "INSERT INTO plan_versions (athlete_id, version, created_at, source, note, plan_json, is_active, based_on_version, activated_at, goal_uuid) VALUES (?, ?, ?, 'claude', ?, ?, 1, ?, ?, ?)",
       )
-      .bind(athleteId, version, now, row.summary, JSON.stringify(plan), basedOn, now),
+      .bind(athleteId, version, now, row.summary, JSON.stringify(plan), basedOn, now, goalId),
     db.prepare("UPDATE plan_proposals SET status = 'godkendt', decided_at = ?, result_version = ? WHERE uuid = ?").bind(now, version, row.uuid),
     db
       .prepare("UPDATE plan_proposals SET status = 'forældet', decided_at = ? WHERE athlete_id = ? AND status = 'afventer' AND kind <> 'overvaagning' AND uuid <> ?")

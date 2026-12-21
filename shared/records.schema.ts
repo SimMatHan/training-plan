@@ -2,11 +2,11 @@
 // og updated_at; sync er last-write-wins pr. post. Sletning sker som tombstone
 // (deleted_at), så sletninger også synker.
 import { z } from 'zod';
-import { IsoDate, MobilityRound, Side, Slug } from './plan.schema';
+import { IsoDate, IsoTimestamp, MobilityRound, Side, Slug } from './plan.schema';
+import { GoalRecord, MilestoneRecord, SnapshotRecord } from './goals.schema';
 import type { SYNC_TABLES } from './tables';
 
-/** ISO 8601 i UTC med millisekunder, fx 2026-10-05T17:03:12.345Z. Sammenlignes som tekst. */
-export const IsoTimestamp = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/, 'Tidsstempel skal være ISO UTC med ms');
+export { IsoTimestamp };
 
 const Score = z.int().min(0).max(10);
 const Rpe = z.number().min(1).max(10).multipleOf(0.5);
@@ -58,6 +58,11 @@ export const Workout = z.object({
    * fx {"order":["s2","s1"],"removed":{"rdl":[3]}}. Null = som planen. Se src/logic/layout.ts.
    */
   layout: z.string().max(4000).nullable().default(null),
+  /**
+   * COROS-aktiviteten (labelId) et løb fra uret er logget fra, så samme løb aldrig logges to gange (unik pr. atlet).
+   * Sættes kun af Worker'en (log_lob); sync ignorerer værdien fra appen og bevarer den gemte.
+   */
+  coros_activity_id: z.string().trim().min(1).max(40).nullable().default(null),
 });
 export type Workout = z.infer<typeof Workout>;
 
@@ -170,6 +175,10 @@ export const SyncTables = {
   schedule_overrides: ScheduleOverride,
   coach_notes: CoachNote,
   mobility_round_checks: MobilityRoundCheck,
+  // Fase 6: mål, milepæle og målinger (skemaerne står i goals.schema.ts).
+  goals: GoalRecord,
+  goal_milestones: MilestoneRecord,
+  metric_snapshots: SnapshotRecord,
 } as const;
 export type SyncTable = keyof typeof SyncTables;
 

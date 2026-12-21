@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MeAvatar } from '../ui/Avatar';
 import { useSearch } from 'wouter';
 import type { WeeklySummary } from '../../shared/history';
 import type { Plan } from '../../shared/plan.schema';
@@ -150,7 +151,7 @@ function OwnWeek({ linked }: { linked: number | undefined }) {
   const step = (d: number) => setWeekNo(plan.weeks[index + d]?.weekNo ?? shown);
 
   return (
-    <Screen title={`Uge ${week.weekNo}`} subtitle={subtitle(week)} accessory={<WeekNav plan={plan} index={index} onStep={step} />}>
+    <Screen title={`Uge ${week.weekNo}`} subtitle={subtitle(week)} accessory={<><WeekNav plan={plan} index={index} onStep={step} /><MeAvatar /></>}>
       <AthletePicker value={slug} />
       <WeekProgress week={week} />
       {week.weekNo === current && <PainTrendWarning />}
@@ -201,7 +202,7 @@ function CoachWeek({ slug, name }: { slug: string; name: string }) {
     <Screen
       title={`Uge ${week.weekNo}`}
       subtitle={`${name} · ${subtitle(week)}`}
-      accessory={<WeekNav plan={plan} index={index} onStep={(d) => setWeekNo(plan.weeks[index + d]?.weekNo ?? shown)} />}
+      accessory={<><WeekNav plan={plan} index={index} onStep={(d) => setWeekNo(plan.weeks[index + d]?.weekNo ?? shown)} /><MeAvatar /></>}
     >
       {header}
       {week.focus && <Muted className="mb-3 px-1">{week.focus}</Muted>}

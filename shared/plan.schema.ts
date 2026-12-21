@@ -8,6 +8,9 @@ export const Slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Ugyldigt id (s
 
 export const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Dato skal være YYYY-MM-DD');
 
+/** ISO 8601 i UTC med millisekunder, fx 2026-10-05T17:03:12.345Z. Sammenlignes som tekst. */
+export const IsoTimestamp = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/, 'Tidsstempel skal være ISO UTC med ms');
+
 /** Lukket interval af uger, fx { from: 5, to: 8 }. */
 export const WeekRange = z
   .object({ from: z.int().min(1), to: z.int().min(1) })

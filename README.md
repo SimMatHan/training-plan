@@ -21,17 +21,19 @@ foreslå). Hver bruger er ejer af sin egen atlet og kan give andre trænerrollen
 
 1. [Deploy første gang](#deploy-første-gang)
 2. [Fase 5: login og flere atleter (udrulning)](#fase-5-login-og-flere-atleter-udrulning)
-3. [Daglig drift: push til main](#daglig-drift-push-til-main)
-4. [Migrationer](#migrationer)
-5. [Seed](#seed)
-6. [Ny planversion](#ny-planversion)
-7. [Lokal udvikling](#lokal-udvikling)
-8. [Kalenderfeed](#kalenderfeed)
-9. [Claude-connector (MCP)](#claude-connector-mcp)
-10. [Brugere, login og deling](#brugere-login-og-deling)
-11. [Accepttest på iPhone](#accepttest-på-iphone)
-12. [Fejlfinding](#fejlfinding)
-13. [Sådan virker det](#sådan-virker-det)
+3. [Fase 6: mål og COROS (udrulning)](#fase-6-mål-og-coros-udrulning)
+4. [Daglig drift: push til main](#daglig-drift-push-til-main)
+5. [Migrationer](#migrationer)
+6. [Seed](#seed)
+7. [Ny planversion](#ny-planversion)
+8. [Lokal udvikling](#lokal-udvikling)
+9. [Kalenderfeed](#kalenderfeed)
+10. [Claude-connector (MCP)](#claude-connector-mcp)
+11. [Brugere, login og deling](#brugere-login-og-deling)
+12. [Accepttest på iPhone](#accepttest-på-iphone)
+13. [Fejlfinding](#fejlfinding)
+14. [Sådan virker det](#sådan-virker-det)
+15. [Mål og fremdrift](#mål-og-fremdrift)
 
 ## Deploy første gang
 
@@ -191,6 +193,37 @@ kopieret. Koden bruger dem ikke længere.
 
 Til sidst kan de gamle secrets slettes: `npx wrangler secret delete API_TOKEN`, `CAL_TOKEN` og `OWNER_PASSWORD`.
 Kalenderabonnementet fra før fase 5 holder op med at virke; lav et nyt link under **Indstillinger → Kalender**.
+
+## Fase 6: mål og COROS (udrulning)
+
+Fase 6 tilføjer målplanlæggeren (fanen **Mål**), målinger fra COROS og mål i kalenderen. Migrationen
+`0015_maal.sql` tilføjer kun tabeller og kolonner (`goals`, `goal_milestones`, `goal_proposals`, `metric_snapshots`,
+`workouts.coros_activity_id`, `plan_versions.goal_uuid`, `athletes.cal_show_goals`/`cal_show_milestones`). **Der seedes
+ingen mål:** de første mål kommer som forslag fra Claude eller oprettes i appen.
+
+**1. Backup af D1** (køres ikke automatisk):
+
+```sh
+npx wrangler d1 export traeningsnav --remote --output backup-før-fase6.sql
+```
+
+**2. Deploy:** merge til `main`. Workers Builds kører `0015_maal.sql` før deployet. Manuelt (fx uden D1-adgang i
+buildet): `npm run db:migrate:remote` og så `npx wrangler deploy`.
+
+**3. Tjek:** åbn appen. Fanebjælken er nu **I dag, Uge, Mål, Kalender, Historik**; Indstillinger ligger bag avataren
+øverst til højre. **Mål** viser "Ingen mål endnu", og **Indstillinger → COROS** viser "Ingen målinger fra COROS endnu".
+
+**4. Genindlæs connectoren "Træningsnav – Simon"** i claude.ai (**Indstillinger → Connectors → Træningsnav – Simon →
+Afbryd → Forbind**, eller genindlæs værktøjerne), så Claude ser de nye værktøjer: `hent_maal`, `hent_maalfremdrift`,
+`hent_metrik`, `list_metrikker`, `foreslaa_maal`, `gem_coros_data` og `corosActivityId` på `log_lob`. Gør det samme for
+Karos forbindelse, hvis den bruges.
+
+**5. Opdatér projektinstruksen** i Simons claude.ai-projekt med afsnittene *Mål og fremdrift* og *COROS → Træningsnav*
+fra [`docs/claude-projekt-simon.md`](docs/claude-projekt-simon.md). COROS-connectoren skal være slået til i samme
+projekt, så Claude kan hente data fra uret.
+
+**6. Første mål:** bed Claude foreslå dine mål (de venter på **I dag** og under **Mål → Forslag fra Claude**), eller
+opret dem under **Mål → Nyt mål**. Bed Claude hente COROS-data ("hent mine COROS-data siden sidst og gem dem").
 
 ## Daglig drift: push til main
 
@@ -386,7 +419,9 @@ abonnementet i kalenderen og tilføj det igen med den nye URL.
 | Planlagt session, ikke lavet | Planens (evt. flyttede) dag i ugen |
 | Session lavet | Den faktiske dato, `✓ ` foran titlen. I gang = faktisk dato uden mærke |
 | Sprunget over (markeret i appen, eller ugen er passeret uden træning) | Bliver stående med `– ` foran titlen |
-| Løbet på `raceDate` (kun hvis planen har en) og `goals` i planen | Heldagsevent, `Mål: …` |
+| Løbet på `raceDate` (kun hvis planen har en) og `goals` i planen | Heldagsevent, `Mål: …`. Udelades på en dato, hvor et mål eller en 🏁-milepæl står |
+| Mål (fase 6, **Vis mål**) | Heldag på måldatoen: `🎯 Prag halvmaraton (A)`. Har målet en 🏁-milepæl samme dag, står kun den, med prioriteten i beskrivelsen |
+| Milepæle (**Vis milepæle**) | `🏁 løb`, `✅ Checkpoint: …`, `📏 test`, `📌 aftale`; `⛔ blokering` over flere dage |
 
 Titlen er kort: `Styrke A`, `Løb — 3×10 min tærskel`, `Crosstrainer — 45 min`. Beskrivelsen har uge og fase,
 øvelserne med ugens dosering (`Enbens RDL — 3 × 8/side, RPE 6, 75 s`), et resultat for lavede sessioner
@@ -399,6 +434,10 @@ session i en uge. Står samme session flere gange i ugen, er det `<sessionId>-ug
 der påvirker eventet: planskiftet (`plan_versions.activated_at`), træninger, sæt, smertescorer, flytninger og
 kalenderindstillingen (tombstones tæller med), plus midnat efter ugen, når en session bliver misset.
 `SEQUENCE` er sekunder fra 1/1 2026 til det tidspunkt, så den stiger ved hver ændring uden at noget gemmes.
+
+**Mål og milepæle** har `UID` `goal-<uuid>@traeningsnav` og `ms-<uuid>@traeningsnav`, og `SEQUENCE`/`LAST-MODIFIED` følger
+postens `updated_at`. Slettede og droppede mål (og deres milepæle) og procesmål står ikke i feedet. **Indstillinger →
+Kalender → Vis mål / Vis milepæle** (begge til som standard) gemmes pr. atlet (`PUT /api/a/:slug/calendar/goals`).
 
 Koden: `worker/calendar/ical.ts` (serializer: CRLF, foldning ved 75 oktetter, escaping, `VTIMEZONE` for
 Europe/Copenhagen), `worker/calendar/feed.ts` (plan + logs → events) og `worker/services/calendar.ts` (D1).
@@ -460,7 +499,7 @@ Projektinstruktionerne ligger i [`docs/claude-projekt-simon.md`](docs/claude-pro
 
 | Værktøj | Hvad |
 |---|---|
-| `hent_status` | Dato, uge X af N, fase, dagens og ugens sessioner med status, trafiklys pr. monitor de sidste 7 dage med tendens (`stigende`) og morgensnit, dage siden måling pr. mobilitetstest, ventende forslag. Uden plan: en henvisning til `foreslaa_ny_plan` |
+| `hent_status` | Fase 6: også `naesteMaal`, `milepaeleNaeste14Dage` og `corosSenest` (med en besked, når den er over 10 dage gammel). Dato, uge X af N, fase, dagens og ugens sessioner med status, trafiklys pr. monitor de sidste 7 dage med tendens (`stigende`) og morgensnit, dage siden måling pr. mobilitetstest, ventende forslag. Uden plan: en henvisning til `foreslaa_ny_plan` |
 | `hent_profil` | Navn, tærskelpuls, monitors med trafiklysets grænser og reglen i ord, mobilitetstests (med id), aktiv planversion og periode, og hvem der har adgang med hvilken rolle |
 | `hent_plan` | Aktiv (eller angivet) planversion kompakt, med JSON Pointer-stier. `sti` giver rå JSON til patches |
 | `hent_uge` | Planlagt vs. lavet, volumen pr. øvelse, løbe-km, trafiklys, smerte, noter |
@@ -474,7 +513,13 @@ Projektinstruktionerne ligger i [`docs/claude-projekt-simon.md`](docs/claude-pro
 | `foreslaa_overvaagning` | Tilføj/deaktivér en monitor eller mobilitetstest, eller ændr en monitors trafiklysgrænser (`aendr_graenser`) → forslag |
 | `list_yogastillinger` | Katalog over yogastillinger (med figur i appen) og hvilke områder de gør mere mobile |
 | `foreslaa_yogarutine` | Yogarutine som session i planen: `minutter`, `omraader`, `gangePrUge` (eller `dage`), evt. egne `stillinger` → patch-forslag. Mobilitetstestene giver områder og ekstra tid på den stramme side |
-| `log_lob` | Opretter et løb med `source = 'claude'` og evt. smerte pr. monitor. Kræver rollen ejer |
+| `log_lob` | Opretter et løb med `source = 'claude'` og evt. smerte pr. monitor. Med `corosActivityId` dubleres et løb fra uret aldrig (`findesAllerede`). Kræver rollen ejer |
+| `hent_maal` | Mål med kriterium, prioritet, status, procesmål og milepæle; smerte først |
+| `hent_maalfremdrift` | Fremdrift pr. mål: baseline, seneste værdi (kilde og alder), tendens over 6 uger (punkter og periode), krævet takt, km-rampe for løbsmål |
+| `hent_metrik` | Én metriks tidsserie med kilde pr. punkt og uenige kilder (`conflicts`). For `taerskelpuls` også profilens tærskelpuls |
+| `list_metrikker` | Metrikregistret: gemte (COROS/manuel) og beregnede metrikker med enhed, interval og måltyper |
+| `foreslaa_maal` | Nye eller ændrede mål og milepæle (`opret_maal`, `ret_maal`, `saet_status`, `opret_milepael`, `ret_milepael`, `slet_milepael`, højst 50 / 20 KB) → forslag. Aktiverer aldrig noget |
+| `gem_coros_data` | Målinger fra COROS (højst 500 rækker / 100 KB): kun gemte metrikker, idempotent, svarer med `nye`, `opdaterede`, `uaendrede` og `afviste` med grund. Kun ejer; skriver kun målinger |
 | `skriv_note` | Note til en uge, en session i en uge, eller generel |
 
 Værktøjerne er tynde lag over `worker/services/` (ingen SQL i `worker/mcp/`). Svar er kompakt JSON med datoer som
@@ -497,6 +542,9 @@ Værktøjerne er tynde lag over `worker/services/` (ingen SQL i `worker/mcp/`). 
   tilbagerulning), bliver patch-forslag mod en anden base `forældet`.
 - Godkend og afvis findes kun i appen og kun for atleten selv (ejer), aldrig som MCP-værktøj. En træner ser forslagene
   skrivebeskyttet.
+- **Målforslag** (`foreslaa_maal`) er uafhængige af planforslagene: de gør ikke hinanden forældede, og flere kan vente
+  på én gang. På **I dag** står "Claude foreslår en ændring til dine mål". Et målforslag, der rører et mål eller en
+  milepæl, som er ændret siden forslaget blev lavet, bliver `forældet`.
 
 ### Noter fra Claude
 
@@ -540,6 +588,11 @@ npx @modelcontextprotocol/inspector               # i en anden terminal; åbner 
 
 I Inspector: tilføj en server med transport **Streamable HTTP** og URL `http://localhost:8787/mcp/simon`. Browseren sendes
 til `/authorize`; log ind med passkey og tryk **Giv adgang**. Under **Tools** kan alle værktøjer kaldes.
+
+Fase 6 i Inspector: `list_metrikker`, så `gem_coros_data` med to rækker (fx `vo2max` og `kropsvaegt_kg`) to gange: anden
+gang er begge `uaendrede`. En række med en beregnet metrik (`km_uge`) eller forkert enhed kommer tilbage under `afviste`
+med en grund. `foreslaa_maal` laver et forslag, der vises i appen. De samme forløb er testet over HTTP med OAuth i
+`test/separation.test.ts`.
 
 ## Brugere, login og deling
 
@@ -830,6 +883,15 @@ atlet) giver **404**, for lav rolle (træner der vil ændre noget) **403**. Muta
 | GET | `/api/a/:slug/proposals/:id` | Ét forslag |
 | POST | `/api/a/:slug/proposals/:id/approve` | Godkend (ejer). 409 hvis forslaget er afgjort eller forældet |
 | POST | `/api/a/:slug/proposals/:id/reject` | Afvis (ejer) |
+| GET | `/api/a/:slug/goals` | Oversigt: smerte, næste A-mål, aktive, pausede og afsluttede mål, milepæle de næste 14 dage, COROS-alder |
+| GET | `/api/a/:slug/goals/timeline?from=&to=` | Blokke (planversioner), mål og milepæle i intervallet (standard 4 uger tilbage, 16 frem) |
+| GET | `/api/a/:slug/goals/charts` | Alle grafer i Mål (km/uge, løbsform, tærskel, styrke, vægt, belastning vs. smerte, restitution) |
+| GET | `/api/a/:slug/goals/:id` | Ét mål med fremdrift, serie, procesmål, milepæle og km-rampe |
+| GET | `/api/a/:slug/metrics/:key?from=&to=` | Én metriks serie med kilde pr. punkt |
+| GET | `/api/a/:slug/coros` | Seneste værdi pr. gemt metrik og kilde, løb med COROS-aktivitet |
+| GET | `/api/a/:slug/goal-proposals[/:id]` | Claudes målforslag med læsbar diff |
+| POST | `/api/a/:slug/goal-proposals/:id/approve`, `…/reject` | Godkend eller afvis (ejer). 409 hvis forældet |
+| PUT | `/api/a/:slug/calendar/goals` | `{ showGoals?, showMilestones? }` (ejer) |
 | GET | `/api/a/:slug/mcp/audit` | De seneste 20 MCP-kald på atleten (ejer) |
 | POST | `/api/a/:slug/cast` | `{ title, routine, state }`: start TV-visning af en yogarutine → `{ token, code }` (ejer) |
 | PUT/DELETE | `/api/a/:slug/cast/:token` | Telefonens tilstand `{ playing, elapsedMs, tvSound }` → `{ serverNow, tvSeenAt }`; afslut (ejer) |
@@ -853,6 +915,9 @@ HTTP. Ingen forespørgsel mod en atlet-tabel er uden `WHERE athlete_id = ?`:
 | `buildCalendarFeed`, `getCalendarSettings`, `setCalendarSetting`, `rotateCalendarToken`, `verifyCalendarToken` | `calendar.ts` |
 | `createProposal`, `createNewPlanProposal`, `createMonitoringProposal`, `listProposals`, `approveProposal`, `rejectProposal` | `proposals.ts` |
 | `createCoachNote`, `listCoachNotes` | `notes.ts` |
+| `getGoalOverview`, `getGoalDetail`, `getMetricSeries`, `getCharts`, `getTimeline` | `goals/index.ts` |
+| `createGoalProposal`, `listGoalProposals`, `approveGoalProposal`, `rejectGoalProposal` | `goals/proposals.ts` |
+| `saveCorosData`, `corosOverview`, `corosLatest` | `goals/snapshots.ts` |
 | `listWorkouts`, `logRun` | `workouts.ts` |
 | `createSession`, `getSessionUser`, `createInvite`, `redeemInvite`, passkeys | `users.ts` |
 | `recordMcpCall`, `listMcpAudit`, `authAttemptStatus`, `recordAuthAttempt` | `audit.ts` |
@@ -870,3 +935,40 @@ brand/      logo og appikoner (kilde: icon.svg)
 test/       vitest; test/d1.ts er en D1-adapter over node:sqlite, test/world.ts to atleter med sessioner,
             test/authenticator.ts en passkey i software
 ```
+
+## Mål og fremdrift
+
+Fanen **Mål** samler mål, milepæle, træningsblokke og målinger. Beregningerne er rene funktioner i `shared/progress.ts`
+og `shared/charts.ts`, som både appen (offline, fra IndexedDB), API'et og MCP bruger, så tallene er ens overalt.
+
+**Grundregler**
+
+- **Smerte går forud.** Er en monitor gul eller rød lige nu, står det øverst ("Venstre lyske gul siden 18. dec —
+  fremdrift kommer efter"), i appen, på hvert mål og i `hent_maal`/`hent_maalfremdrift`.
+- **Gæt aldrig.** Ingen mål seedes i koden. Metrik, målværdi og dato vælges altid af atleten (eller kommer fra et
+  forslag, atleten godkender). Grafer viser kun punkter, der findes; huller interpoleres ikke.
+- **Kilde pr. punkt.** Cirkel = Træningsnav, firkant = COROS, rombe = manuel, trekant = COROS (FIT, reserveret).
+  Er to kilder uenige samme dag, vises begge med en markering; for vægt bruges den manuelle.
+
+**Mål.** Type (styrke, løb, vægt, mobilitet, proces, andet), dato, prioritet A/B/C, kriterium (metrik + målværdi +
+retning `min`, `max` eller `hold` med tolerance) og status (aktiv, opnået, ikke nået, droppet, pauset). Et aktivt mål
+uden tal skal have et procesmål (fx "lysken grøn i 85 % af sessionerne"). Styrkemål er bundet til ét `exerciseId`
+(aldrig navnet); står øvelsen ikke i den aktive plan, siger målet det. Løbsmål har en 🏁-milepæl; den faktiske tid er
+løbet med en COROS-aktivitet den dag. Vægtmål følger 7-dages snittet og viser den krævede takt i kg/uge; over
+0,5 kg/uge står den neutrale note "hurtig takt ved siden af løbetræning".
+
+**Fremdrift.** Baseline, seneste værdi med kilde og alder, mål og dage tilbage. Tendensen er en lineær regression over de
+seneste 6 uger med mindst 4 punkter: **på sporet**, **tæt på** (projektionen mangler højst 2 %), **bagud** eller **for
+lidt data**, og den viser hvilke punkter og hvilken periode den bygger på. Km-rampen viser planlagt mod faktisk km pr.
+uge, loftet (forrige uges km + 10 %), uger over loftet og planens lette uger.
+
+**COROS.** Claude henter data fra COROS-connectoren og gemmer dem med `gem_coros_data` (`metric_snapshots`, unik pr.
+dag, metrik og kilde). Under **Indstillinger → COROS** står seneste værdi pr. metrik, en manuel indtastning og antallet
+af løb med COROS-aktivitet. Vægt tastes hurtigst i **Mål → Vægt** (talhjul, én decimal). Alderen på nyeste
+COROS-måling står altid i Mål, og efter 10 dage siges det tydeligt. FIT-import kan tilføjes senere som kilden
+`coros_fit` uden migration.
+
+**Skærme.** Mål: næste A-mål øverst, resten efter prioritet, pausede og afsluttede. Mobil: karrusel med minigrafer og
+tidslinjen som lodret liste pr. uge. Desktop (≥ 1024 px): dashboard med km/uge, løbsform, vægt og styrke, og tidslinje
+og detalje side om side. Tidslinjen viser mindst 4 uger tilbage og 12 frem med ugenumre og måneder; blokeringer er
+skraverede hen over alle rækker. Kun atleten kan oprette og rette; en træner ser alt og foreslår via Claude.

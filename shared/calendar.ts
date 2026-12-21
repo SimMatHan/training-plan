@@ -40,4 +40,7 @@ export interface CalendarInfo {
   /** Om atleten har et abonnementslink. URL'en vises kun, når linket laves (tokenet gemmes hashet). */
   hasFeed: boolean;
   settings: CalendarSetting[];
+  /** Mål ("🎯 Prag halvmaraton (A)") og milepæle i feedet. Begge til som standard. */
+  showGoals: boolean;
+  showMilestones: boolean;
 }

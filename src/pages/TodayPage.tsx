@@ -6,6 +6,7 @@ import { effectiveSessions } from '../../shared/schedule';
 import { AddActivityButton } from '../components/AddActivitySheet';
 import { CoachNotes } from '../components/CoachNotes';
 import { GateBox } from '../components/GateBox';
+import { GoalProposalBanner } from '../components/GoalBits';
 import { MobilityCards } from '../components/MobilityCards';
 import { MobilityRounds } from '../components/MobilityRounds';
 import { MorningPainCards } from '../components/MorningPainCard';
@@ -104,6 +105,7 @@ export function TodayPage() {
           ))}
           <MorningPainCards />
           <ProposalBanner />
+          <GoalProposalBanner />
           <CoachNotes notes={notes} plan={plan} />
           <GateBox plan={plan} week={week} />
           <MobilityCards />
@@ -138,6 +140,7 @@ export function TodayPage() {
           {rounds && today >= plan.startDate && today <= planEndDate(plan) && <MobilityRounds plan={plan} date={today} />}
           <MorningPainCards />
           <ProposalBanner />
+          <GoalProposalBanner />
           <CoachNotes notes={notes} plan={plan} />
           <MobilityCards />
         </>
@@ -196,6 +199,7 @@ function NoPlanYet() {
     <Screen title="Velkommen" subtitle={formatLong(todayIso())} accessory={<Avatar name={me.user.name} />}>
       <MorningPainCards />
       <ProposalBanner />
+      <GoalProposalBanner />
       <Card className="mb-10">
         <h2 className="mb-2 text-title">Din første plan</h2>
         <p className="mb-3 text-body text-ink-2">

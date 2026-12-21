@@ -5,7 +5,9 @@
 // eksisterende post med samme uuid men en anden atlet overskrives aldrig.
 import { z } from 'zod';
 import { IsoTimestamp, SyncTables, type SyncTable } from '../../shared/records.schema';
+import { getAthlete } from './athletes';
 import { ValidationError } from './errors';
+import { checkGoalPush } from './goals/records';
 
 export const TABLES = Object.keys(SyncTables) as SyncTable[];
 
@@ -16,6 +18,10 @@ const BOOLEAN_COLUMNS: Partial<Record<SyncTable, string[]>> = {
 };
 
 const columnsOf = (table: SyncTable) => Object.keys(SyncTables[table].shape);
+
+/** Kolonner Worker'en ejer: værdien fra appen ignoreres, og den gemte bevares (fx løbets COROS-aktivitet). */
+const SERVER_OWNED: Partial<Record<SyncTable, string[]>> = { workouts: ['coros_activity_id'] };
+const GOAL_TABLES = ['goals', 'goal_milestones', 'metric_snapshots'] as const;
 
 export const PushBody = z.object({
   changes: z.partialRecord(z.enum(TABLES as [SyncTable, ...SyncTable[]]), z.array(z.unknown()).max(2000)),
@@ -39,17 +45,26 @@ async function assertOwnIds(db: D1Database, athleteId: number, table: 'monitors'
  * Gemmer poster for en atlet. En post overskrives kun hvis den indkomne updated_at er nyere,
  * så gentagne push er idempotente og en gammel enhed ikke overskriver nyere data.
  */
-export async function pushChanges(db: D1Database, athleteId: number, changes: Partial<Record<SyncTable, unknown[]>>, now = new Date().toISOString()) {
+export async function pushChanges(
+  db: D1Database,
+  athleteId: number,
+  changes: Partial<Record<SyncTable, unknown[]>>,
+  now = new Date().toISOString(),
+  /** Kun Worker'ens egne kald (fx log_lob): de kolonner Worker'en ejer, gemmes også. */
+  opts: { trusted?: boolean } = {},
+) {
   const statements: D1PreparedStatement[] = [];
   const monitorIds = new Set<number>();
   const testIds = new Set<number>();
+  const goalRows = { goals: [], goal_milestones: [], metric_snapshots: [] } as Record<(typeof GOAL_TABLES)[number], Record<string, unknown>[]>;
   let received = 0;
   for (const table of TABLES) {
     const rows = changes[table];
     if (!rows?.length) continue;
     const schema = SyncTables[table];
     const cols = columnsOf(table);
-    const updates = cols.filter((c) => c !== 'uuid').map((c) => `${c} = excluded.${c}`);
+    const serverOwned = opts.trusted ? [] : (SERVER_OWNED[table] ?? []);
+    const updates = cols.filter((c) => c !== 'uuid').map((c) => (serverOwned.includes(c) ? `${c} = ${table}.${c}` : `${c} = excluded.${c}`));
     const sql =
       `INSERT INTO ${table} (${cols.join(', ')}, athlete_id, server_updated_at) VALUES (${cols.map(() => '?').join(', ')}, ?, ?) ` +
       `ON CONFLICT (uuid) DO UPDATE SET ${updates.join(', ')}, server_updated_at = excluded.server_updated_at ` +
@@ -60,12 +75,14 @@ export async function pushChanges(db: D1Database, athleteId: number, changes: Pa
       const row = parsed.data as Record<string, unknown>;
       if (table === 'pain_scores') monitorIds.add(row.monitor_id as number);
       if (table === 'mobility_measurements') testIds.add(row.test_id as number);
-      statements.push(db.prepare(sql).bind(...cols.map((c) => toDb(row[c])), athleteId, now));
+      if ((GOAL_TABLES as readonly string[]).includes(table)) goalRows[table as (typeof GOAL_TABLES)[number]].push(row);
+      statements.push(db.prepare(sql).bind(...cols.map((c) => (serverOwned.includes(c) ? null : toDb(row[c]))), athleteId, now));
       received++;
     }
   }
   await assertOwnIds(db, athleteId, 'monitors', monitorIds, 'monitor');
   await assertOwnIds(db, athleteId, 'mobility_tests', testIds, 'mobilitetstest');
+  if (GOAL_TABLES.some((t) => goalRows[t].length)) await checkGoalPush(db, await getAthlete(db, athleteId), goalRows);
   if (statements.length) await db.batch(statements);
   return { received, serverTime: now };
 }

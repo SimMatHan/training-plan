@@ -1,4 +1,5 @@
 import { Link } from 'wouter';
+import { useMe } from '../lib/auth';
 
 /** Rund forbogstav-avatar. Linker til Indstillinger. */
 export function Avatar({ name, href = '/indstillinger' }: { name: string; href?: string }) {
@@ -9,4 +10,10 @@ export function Avatar({ name, href = '/indstillinger' }: { name: string; href?:
       </span>
     </Link>
   );
+}
+
+/** Den indloggede brugers avatar (Indstillinger ligger bag den, ikke i fanebjælken). */
+export function MeAvatar() {
+  const me = useMe();
+  return <Avatar name={me.user.name} />;
 }
