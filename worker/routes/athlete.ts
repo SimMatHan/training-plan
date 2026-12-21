@@ -18,6 +18,7 @@ import {
 } from '../services/athletes';
 import { calendarRoutes } from './calendar';
 import { castRoutes } from './cast';
+import { corosRoutes, goalProposalRoutes, goalRoutes, metricRoutes } from './goals';
 import { exportRoutes, historyRoutes } from './history';
 import { planRoutes } from './plan';
 import { mcpRoutes, proposalRoutes } from './proposals';
@@ -66,5 +67,9 @@ export const athleteRoutes = new Hono<AppEnv>()
   .route('/export', exportRoutes)
   .route('/calendar', calendarRoutes)
   .route('/proposals', proposalRoutes)
+  .route('/goals', goalRoutes)
+  .route('/metrics', metricRoutes)
+  .route('/coros', corosRoutes)
+  .route('/goal-proposals', goalProposalRoutes)
   .route('/mcp', mcpRoutes)
   .route('/cast', castRoutes);

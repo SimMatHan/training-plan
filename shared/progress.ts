@@ -137,10 +137,10 @@ function strengthSeries(data: ProgressData, exerciseId: string, kind: 'e1rm' | '
         .filter((s) => s.weight_kg != null && s.weight_kg > 0 && s.reps != null && s.reps >= 1 && s.reps <= 10)
         .map((s) => ({ s, e: s.weight_kg! * (1 + s.reps! / 30) }))
         .sort((a, b) => b.e - a.e)[0];
-      if (best) points.push({ date: w.date, value: round(best.e, 1), source: 'traeningsnav', detail: `${formatMetric('topsaet_kg', best.s.weight_kg!)} × ${best.s.reps}`, rpe });
+      if (best) points.push({ date: w.date, value: round(best.e, 1), source: 'traeningsnav', detail: `${formatMetric(`topsaet_kg:${exerciseId}`, best.s.weight_kg!)} × ${best.s.reps}`, rpe });
     } else if (kind === 'topsaet_kg') {
       const top = counted.filter((s) => s.weight_kg != null).sort((a, b) => b.weight_kg! - a.weight_kg! || (b.reps ?? 0) - (a.reps ?? 0))[0];
-      if (top) points.push({ date: w.date, value: top.weight_kg!, source: 'traeningsnav', detail: `${formatMetric('topsaet_kg', top.weight_kg!)}${top.reps != null ? ` × ${top.reps}` : ''}`, rpe });
+      if (top) points.push({ date: w.date, value: top.weight_kg!, source: 'traeningsnav', detail: `${formatMetric(`topsaet_kg:${exerciseId}`, top.weight_kg!)}${top.reps != null ? ` × ${top.reps}` : ''}`, rpe });
     } else {
       const reps = counted.map((s) => s.reps).filter((r): r is number => r != null);
       if (reps.length) points.push({ date: w.date, value: Math.max(...reps), source: 'traeningsnav', rpe });
@@ -442,7 +442,7 @@ export function painNow(data: ProgressData): PainNow[] {
     if (!last || last.light === 'grøn') continue;
     let i = decided.length - 1;
     while (i > 0 && decided[i - 1].light !== 'grøn') i--;
-    out.push({ monitorId: m.id, label: m.label, light: decided.some((a, j) => j >= i && a.light === 'rød') && last.light === 'rød' ? 'rød' : (last.light as 'gul' | 'rød'), since: decided[i].date });
+    out.push({ monitorId: m.id, label: m.label, light: last.light as 'gul' | 'rød', since: decided[i].date });
   }
   return out;
 }
@@ -569,4 +569,106 @@ export function planBlocks(versions: { version: number; title: string; start: st
     blocks.set(key, { ...v, goalUuid: v.goalUuid ?? prev?.goalUuid ?? null, active: v.active || (prev?.active ?? false) });
   }
   return [...blocks.values()].sort((a, b) => a.start.localeCompare(b.start));
+}
+
+// ─── Oversigt og detalje ────────────────────────────────────────────────────
+
+const PRIORITY_ORDER = { A: 0, B: 1, C: 2 } as const;
+
+export interface GoalSummary {
+  goal: Goal;
+  progress: GoalProgress;
+}
+
+export interface CorosAge {
+  date: string;
+  ageDays: number;
+  /** Ældre end 10 dage: appen og Claude siger det. */
+  stale: boolean;
+}
+
+export interface GoalOverview {
+  today: string;
+  /** Gule og røde monitors lige nu. Vises før al fremdrift. */
+  pain: PainNow[];
+  /** Det nærmeste aktive A-mål (ikke procesmål). */
+  next: GoalSummary | null;
+  /** Aktive mål (uden procesmål, som hører under deres mål), efter prioritet og dato. */
+  active: GoalSummary[];
+  /** Opnået, ikke nået eller droppet; nyeste først. */
+  closed: GoalSummary[];
+  /** Pausede mål. */
+  paused: GoalSummary[];
+  /** Milepæle de næste 14 dage (inkl. blokeringer der er i gang). */
+  upcoming: GoalMilestone[];
+  /** Nyeste måling fra COROS. */
+  coros: CorosAge | null;
+}
+
+export function corosAge(data: Pick<ProgressData, 'snapshots' | 'today'>): CorosAge | null {
+  const latest = data.snapshots.filter((s) => alive(s) && s.source === 'coros').reduce<string | null>((max, s) => (!max || s.date > max ? s.date : max), null);
+  if (!latest) return null;
+  const ageDays = daysBetween(latest, data.today);
+  return { date: latest, ageDays, stale: ageDays > STALE_AFTER_DAYS };
+}
+
+export function upcomingMilestones(data: Pick<ProgressData, 'milestones' | 'today'>, days = 14): GoalMilestone[] {
+  const end = addDays(data.today, days);
+  return data.milestones.filter((m) => alive(m) && m.date <= end && (m.end_date ?? m.date) >= data.today).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function goalOverview(data: ProgressData): GoalOverview {
+  const goals = data.goals.filter(alive);
+  const summary = (g: Goal): GoalSummary => ({ goal: g, progress: goalProgress(data, g) });
+  const top = goals.filter((g) => !g.parent_uuid);
+  const active = top
+    .filter((g) => g.status === 'aktiv')
+    .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || a.target_date.localeCompare(b.target_date))
+    .map(summary);
+  const next = active.filter((s) => s.goal.priority === 'A' && s.goal.target_date >= data.today).sort((a, b) => a.goal.target_date.localeCompare(b.goal.target_date))[0] ?? null;
+  return {
+    today: data.today,
+    pain: painNow(data),
+    next,
+    active,
+    closed: top
+      .filter((g) => g.status === 'opnået' || g.status === 'ikke nået' || g.status === 'droppet')
+      .sort((a, b) => b.target_date.localeCompare(a.target_date))
+      .map(summary),
+    paused: top.filter((g) => g.status === 'pauset').map(summary),
+    upcoming: upcomingMilestones(data),
+    coros: corosAge(data),
+  };
+}
+
+export interface GoalDetail extends GoalSummary {
+  pain: PainNow[];
+  /** Kriteriets serie (for kropsvægt: enkeltvejningerne; 7-dages snittet ligger i `trend`). */
+  series: MetricSeries | null;
+  /** 7-dages snit for vægtmål. */
+  trend: MetricSeries | null;
+  processGoals: GoalSummary[];
+  milestones: GoalMilestone[];
+  /** Km-rampe for løbsmål: 8 uger tilbage til måldatoen (højst 30 uger). */
+  ramp: RampWeek[] | null;
+  coros: CorosAge | null;
+}
+
+export function goalDetail(data: ProgressData, uuid: string): GoalDetail | null {
+  const goal = data.goals.find((g) => alive(g) && g.uuid === uuid);
+  if (!goal) return null;
+  const series = goal.metric_key ? metricSeries(data, goal.metric_key, { goal: goal.uuid }) : null;
+  const rampFrom = addDays(mondayOf(data.today), -7 * 8);
+  const rampTo = [goal.target_date, addDays(rampFrom, 7 * 30)].sort()[0];
+  return {
+    goal,
+    progress: goalProgress(data, goal),
+    pain: painNow(data),
+    series,
+    trend: goal.metric_key === 'kropsvaegt_kg' ? metricSeries(data, 'kropsvaegt_7d_snit') : null,
+    processGoals: data.goals.filter((g) => alive(g) && g.parent_uuid === goal.uuid).map((g) => ({ goal: g, progress: goalProgress(data, g) })),
+    milestones: data.milestones.filter((m) => alive(m) && m.goal_uuid === goal.uuid).sort((a, b) => a.date.localeCompare(b.date)),
+    ramp: goal.kind === 'løb' ? kmRamp(data, rampFrom, rampTo < rampFrom ? rampFrom : rampTo) : null,
+    coros: corosAge(data),
+  };
 }
