@@ -89,8 +89,28 @@ export interface ResolvedStrengthSession {
   slots: ResolvedSlot[];
 }
 
+/** Id'et for mobilitetssessionen: planens mobilitetsblok, som appen viser som kort med afspilleren. */
+export const MOBILITY_SESSION_ID = 'mobilitet';
+
+const mobilityCache = new WeakMap<Plan, Session>();
+
+/**
+ * Planens mobilitetsblok som session ("Yoga + core"). Står den ikke i planens sessions (en ny plan kan have
+ * udeladt den), laves den ud fra `plan.mobility`, så mobiliteten aldrig forsvinder fra appen. Samme objekt pr. plan.
+ */
+export function mobilitySession(plan: Plan): Session | undefined {
+  const own = plan.sessions.find((s) => s.id === MOBILITY_SESSION_ID);
+  if (own || !plan.mobility) return own;
+  let session = mobilityCache.get(plan);
+  if (!session) {
+    session = { id: MOBILITY_SESSION_ID, name: plan.mobility.name, colorKey: 'mobility', kind: 'mobilitet', notes: [], ...(plan.mobility.durationMin && { durationMin: plan.mobility.durationMin }) };
+    mobilityCache.set(plan, session);
+  }
+  return session;
+}
+
 export function getSession(plan: Plan, sessionId: string): Session | undefined {
-  return plan.sessions.find((s) => s.id === sessionId);
+  return plan.sessions.find((s) => s.id === sessionId) ?? (sessionId === MOBILITY_SESSION_ID ? mobilitySession(plan) : undefined);
 }
 
 export function getExercise(plan: Plan, exerciseId: string): Exercise | undefined {

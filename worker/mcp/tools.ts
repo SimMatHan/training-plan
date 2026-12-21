@@ -157,6 +157,8 @@ const PLAN_FORMAT =
   'Samme session må stå flere gange i en uges sessions på forskellige dage (fx gang man, ons og fre); (sessionId, day) skal være unik i ugen. ' +
   'mobility.schedule (valgfri), fx ["morgen", "aften"], gør mobilitetsblokken til runder, der krydses af hver dag uden for sessionerne ' +
   '(morgenrunden tæller som opvarmning i en styrkesession med mobility "before"); udeladt tages blokken én gang dagligt som før. ' +
+  'Har planen en mobilitetsblok (mobility), viser appen den altid som sessionen "mobilitet" med afspilleren, også hvis den ikke står i sessions; ' +
+  'tag den gerne med som { id: "mobilitet", name, colorKey: "mobility", kind: "mobilitet" }. ' +
   'En mobilitetssession kan have "yoga": { areas, transitionSec, poses: [{ poseId, seconds, sideSeconds?: { H?, V? } }] } — en tidsstyret rutine ' +
   'som appen afspiller (også på TV); brug foreslaa_yogarutine til at lave eller ændre den.';
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import planJson from '../plan/plan.v1.json';
 import { PlanSchema } from '../shared/plan.schema';
 import { SetLog, Workout } from '../shared/records.schema';
-import { formatDose, getExercise, resolveStrengthSession, setRows, weekForDate } from '../shared/resolve';
+import { formatDose, getExercise, getSession, resolveStrengthSession, setRows, weekForDate } from '../shared/resolve';
 
 const plan = PlanSchema.parse(planJson);
 
@@ -85,5 +85,24 @@ describe('records', () => {
     expect(() =>
       SetLog.parse({ uuid: crypto.randomUUID(), workout_uuid: w.uuid, exercise_id: 'enbens-rdl', set_no: 1, side: 'X', weight_kg: 12.5, reps: 8, seconds: null, rpe: null, done: true, updated_at: now }),
     ).toThrow();
+  });
+});
+
+describe('mobilitetssessionen', () => {
+  const base = PlanSchema.parse(planJson);
+  const withRounds = PlanSchema.parse({ ...planJson, mobility: { ...planJson.mobility, schedule: ['morgen'] } });
+
+  it('laves ud fra mobilitetsblokken, når planen har udeladt den (som Simons plan version 25)', () => {
+    const without = { ...withRounds, sessions: withRounds.sessions.filter((s) => s.id !== 'mobilitet') };
+    const s = getSession(without, 'mobilitet');
+    expect(s).toMatchObject({ id: 'mobilitet', kind: 'mobilitet', colorKey: 'mobility', name: without.mobility!.name });
+    // Samme objekt hver gang (stabilt i React).
+    expect(getSession(without, 'mobilitet')).toBe(s);
+    expect(getSession({ ...without, mobility: undefined }, 'mobilitet')).toBeUndefined();
+  });
+
+  it('bruger planens egen session, når den findes', () => {
+    const own = base.sessions.find((s) => s.id === 'mobilitet');
+    if (own) expect(getSession(base, 'mobilitet')).toBe(own);
   });
 });

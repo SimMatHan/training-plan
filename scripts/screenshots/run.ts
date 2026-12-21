@@ -27,6 +27,8 @@ type Scenario = {
   rounds?: boolean;
   /** Stigende morgenscorer og et morgenspørgsmål (fixtures.painRising). */
   rising?: boolean;
+  /** Planen uden "mobilitet"-session (fixtures.planWithoutMobilitySession). */
+  noMobilitySession?: boolean;
   viewport?: { width: number; height: number };
   run: (page: Page) => Promise<void>;
 };
@@ -420,6 +422,17 @@ const scenarios: Scenario[] = [
     },
   },
   {
+    // En plan uden "mobilitet"-session (som version 25): kortet med afspilleren skal stadig være der.
+    name: '16f-mobilitet-uden-session',
+    noMobilitySession: true,
+    run: async (p) => {
+      await p.clock.setFixedTime(new Date(Date.parse(f.NOW) + 86_400_000));
+      await p.goto('/');
+      await p.getByRole('button', { name: 'Start mobilitet' }).click();
+      await p.getByRole('button', { name: 'Start rutinen' }).waitFor();
+    },
+  },
+  {
     name: '16e-mobilitet-morgenrunde-afspiller',
     rounds: true,
     run: async (p) => {
@@ -431,7 +444,7 @@ const scenarios: Scenario[] = [
 ];
 
 let pulled = false;
-async function api(route: Route, loggedOut: boolean, yoga: boolean, rounds = false, rising = false) {
+async function api(route: Route, loggedOut: boolean, yoga: boolean, rounds = false, rising = false, noMobilitySession = false) {
   const url = new URL(route.request().url());
   const p = url.pathname.replace(/^\/api/, '').replace(/^\/a\/simon/, '');
   const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -444,7 +457,7 @@ async function api(route: Route, loggedOut: boolean, yoga: boolean, rounds = fal
     return json({ title: 'Yoga · hofter og ankler', routine: f.yogaRoutine, state: { playing: true, elapsedMs: 95_000, tvSound: true }, stateAt: now, serverNow: now, tvSeenAt: now, ended: false });
   if (loggedOut) return json({ error: 'Ikke logget ind' }, 401);
   if (p === '/me') return json(f.me);
-  if (p === '/plan/active') return json({ meta: f.meta, plan: yoga ? f.planWithYoga : rounds ? f.planWithRounds : f.plan });
+  if (p === '/plan/active') return json({ meta: f.meta, plan: yoga ? f.planWithYoga : noMobilitySession ? f.planWithoutMobilitySession : rounds ? f.planWithRounds : f.plan });
   if (p === '/plan/versions' && route.request().method() === 'POST') return json({ meta: { ...f.meta, version: 2 }, plan: f.plan, diff: [] });
   if (p === '/plan/versions') return json([f.meta]);
   if (p === '/profile') return json(f.profile);
@@ -494,7 +507,7 @@ try {
       });
       await context.clock.setFixedTime(new Date(f.NOW));
       pulled = false;
-      await context.route('**/api/**', (r) => api(r, !!s.loggedOut, !!s.yoga, !!s.rounds, !!s.rising));
+      await context.route('**/api/**', (r) => api(r, !!s.loggedOut, !!s.yoga, !!s.rounds, !!s.rising, !!s.noMobilitySession));
       // SF Pro findes ikke på Linux: Inter er den nærmeste stedfortræder.
       await context.addInitScript({
         content: `addEventListener('DOMContentLoaded', () => {
