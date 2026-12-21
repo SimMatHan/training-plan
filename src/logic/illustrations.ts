@@ -297,6 +297,19 @@ export const ILLUSTRATIONS: Record<string, Illustration> = {
     to: pose('kneeN', [96, 146], { torso: 104, head: 10, uaN: -4, laN: 25, uaF: -4, laF: 25, thN: 30, shN: -90, ftN: -90, thF: 62, shF: 62, ftF: 90 }),
     seconds: 4.4,
   },
+  // Set forfra: på det ene knæ med det andet ben strakt ud til siden; armen over hovedet bøjer mod det strakte ben.
+  'knaelende-sidestraek': {
+    from: pose('kneeF', [90, 146], { torso: 180, head: 0, uaN: 25, laN: 30, uaF: 175, laF: 178, thN: 60, shN: 60, ftN: 150, thF: 0, shF: 178 }),
+    to: pose('kneeF', [90, 146], { torso: 158, head: 10, uaN: 35, laN: 40, uaF: 130, laF: 115, thN: 60, shN: 60, ftN: 150, thF: 0, shF: 178 }),
+    seconds: 5,
+  },
+  // Maveliggende på psoas-værktøjet lige inden for hoftebenet, støttet på underarmene, med rolig vejrtrækning.
+  'psoas-release-vaerktoej': {
+    from: pose('hip', [96, 134], { torso: 106, head: 0, uaN: 0, laN: 90, uaF: 0, laF: 90, thN: -80, shN: -80, ftN: -90, thF: -80, shF: -80, ftF: -90 }),
+    to: pose('hip', [96, 135], { torso: 104, head: 4, uaN: 2, laN: 90, uaF: 2, laF: 90, thN: -81, shN: -81, ftN: -90, thF: -81, shF: -81, ftF: -90 }),
+    props: [{ kind: 'ball', at: 'hip', dx: 6, dy: 9, r: 7 }],
+    seconds: 5,
+  },
   'vaeg-engle': {
     from: pose('ankleN', [104, 147], { torso: 184, thN: -4, shN: 0, thF: -4, shF: 0, uaN: 118, laN: 184, uaF: 118, laF: 184 }),
     to: pose('ankleN', [104, 147], { torso: 184, thN: -4, shN: 0, thF: -4, shF: 0, uaN: 178, laN: 180, uaF: 178, laF: 180 }),
@@ -375,6 +388,24 @@ export const ILLUSTRATIONS: Record<string, Illustration> = {
     to: pose('ankleF', [96, 147], { torso: 178, head: 0, uaN: 22, laN: 12, uaF: -70, laF: -80, thN: 35, shN: 35, ftN: 125, thF: -3, shF: -3, ftF: -90 }),
     props: [{ kind: 'wall', x: 56 }, { kind: 'cable', from: [56, 142], to: 'ankleN' }],
     seconds: 2.6,
+  },
+  // Går med én håndvægt i den nære hånd og holder kroppen lodret (benene skifter, hoften står fast).
+  'suitcase-carry': {
+    from: pose('hip', [100, 86], { torso: 180, head: 0, uaN: 2, laN: 2, uaF: -10, laF: -4, thN: 22, shN: 4, thF: -18, shF: -26 }),
+    to: pose('hip', [100, 86], { torso: 180, head: 0, uaN: 2, laN: 2, uaF: 10, laF: 6, thN: -18, shN: -26, thF: 22, shF: 4 }),
+    props: [{ kind: 'dumbbell', hands: 'naer' }],
+    seconds: 1.6,
+  },
+  // Hofterne på puden, fødderne under rullen; overkroppen hænger ned og løftes til en lige linje med benene.
+  'rygstraek-45': {
+    from: pose('ankleN', [46, 122], { torso: 20, head: 0, uaN: 180, laN: 110, uaF: 180, laF: 110, thN: -45, shN: -45, ftN: 45, thF: -45, shF: -45, ftF: 45 }),
+    to: pose('ankleN', [46, 122], { torso: 135, head: 0, uaN: 295, laN: 225, uaF: 295, laF: 225, thN: -45, shN: -45, ftN: 45, thF: -45, shF: -45, ftF: 45 }),
+    props: [
+      { kind: 'incline', from: [52, 132], to: [98, 86] },
+      { kind: 'incline', from: [62, 150], to: [72, 122] },
+      { kind: 'pad', at: 'ankleN' },
+    ],
+    seconds: 3.2,
   },
   // Brystet mod en skråbænk, armene hænger med håndvægtene og trækkes op langs siden.
   'skraabaenk-haandvaegtsrow': {
@@ -532,6 +563,11 @@ const BY_NAME: [RegExp, string][] = [
   [/ben op ad væg|legs up the wall/i, 'ben-op-ad-vaeggen'],
   [/adduktorklem|adductor squeeze/i, 'adduktorklem'],
   [/adduktor.?rock|adductor.?rock|rock.?back/i, 'adduktor-rock'],
+  [/psoas/i, 'psoas-release-vaerktoej'],
+  [/lændevrid|liggende.*vrid|lumbar.*(twist|rotation)|knee.?drop/i, 'liggende-twist'],
+  [/knælende sidestræk|sidestræk|side.?stretch|gate pose/i, 'knaelende-sidestraek'],
+  [/suitcase|farmer'?s? (carry|walk)/i, 'suitcase-carry'],
+  [/rygstræk|back extension|hyperextension/i, 'rygstraek-45'],
   [/ankel.?rock|ankle.?rock|knæ.?til.?væg|knee.?to.?wall|knæ over tæ/i, 'ankel-rock'],
   [/abduktion|abduction|abduktor/i, 'kabel-hofteabduktion'],
   [/siddende benløft|seated leg raise/i, 'siddende-benloeft'],

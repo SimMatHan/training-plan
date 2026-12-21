@@ -178,11 +178,17 @@ describe('øvelsesillustrationer', () => {
       ['One arm dumbbell row', 'enarms-haandvaegtsrow'],
       ['Hofteabduktion i kabel, stående', 'kabel-hofteabduktion'],
       ['Ankel-rocks mod væg (knæ over tæer)', 'ankel-rock'],
+      ['Suitcase carry (skridt pr. side)', 'suitcase-carry'],
+      ['Rygstræk på 45°-bænk', 'rygstraek-45'],
+      ['Knælende sidestræk (side af ryggen)', 'knaelende-sidestraek'],
+      ['Liggende lændevrid', 'liggende-twist'],
+      ['Psoas release med psoas-værktøj', 'psoas-release-vaerktoej'],
+      ['Bulgarsk split squat', 'bulgarian-split-squat'],
     ];
     for (const [name, id] of expected) expect(illustrationFor('ukendt-id', name), name).toBe(ILLUSTRATIONS[id]);
   });
 
-  it('findes for alle øvelser og mobilitetspunkter i Simons plan (version 19–23)', () => {
+  it('findes for alle øvelser og mobilitetspunkter i Simons plan (version 19–25)', () => {
     // [id, navn] som planen har dem (list_ovelser og mobility.items).
     const v19: [string, string][] = [
       ['adduktorklem', 'Adduktorklem'], ['hip-thrust', 'Hip thrust'], ['dead-bug', 'Dead bug'], ['lat-pulldown', 'Lat pulldown'],
@@ -207,6 +213,10 @@ describe('øvelsesillustrationer', () => {
       // Kommet til i version 23.
       ['kabel-hofteabduktion', 'Hofteabduktion i kabel, stående'], ['enarms-haandvaegtsrow', 'Etarms håndvægtsrow'],
       ['daglig-ankel-rock', 'Ankel-rocks mod væg (knæ over tæer)'],
+      // Kommet til i version 25 (mod Prag).
+      ['bulgarsk-split-squat', 'Bulgarsk split squat'], ['suitcase-carry', 'Suitcase carry (skridt pr. side)'],
+      ['rygstraek-45', 'Rygstræk på 45°-bænk'], ['daglig-knaelende-sidestraek', 'Knælende sidestræk (side af ryggen)'],
+      ['daglig-laendevrid', 'Liggende lændevrid'], ['daglig-psoas-release', 'Psoas release med psoas-værktøj'],
     ];
     expect(v19.filter(([id, name]) => !illustrationFor(id, name)).map(([id]) => id)).toEqual([]);
   });
