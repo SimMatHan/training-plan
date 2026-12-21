@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Fase 6 — skitse af Mål</title>
+<!-- Skitse til godkendelse, ikke appkode. Farver fra src/styles/tokens.css (lys). Alle tal er eksempeldata. -->
+<style>
+  :root {
+    --brand-pink:#fb2a7e; --brand-red:#f82020; --grad:linear-gradient(135deg,var(--brand-pink),var(--brand-red));
+    --bg:#f5f5f7; --surface:#fff; --surface-2:#f2f2f7; --ink:#1d1d1f; --ink-2:#6e6e73; --ink-3:#aeaeb2;
+    --sep:rgba(60,60,67,.12); --fill:rgba(118,118,128,.12);
+    --green:#34c759; --yellow:#ffcc00; --red:#ff3b30;
+    --coros:#30b0c7; --manuel:#af52de;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#e4e4e9; font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif; color:var(--ink); font-variant-numeric:tabular-nums; }
+  h1.doc { font-size:22px; margin:24px 32px 4px; } p.doc { margin:0 32px 16px; color:var(--ink-2); max-width:900px; }
+  .row { display:flex; gap:28px; padding:0 32px 32px; align-items:flex-start; }
+  .label { font:600 13px/1 system-ui; color:var(--ink-2); text-transform:uppercase; letter-spacing:.04em; margin:0 0 8px 4px; }
+  .phone { width:390px; background:var(--bg); border-radius:28px; overflow:hidden; box-shadow:0 8px 30px rgba(0,0,0,.12); position:relative; padding-bottom:84px; }
+  .scr { padding:52px 16px 16px; }
+  .lt { font-size:34px; font-weight:700; letter-spacing:-.02em; margin:0; }
+  .sub { color:var(--ink-2); font-size:15px; margin:2px 0 14px; }
+  .avatar { position:absolute; right:16px; top:50px; width:36px; height:36px; border-radius:50%; background:var(--fill); display:grid; place-items:center; font-weight:600; }
+  .card { background:var(--surface); border-radius:16px; padding:16px; margin-bottom:12px; }
+  .banner { background:#fff7d1; border-radius:14px; padding:12px 14px; margin-bottom:12px; display:flex; gap:10px; align-items:flex-start; font-size:14px; }
+  .dot { width:10px; height:10px; border-radius:50%; flex:none; margin-top:4px; }
+  .seg { display:flex; background:var(--fill); border-radius:9px; padding:2px; margin-bottom:12px; }
+  .seg span { flex:1; text-align:center; padding:6px; border-radius:7px; font-size:13px; font-weight:500; color:var(--ink-2); }
+  .seg .on { background:var(--surface); color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.1); }
+  .pill { white-space:nowrap; display:inline-block; font-size:12px; font-weight:600; padding:2px 8px; border-radius:99px; background:var(--fill); color:var(--ink-2); }
+  .p-ok { background:rgba(52,199,89,.15); color:#1f7a38; } .p-near { background:rgba(255,204,0,.22); color:#7a5d00; } .p-behind { background:rgba(255,59,48,.13); color:#b3261e; }
+  .hero { font-size:52px; font-weight:700; letter-spacing:-.03em; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; line-height:1.05; }
+  .muted { color:var(--ink-2); font-size:13px; }
+  .h2 { font-size:20px; font-weight:700; margin:18px 4px 8px; }
+  .list .item { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:.5px solid var(--sep); }
+  .list .item:last-child { border:0; }
+  .tile { width:36px; height:36px; border-radius:9px; display:grid; place-items:center; color:#fff; font-size:17px; flex:none; }
+  .chev { color:var(--ink-3); margin-left:auto; }
+  .carousel { display:flex; gap:10px; overflow:hidden; margin:0 -16px 4px; padding:0 16px; }
+  .mini { flex:none; width:150px; background:var(--surface); border-radius:14px; padding:10px 12px; }
+  .mini b { font-size:20px; display:block; }
+  .tabbar { position:absolute; left:0; right:0; bottom:0; height:84px; background:rgba(245,245,247,.9); border-top:.5px solid var(--sep); display:flex; padding-top:6px; }
+  .tabbar span { flex:1; text-align:center; font-size:10px; color:var(--ink-3); }
+  .tabbar i { display:block; width:26px; height:24px; margin:0 auto 3px; border-radius:6px; background:var(--ink-3); opacity:.55; }
+  .tabbar .on { color:var(--brand-red); } .tabbar .on i { background:var(--brand-red); opacity:1; }
+  .week { margin-bottom:10px; }
+  .week h4 { margin:0 4px 6px; font-size:13px; color:var(--ink-2); font-weight:600; }
+  .ev { display:flex; gap:10px; align-items:center; padding:9px 0; border-bottom:.5px solid var(--sep); font-size:14px; }
+  .ev:last-child { border:0; }
+  .hatch { background:repeating-linear-gradient(135deg,rgba(118,118,128,.16) 0 6px,transparent 6px 12px); }
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0 4px; }
+  .grid3 div { background:var(--surface-2); border-radius:10px; padding:8px; }
+  .grid3 b { display:block; font-size:18px; }
+  .legend { display:flex; gap:12px; font-size:12px; color:var(--ink-2); margin-top:6px; flex-wrap:wrap; }
+  .legend span::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; vertical-align:1px; background:var(--c); border:1.5px solid var(--c); }
+  .legend .ring::before { background:transparent; }
+  .note { font-size:12px; color:var(--ink-2); margin-top:6px; }
+  .desk { width:1280px; background:var(--bg); border-radius:14px; overflow:hidden; box-shadow:0 8px 30px rgba(0,0,0,.12); }
+  .desk .top { padding:28px 32px 8px; display:flex; align-items:flex-end; gap:24px; }
+  .desk .body { padding:0 32px 28px; }
+  .dash { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:12px; }
+  .split { display:grid; grid-template-columns:1fr 400px; gap:12px; }
+  .gantt { position:relative; }
+  .gantt .rowl { font-size:12px; color:var(--ink-2); font-weight:600; }
+  .callout { border:2px dashed var(--brand-red); border-radius:12px; padding:10px 12px; font-size:13px; background:#fff; margin-top:10px; }
+  .callout b { color:var(--brand-red); }
+</style>
+</head>
+<body>
+<h1 class="doc">Fase 6 · Mål: skitse til godkendelse</h1>
+<p class="doc">Mobil først (390 px) og desktop (1280 px). Alle tal, datoer og mål er <b>eksempeldata</b> fra fasebeskrivelsen; intet af det seedes. Bygges af de eksisterende primitiver (LargeTitle, InsetList, HeroNumber, Segmented, LineChart udvidet med flere serier og kildemærker) og følger lys/mørk via tokens. Animationer kun uden <code>prefers-reduced-motion</code>.</p>
+
+<!-- ═══════════════════════ MOBIL ═══════════════════════ -->
+<div class="row">
+
+<!-- 1. Oversigt -->
+<div>
+<p class="label">1 · Mål-oversigt</p>
+<div class="phone"><div class="scr">
+  <div class="avatar">S</div>
+  <h2 class="lt">Mål</h2>
+  <p class="sub">3 aktive · næste A-mål om 103 dage</p>
+
+  <div class="banner"><span class="dot" style="background:var(--yellow)"></span>
+    <div><b>Venstre lyske gul siden 18. dec</b> — fremdrift kommer efter.<br><span class="muted">Gul: ét trin tilbage. Målene venter.</span></div></div>
+
+  <div class="seg"><span class="on">Oversigt</span><span>Tidslinje</span></div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span class="pill">A · Løb</span><span class="pill p-ok">På sporet</span></div>
+    <div style="font-size:22px;font-weight:700;margin-top:8px">Prag halvmaraton</div>
+    <div class="muted">lør 3. apr 2027 · om 103 dage</div>
+    <div class="muted" style="margin-top:12px">Prognose halvmaraton</div>
+    <div style="display:flex;align-items:flex-end;gap:12px">
+      <div class="hero">1:47:10</div>
+      <svg width="120" height="44" viewBox="0 0 120 44"><line x1="0" y1="10" x2="120" y2="10" stroke="var(--ink-3)" stroke-dasharray="3 3"/>
+        <polyline points="2,40 22,36 42,33 62,28 82,26 102,21" fill="none" stroke="url(#g1)" stroke-width="2"/>
+        <polyline points="102,21 118,14" fill="none" stroke="var(--brand-red)" stroke-dasharray="2 3" stroke-width="1.5"/>
+        <defs><linearGradient id="g1"><stop offset="0" stop-color="#fb2a7e"/><stop offset="1" stop-color="#f82020"/></linearGradient></defs></svg>
+    </div>
+    <div class="muted">mål 1:45:00 · målt 19. dec · <b style="color:var(--coros)">COROS</b></div>
+  </div>
+
+  <div class="carousel">
+    <div class="mini"><span class="muted">Km pr. uge</span><b>24 km</b><span class="muted">plan 22 · loft 26</span></div>
+    <div class="mini"><span class="muted">VO2max</span><b>52</b><span class="muted">19. dec · COROS</span></div>
+    <div class="mini"><span class="muted">Vægt, 7-d snit</span><b>80,4 kg</b><span class="muted">mål 78 kg</span></div>
+  </div>
+
+  <div class="h2">Prioritet B</div>
+  <div class="card list" style="padding:4px 16px">
+    <div class="item"><div class="tile" style="background:var(--brand-pink)">🏋</div><div><b>Bulgarsk split squat</b><div class="muted">3 × 8 @ 20 kg · 1. mar · topsæt 16 kg</div></div><span class="pill p-near" style="margin-left:auto">Tæt på</span><span class="chev">›</span></div>
+    <div class="item"><div class="tile" style="background:var(--cat-back,#30b0c7)">⚖</div><div><b>78 kg</b><div class="muted">1. apr · kræver 0,2 kg/uge</div></div><span class="pill p-ok" style="margin-left:auto">På sporet</span><span class="chev">›</span></div>
+  </div>
+  <div class="h2">Prioritet C</div>
+  <div class="card list" style="padding:4px 16px">
+    <div class="item"><div class="tile" style="background:var(--green)">✓</div><div><b>Lysken grøn ≥ 85 %</b><div class="muted">Procesmål for Prag · nu 71 % (4 uger)</div></div><span class="pill p-behind" style="margin-left:auto">Bagud</span><span class="chev">›</span></div>
+  </div>
+  <div class="h2" style="color:var(--ink-2)">Afsluttede <span class="muted">0 ›</span></div>
+</div>
+<div class="tabbar"><span><i></i>I dag</span><span><i></i>Uge</span><span class="on"><i></i>Mål</span><span><i></i>Kalender</span><span><i></i>Historik</span></div>
+</div>
+<div class="callout" style="width:390px"><b>Fanebjælken:</b> der er allerede fem faner. Forslag: Indstillinger flyttes til avataren øverst til højre (findes allerede på I dag), så Mål kan stå mellem Uge og Kalender uden en sjette fane.</div>
+</div>
+
+<!-- 2. Tidslinje (mobil) -->
+<div>
+<p class="label">2 · Tidslinje, mobil: én liste pr. uge</p>
+<div class="phone"><div class="scr">
+  <div class="avatar">S</div>
+  <h2 class="lt">Mål</h2>
+  <p class="sub">21. dec 2026 – 3. apr 2027</p>
+  <div class="seg"><span>Oversigt</span><span class="on">Tidslinje</span></div>
+
+  <div class="week"><h4>UGE 52 · 21.–27. DEC · I DAG</h4><div class="card" style="padding:4px 14px">
+    <div class="ev"><span class="tile" style="width:28px;height:28px;font-size:13px;background:var(--ink-3)">▤</span>Blok: 5 km-planen · uge 13, taper</div></div></div>
+  <div class="week"><h4>UGE 53 · 28. DEC – 3. JAN</h4><div class="card" style="padding:4px 14px">
+    <div class="ev">🏁 5 km-løb <span class="muted" style="margin-left:auto">tor 31. dec · fra planen</span></div>
+    <div class="ev"><span class="muted">Ingen blok planlagt efter 3. jan</span><span class="pill" style="margin-left:auto">Spørg Claude</span></div></div></div>
+  <div class="week"><h4>UGE 5 · 25.–31. JAN</h4><div class="card" style="padding:4px 14px">
+    <div class="ev">📌 Osteopat <span class="muted" style="margin-left:auto">tir 26. jan</span></div>
+    <div class="ev">✅ Checkpoint efter osteopat <span class="muted" style="margin-left:auto">tor 28. jan</span></div></div></div>
+  <div class="week"><h4>UGE 7 · 8.–14. FEB</h4><div class="card hatch" style="padding:4px 14px">
+    <div class="ev" style="border:0">⛔ Skiuge · ingen træning <span class="muted" style="margin-left:auto">alle mål</span></div></div></div>
+  <div class="week"><h4>UGE 9 · 22.–28. FEB</h4><div class="card" style="padding:4px 14px">
+    <div class="ev">📏 5 km-test <span class="muted" style="margin-left:auto">lør 27. feb</span></div></div></div>
+  <div class="week"><h4>UGE 13 · 29. MAR – 4. APR</h4><div class="card" style="padding:4px 14px">
+    <div class="ev">⚖ 78 kg <span class="pill" style="margin-left:6px">B</span><span class="muted" style="margin-left:auto">tor 1. apr</span></div>
+    <div class="ev">🎯 Prag halvmaraton <span class="pill" style="margin-left:6px">A</span><span class="muted" style="margin-left:auto">lør 3. apr</span></div></div></div>
+  <p class="note">Uger uden noget foldes sammen ("uge 1–4: intet"). 4 uger tilbage kan vises med "Tidligere".</p>
+</div>
+<div class="tabbar"><span><i></i>I dag</span><span><i></i>Uge</span><span class="on"><i></i>Mål</span><span><i></i>Kalender</span><span><i></i>Historik</span></div>
+</div>
+</div>
+
+<!-- 3. Måldetalje (mobil) -->
+<div>
+<p class="label">3 · Måldetalje, mobil</p>
+<div class="phone"><div class="scr" style="padding-top:44px">
+  <div style="color:var(--brand-red);font-size:17px;margin-bottom:6px">‹ Mål</div>
+  <h2 class="lt" style="font-size:28px">Prag halvmaraton</h2>
+  <p class="sub">A · Løb · lør 3. apr 2027 · om 103 dage</p>
+  <div class="banner"><span class="dot" style="background:var(--yellow)"></span><div><b>Venstre lyske gul siden 18. dec</b> — fremdrift kommer efter.</div></div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between"><b>Løbstid ≤ 1:45:00</b><span class="pill p-ok">På sporet</span></div>
+    <div class="muted">Indtil løbet: følges på COROS' halvmaratonprognose</div>
+    <div class="grid3">
+      <div><span class="muted">Baseline</span><b>1:52:30</b><span class="muted">2. nov · COROS</span></div>
+      <div><span class="muted">Nu</span><b>1:47:10</b><span class="muted">19. dec · COROS</span></div>
+      <div><span class="muted">Projektion</span><b>1:44:20</b><span class="muted">3. apr</span></div>
+    </div>
+    <div class="note">Tendens over 7 målinger, 9. nov – 19. dec (6 uger). Huller interpoleres ikke.</div>
+  </div>
+
+  <div class="card">
+    <b>Løbsform</b><span class="muted"> · prognose halvmaraton</span>
+    <svg viewBox="0 0 358 170" width="100%">
+      <g stroke="var(--sep)"><line x1="34" y1="20" x2="350" y2="20"/><line x1="34" y1="70" x2="350" y2="70"/><line x1="34" y1="120" x2="350" y2="120"/></g>
+      <g font-size="10" fill="#6e6e73"><text x="0" y="24">1:40</text><text x="0" y="74">1:47</text><text x="0" y="124">1:54</text><text x="34" y="150">nov</text><text x="120" y="150">dec</text><text x="205" y="150">jan</text><text x="285" y="150">mar</text><text x="320" y="164">3. apr</text></g>
+      <line x1="34" y1="56" x2="350" y2="56" stroke="var(--ink-2)" stroke-dasharray="4 4"/><text x="300" y="50" font-size="10" fill="#6e6e73">mål 1:45</text>
+      <line x1="340" y1="14" x2="340" y2="134" stroke="var(--brand-red)" stroke-width="1"/>
+      <polyline points="40,118 60,110 80,104 100,96 118,88 136,82 150,74" fill="none" stroke="#f82020" stroke-width="2"/>
+      <polyline points="150,74 340,52" fill="none" stroke="#f82020" stroke-width="1.5" stroke-dasharray="3 4"/>
+      <g fill="var(--coros)"><circle cx="40" cy="118" r="3.5"/><circle cx="60" cy="110" r="3.5"/><circle cx="80" cy="104" r="3.5"/><circle cx="100" cy="96" r="3.5"/><circle cx="118" cy="88" r="3.5"/><circle cx="136" cy="82" r="3.5"/><circle cx="150" cy="74" r="3.5"/></g>
+      <rect x="152" y="14" width="190" height="120" fill="none"/>
+    </svg>
+    <div class="legend"><span style="--c:var(--coros)">COROS</span><span style="--c:var(--brand-red)">Træningsnav</span><span class="ring" style="--c:var(--manuel)">Manuel</span><span style="--c:var(--ink-2)">– – mål</span></div>
+    <div class="note">Fane: Prognose | VO2max | Tærskel. Stiplet = projektion.</div>
+  </div>
+
+  <div class="card">
+    <b>Km pr. uge</b>
+    <svg viewBox="0 0 358 150" width="100%">
+      <g stroke="var(--sep)"><line x1="24" y1="20" x2="350" y2="20"/><line x1="24" y1="70" x2="350" y2="70"/><line x1="24" y1="120" x2="350" y2="120"/></g>
+      <g font-size="10" fill="#6e6e73"><text x="0" y="24">40</text><text x="0" y="74">20</text><text x="6" y="124">0</text></g>
+      <g font-size="9" fill="#6e6e73"><text x="34" y="138">46</text><text x="74" y="138">47</text><text x="114" y="138">48</text><text x="154" y="138">49</text><text x="194" y="138">50</text><text x="234" y="138">51</text><text x="274" y="138">52</text></g>
+      <g fill="#f82020"><rect x="30" y="60" width="22" height="60" rx="3"/><rect x="70" y="42" width="22" height="78" rx="3"/><rect x="150" y="45" width="22" height="75" rx="3"/><rect x="190" y="38" width="22" height="82" rx="3"/><rect x="230" y="38" width="22" height="82" rx="3"/></g>
+      <rect x="110" y="20" width="22" height="100" rx="3" fill="#f82020"/><text x="112" y="15" font-size="11" fill="#b3261e">▲</text>
+      <rect x="270" y="65" width="22" height="55" rx="3" fill="#f82020" opacity=".45"/>
+      <polyline points="41,62 81,48 121,40 161,58 201,40 241,40 281,63" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
+      <polyline points="81,54 121,34 161,30 201,33 241,25 281,25" fill="none" stroke="var(--ink-2)" stroke-dasharray="3 3"/>
+      <text x="296" y="118" font-size="9" fill="#6e6e73">let</text>
+    </svg>
+    <div class="legend"><span style="--c:#f82020">faktisk</span><span style="--c:var(--ink)">plan</span><span style="--c:var(--ink-2)">– – +10 %-loft</span><span>▲ over loftet</span></div>
+    <div class="note">Uge 48: 40 km mod loft 34. COROS 40,0 / Træningsnav 37,5 ⚠ uenige: begge vises.</div>
+  </div>
+
+  <div class="h2">Milepæle</div>
+  <div class="card list" style="padding:4px 16px">
+    <div class="item">✅ <div><b>Checkpoint efter osteopat</b><div class="muted">28. jan · Lysken grøn 4 uger → videre</div></div></div>
+    <div class="item">⛔ <div><b>Skiuge</b><div class="muted">8.–14. feb · ingen træning</div></div></div>
+    <div class="item">🏁 <div><b>Prag halvmaraton</b><div class="muted">3. apr · tid fra COROS-løbet den dag</div></div></div>
+  </div>
+  <div class="h2">Blokke mod målet</div>
+  <div class="card muted">Ingen planversion sigter mod målet endnu.</div>
+</div>
+<div class="tabbar"><span><i></i>I dag</span><span><i></i>Uge</span><span class="on"><i></i>Mål</span><span><i></i>Kalender</span><span><i></i>Historik</span></div>
+</div>
+</div>
+</div>
+
+<!-- ═══════════════════════ DESKTOP ═══════════════════════ -->
+<div class="row"><div>
+<p class="label">4 · Desktop: dashboard øverst, tidslinje og detalje side om side</p>
+<div class="desk">
+  <div class="top"><h2 class="lt">Mål</h2><span class="sub" style="margin:0 0 6px">3 aktive · næste A-mål om 103 dage</span>
+    <div class="seg" style="width:220px;margin:0 0 6px auto"><span class="on">Tidslinje</span><span>Liste</span></div></div>
+  <div class="body">
+    <div class="banner"><span class="dot" style="background:var(--yellow)"></span><div><b>Venstre lyske gul siden 18. dec</b> — fremdrift kommer efter. Gul: ét trin tilbage.</div></div>
+    <div class="dash">
+      <div class="card"><span class="muted">Km pr. uge</span><b style="display:block;font-size:24px">24 km</b>
+        <svg viewBox="0 0 260 70" width="100%"><g fill="#f82020"><rect x="5" y="30" width="26" height="40" rx="3"/><rect x="40" y="18" width="26" height="52" rx="3"/><rect x="75" y="4" width="26" height="66" rx="3"/><rect x="110" y="20" width="26" height="50" rx="3"/><rect x="145" y="15" width="26" height="55" rx="3"/><rect x="180" y="15" width="26" height="55" rx="3"/><rect x="215" y="34" width="26" height="36" rx="3" opacity=".45"/></g><polyline points="18,26 53,14 88,10 123,24 158,12 193,12 228,32" fill="none" stroke="#1d1d1f" stroke-width="1.5"/></svg></div>
+      <div class="card"><span class="muted">Løbsform · prognose HM</span><b style="display:block;font-size:24px">1:47:10</b>
+        <svg viewBox="0 0 260 70" width="100%"><line x1="0" y1="18" x2="260" y2="18" stroke="#6e6e73" stroke-dasharray="4 4"/><polyline points="5,64 40,56 75,50 110,42 145,36" fill="none" stroke="#f82020" stroke-width="2"/><polyline points="145,36 255,20" stroke="#f82020" stroke-dasharray="3 4" fill="none"/><g fill="var(--coros)"><circle cx="5" cy="64" r="3"/><circle cx="40" cy="56" r="3"/><circle cx="75" cy="50" r="3"/><circle cx="110" cy="42" r="3"/><circle cx="145" cy="36" r="3"/></g></svg></div>
+      <div class="card"><span class="muted">Vægt · 7-dages snit</span><b style="display:block;font-size:24px">80,4 kg</b>
+        <svg viewBox="0 0 260 70" width="100%"><rect x="0" y="44" width="260" height="14" fill="rgba(52,199,89,.15)"/><g fill="var(--coros)"><circle cx="10" cy="20" r="2.5"/><circle cx="40" cy="26" r="2.5"/><circle cx="100" cy="24" r="2.5"/><circle cx="160" cy="30" r="2.5"/></g><g fill="none" stroke="var(--manuel)" stroke-width="1.5"><circle cx="25" cy="18" r="2.5"/><circle cx="70" cy="28" r="2.5"/><circle cx="130" cy="27" r="2.5"/><circle cx="190" cy="32" r="2.5"/><circle cx="220" cy="31" r="2.5"/></g><polyline points="10,21 70,24 130,27 190,30 220,31" fill="none" stroke="#f82020" stroke-width="2"/></svg></div>
+      <div class="card"><span class="muted">Bulgarsk split squat · topsæt</span><b style="display:block;font-size:24px">16 kg</b>
+        <svg viewBox="0 0 260 70" width="100%"><line x1="0" y1="10" x2="260" y2="10" stroke="#6e6e73" stroke-dasharray="4 4"/><polyline points="5,60 55,52 105,44 155,40 205,32" fill="none" stroke="#f82020" stroke-width="2"/><g fill="#f82020"><circle cx="5" cy="60" r="3" opacity=".5"/><circle cx="55" cy="52" r="3" opacity=".6"/><circle cx="105" cy="44" r="3" opacity=".75"/><circle cx="155" cy="40" r="3" opacity=".85"/><circle cx="205" cy="32" r="3"/></g></svg></div>
+    </div>
+
+    <div class="split">
+      <div class="card gantt">
+        <svg viewBox="0 0 780 300" width="100%">
+          <!-- uger 50 → 14: 17 uger à 40 px fra x=110 -->
+          <g font-size="11" fill="#6e6e73">
+            <text x="110" y="14">DEC</text><text x="270" y="14">JAN</text><text x="430" y="14">FEB</text><text x="590" y="14">MAR</text><text x="740" y="14">APR</text>
+            <g font-size="10"><text x="118" y="30">50</text><text x="158" y="30">51</text><text x="198" y="30">52</text><text x="238" y="30">53</text><text x="278" y="30">1</text><text x="318" y="30">2</text><text x="358" y="30">3</text><text x="398" y="30">4</text><text x="438" y="30">5</text><text x="478" y="30">6</text><text x="518" y="30">7</text><text x="558" y="30">8</text><text x="598" y="30">9</text><text x="638" y="30">10</text><text x="678" y="30">11</text><text x="718" y="30">12</text><text x="758" y="30">13</text></g>
+          </g>
+          <g font-size="12" font-weight="600" fill="#6e6e73"><text x="0" y="70">Blokke</text><text x="0" y="130">Mål</text><text x="0" y="190">Milepæle</text><text x="0" y="250">Proces</text></g>
+          <g stroke="var(--sep)"><line x1="110" y1="40" x2="780" y2="40"/><line x1="110" y1="100" x2="780" y2="100"/><line x1="110" y1="160" x2="780" y2="160"/><line x1="110" y1="220" x2="780" y2="220"/><line x1="110" y1="280" x2="780" y2="280"/></g>
+          <!-- skiuge, skraveret over alle rækker -->
+          <defs><pattern id="h" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" fill="rgba(118,118,128,.18)"/></pattern></defs>
+          <rect x="510" y="40" width="40" height="240" fill="url(#h)"/><text x="512" y="294" font-size="10" fill="#6e6e73">⛔ Skiuge</text>
+          <!-- i dag -->
+          <line x1="198" y1="36" x2="198" y2="284" stroke="var(--brand-red)" stroke-width="1.5"/><text x="180" y="296" font-size="10" fill="#f82020">i dag</text>
+          <!-- blokke -->
+          <rect x="110" y="55" width="140" height="26" rx="7" fill="var(--surface-2)" stroke="var(--ink-3)"/><text x="118" y="72" font-size="12">5 km-plan v… · taper</text>
+          <rect x="252" y="55" width="526" height="26" rx="7" fill="none" stroke="var(--ink-3)" stroke-dasharray="4 4"/><text x="262" y="72" font-size="12" fill="#6e6e73">Næste blok: ikke planlagt (Claude foreslår)</text>
+          <!-- mål -->
+          <rect x="198" y="112" width="580" height="24" rx="7" fill="rgba(248,32,32,.10)" stroke="#f82020"/><text x="206" y="128" font-size="12" font-weight="600">🎯 Prag halvmaraton · A</text><text x="700" y="128" font-size="11" fill="#1f7a38">på sporet</text>
+          <rect x="198" y="140" width="420" height="16" rx="6" fill="var(--surface-2)"/><text x="206" y="152" font-size="11">Bulgarsk split squat · B · tæt på</text>
+          <!-- milepæle -->
+          <g font-size="14"><text x="238" y="196">🏁</text><text x="438" y="196">📌</text><text x="452" y="196">✅</text><text x="618" y="196">📏</text><text x="762" y="196">🏁</text></g>
+          <g font-size="10" fill="#6e6e73"><text x="226" y="212">5 km</text><text x="430" y="212">osteopat / checkpoint</text><text x="604" y="212">5 km-test</text></g>
+          <!-- proces -->
+          <rect x="198" y="236" width="580" height="16" rx="6" fill="var(--surface-2)"/><text x="206" y="248" font-size="11">Lysken grøn ≥ 85 % · C · 71 % (bagud)</text>
+        </svg>
+        <div class="note">Uger, måneder, blokke fra plan_versions, mål, milepæle og blokeringer (skraveret over alle rækker). Klik → detaljen til højre. Viser 4 uger tilbage og frem til seneste aktive mål (mindst 12 uger).</div>
+      </div>
+
+      <div class="card">
+        <span class="pill">A · Løb</span> <span class="pill p-ok">På sporet</span>
+        <div style="font-size:22px;font-weight:700;margin-top:6px">Prag halvmaraton</div>
+        <div class="muted">lør 3. apr 2027 · om 103 dage · løbstid ≤ 1:45:00</div>
+        <div class="grid3"><div><span class="muted">Baseline</span><b>1:52:30</b></div><div><span class="muted">Nu</span><b>1:47:10</b></div><div><span class="muted">Projektion</span><b>1:44:20</b></div></div>
+        <div class="note">19. dec · COROS · 7 målinger, 9. nov – 19. dec</div>
+        <div style="margin-top:12px"><b>VO2max</b> <span class="muted">52 · målt 19. dec · COROS</span></div>
+        <div><b>Tærskel</b> <span class="muted">4:52/km · 171 bpm (COROS) · profil 168 bpm ⚠ afviger</span></div>
+        <div style="margin-top:12px"><b>Milepæle</b></div>
+        <div class="muted">✅ 28. jan Checkpoint efter osteopat<br>⛔ 8.–14. feb Skiuge<br>🏁 3. apr Prag halvmaraton</div>
+        <div style="margin-top:12px"><b>Restitution</b> <span class="muted">HRV 7-d 62 ms · hvilepuls 47</span></div>
+        <div style="margin-top:14px;display:flex;gap:8px"><span class="pill">Rediger</span><span class="pill">Sæt status</span><span class="pill">Ny milepæl</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div></div>
+
+<!-- ═══════════════════════ FORSLAG + VÆGT ═══════════════════════ -->
+<div class="row">
+<div>
+<p class="label">5 · Forslag fra Claude (banner på I dag → denne side)</p>
+<div class="phone" style="padding-bottom:16px"><div class="scr" style="padding-top:44px">
+  <div style="color:var(--brand-red);font-size:17px;margin-bottom:6px">‹ I dag</div>
+  <h2 class="lt" style="font-size:28px">Forslag til dine mål</h2>
+  <p class="sub">Fra Claude · 21. dec</p>
+  <div class="card"><b>Prag som A-mål med skiuge og checkpoint</b><p class="muted" style="margin:6px 0 0">Begrundelse: … (rationale fra Claude)</p></div>
+  <div class="card list" style="padding:4px 16px">
+    <div class="item">＋ Nyt mål: Prag halvmaraton · 3. apr 2027 · A</div>
+    <div class="item">＋ Ny milepæl: 🏁 Prag halvmaraton · 3. apr</div>
+    <div class="item">＋ Ny milepæl: ⛔ Skiuge · 8.–14. feb</div>
+    <div class="item">＋ Ny milepæl: ✅ Checkpoint efter osteopat · 28. jan</div>
+  </div>
+  <div style="display:flex;gap:10px"><div style="flex:1;text-align:center;padding:14px;border-radius:14px;background:var(--grad);color:#fff;font-weight:600">Godkend</div><div style="flex:1;text-align:center;padding:14px;border-radius:14px;background:var(--fill);font-weight:600">Afvis</div></div>
+</div></div>
+</div>
+<div>
+<p class="label">6 · Vægtindtastning (ark fra Mål)</p>
+<div class="phone" style="padding-bottom:16px"><div class="scr" style="padding-top:44px">
+  <h2 class="lt" style="font-size:28px">Vægt i dag</h2>
+  <p class="sub">man 21. dec · gemmes som manuel</p>
+  <div class="card" style="text-align:center">
+    <div style="display:flex;justify-content:center;gap:4px;font-size:28px;line-height:1.6">
+      <div style="color:var(--ink-3)">79<br><b style="color:var(--ink)">80</b><br>81</div><div style="padding-top:42px">,</div><div style="color:var(--ink-3)">3<br><b style="color:var(--ink)">4</b><br>5</div><div style="padding-top:42px;font-size:20px">kg</div>
+    </div>
+    <div class="muted">COROS i dag: 80,6 kg · den manuelle bruges i beregningen</div>
+  </div>
+  <div style="text-align:center;padding:14px;border-radius:14px;background:var(--grad);color:#fff;font-weight:600">Gem</div>
+  <p class="note">Ved et vægtmål over 0,5 kg/uge står én neutral linje: "Det er en hurtig takt ved siden af løbetræning." Intet andet om vægt.</p>
+</div></div>
+</div>
+<div>
+<p class="label">7 · Indstillinger → COROS</p>
+<div class="phone" style="padding-bottom:16px"><div class="scr" style="padding-top:44px">
+  <h2 class="lt" style="font-size:28px">COROS</h2>
+  <p class="sub">Claude henter fra uret og gemmer her</p>
+  <div class="card list" style="padding:4px 16px">
+    <div class="item"><div><b>VO2max</b><div class="muted">52 · 19. dec · COROS</div></div></div>
+    <div class="item"><div><b>Prognose halvmaraton</b><div class="muted">1:47:10 · 19. dec · COROS</div></div></div>
+    <div class="item"><div><b>Hvilepuls</b><div class="muted" style="color:#b3261e">47 bpm · 2. dec · 19 dage gammel</div></div></div>
+    <div class="item"><div><b>Kropsvægt</b><div class="muted">80,4 kg · 21. dec · Manuel</div></div></div>
+  </div>
+  <div class="card"><b>Løb fra uret</b><div class="muted">23 løb med COROS-aktivitet · seneste 20. dec</div></div>
+  <div style="text-align:center;padding:14px;border-radius:14px;background:var(--fill);font-weight:600">Indtast en værdi i hånden</div>
+</div></div>
+</div>
+</div>
+</body>
+</html>
