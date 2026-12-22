@@ -7,6 +7,7 @@ import type { EffectiveSession } from '../../shared/schedule';
 import { warmupRound } from '../../shared/mobility';
 import { useRoundChecks, useWorkoutLogs } from '../data/workouts';
 import { todayIso } from '../lib/dates';
+import { useDesktop } from '../lib/media';
 import type { Workout } from '../../shared/records.schema';
 import { formatDose, formatIntensity, formatRange, resolveStrengthSession } from '../../shared/resolve';
 import { sessionDetail, sessionTitle } from '../lib/sessions';
@@ -61,8 +62,9 @@ export function TodayCard({
 }) {
   const { status, workout, open, busy } = useSessionOpener(session, week, workouts, scheduled.plannedDay);
   const [overview, setOverview] = useState(false);
-  // Øvelserne er foldet sammen, så dagens kort står samlet øverst.
-  const [expanded, setExpanded] = useState(false);
+  // Telefon: øvelserne er foldet sammen, så dagens kort står samlet øverst. Computer: der er plads til dem.
+  const desktop = useDesktop();
+  const [expanded, setExpanded] = useState(desktop);
   const showCard = part !== 'exercises';
   const showExercises = part !== 'card';
   const logs = useWorkoutLogs(workout?.uuid);
@@ -97,7 +99,7 @@ export function TodayCard({
   return (
     <>
       {showCard && (
-      <Card className="mb-10">
+      <Card className="mb-4">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-title">{sessionTitle(session)}</h2>
           {!yoga && about(session.durationMin) && <span className="shrink-0 text-secondary text-ink-2">{about(session.durationMin)}</span>}
@@ -116,12 +118,12 @@ export function TodayCard({
                 </span>
                 {light && <StatusLight light={light} label="Lysken" />}
               </p>
-              <SecondaryButton onClick={() => void open()} disabled={busy}>
+              <SecondaryButton onClick={() => void open()} disabled={busy} className="lg:w-auto lg:min-w-60">
                 Vis session
               </SecondaryButton>
             </>
           ) : (
-            <PrimaryButton onClick={() => void open()} disabled={busy || !workouts}>
+            <PrimaryButton onClick={() => void open()} disabled={busy || !workouts} className="lg:w-auto lg:min-w-60">
               {status === 'i-gang' ? (yoga ? 'Fortsæt rutinen' : 'Fortsæt session') : yoga ? 'Start yoga' : 'Start session'}
             </PrimaryButton>
           )}
@@ -131,6 +133,7 @@ export function TodayCard({
 
       {showExercises && strength && exercises.length > 0 && (
         <Group
+          className="mb-8"
           title={
             <button type="button" onClick={() => setExpanded((o) => !o)} aria-expanded={expanded} className="-my-2 flex min-h-11 items-center gap-2 text-left">
               Øvelser

@@ -14,5 +14,8 @@ export function useMediaQuery(query: string): boolean {
   return matches;
 }
 
-/** Desktop-layout (Mål: tidslinje og detalje side om side). */
+/** Computer eller iPad på tværs: sidemenu i stedet for fanebjælke. Samme grænse som Tailwinds `lg` og --nav-w. */
 export const useDesktop = () => useMediaQuery('(min-width: 1024px)');
+
+/** Plads til to spalter ved siden af sidemenuen (liste og detalje, dashboard). Samme grænse som Tailwinds `xl`. */
+export const useWide = () => useMediaQuery('(min-width: 1280px)');

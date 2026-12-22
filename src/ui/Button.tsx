@@ -4,13 +4,13 @@ import { Link } from 'wouter';
 type Variant = 'primary' | 'secondary';
 
 const base =
-  'inline-flex items-center justify-center gap-2 select-none transition-[transform,opacity] duration-150 ease-ios active:scale-[.98] active:opacity-90 disabled:pointer-events-none disabled:opacity-40';
+  'inline-flex items-center justify-center gap-2 select-none transition-[transform,opacity,background-color,filter] duration-150 ease-ios active:scale-[.98] active:opacity-90 disabled:pointer-events-none disabled:opacity-40';
 
 const look: Record<Variant, string> = {
   // Gradienten er forbeholdt primærknappen (og få andre steder, se tokens.css).
-  primary: 'bg-brand text-on-brand',
+  primary: 'bg-brand text-on-brand hover:brightness-[1.06]',
   // --fill i stedet for --surface-2: ellers forsvinder knappen på den grå baggrund.
-  secondary: 'bg-fill text-ink',
+  secondary: 'bg-fill text-ink hover:bg-fill-strong',
 };
 
 /** Stor knap: fuld bredde, 52 px, radius 14, tekst 17/600. */
@@ -18,6 +18,12 @@ export const bigButton = (variant: Variant, className = '') => `${base} ${look[v
 
 /** Lille knap i en række (fx "Start"): min. 44 px høj, pilleformet. */
 export const smallButton = (variant: Variant, className = '') => `${base} ${look[variant]} min-h-11 rounded-full px-4 text-secondary font-semibold ${className}`;
+
+/** Rund ikonknap, 44 px: forrige/næste ved en titel. */
+export const roundButton = `${base} ${look.secondary} size-11 shrink-0 rounded-full`;
+
+/** Lille rødt tekstlink ("Åbn", "Hele skærmen"). Trykfladen er 44 px høj, uden at linket fylder mere i linjen. */
+export const textLink = 'relative inline-flex shrink-0 items-center text-footnote font-semibold text-brand-ink underline-offset-4 before:absolute before:-inset-x-2 before:-inset-y-3 hover:underline';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { children: ReactNode };
 
@@ -47,7 +53,7 @@ export function TextButton({ danger = false, className = '', type = 'button', ..
   return (
     <button
       type={type}
-      className={`inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-body font-medium whitespace-nowrap disabled:opacity-30 ${danger ? 'text-danger' : 'text-ink-2'} ${className}`}
+      className={`inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-body font-medium whitespace-nowrap transition-colors duration-150 hover:bg-fill disabled:opacity-30 ${danger ? 'text-danger' : 'text-ink-2'} ${className}`}
       {...rest}
     />
   );

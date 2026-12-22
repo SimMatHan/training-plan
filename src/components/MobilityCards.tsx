@@ -26,7 +26,7 @@ export function MobilityCards() {
   const reminderDays = useReminderDays();
   if (!trends?.length) return null;
   return (
-    <InsetList inset={TILE_INSET} className="mb-10">
+    <InsetList inset={TILE_INSET} className="mb-8">
       {trends.map(({ test, points }) => {
         const { due, days, last } = measurementDue(points, todayIso(), reminderDays);
         return (
@@ -34,7 +34,7 @@ export function MobilityCards() {
             <IconTile category="mobility" />
             <RowText
               title={due ? `Tid til ${test.name.toLowerCase()}-måling` : test.name}
-              detail={last ? `Målt ${formatShort(last.date)}${days === 0 ? ' (i dag)' : days === 1 ? ' (i går)' : days != null ? ` · ${days} dage siden` : ''}` : 'Ingen målinger endnu'}
+              detail={last ? days === 0 ? 'Målt i dag' : days === 1 ? 'Målt i går' : days != null ? `Målt for ${days} dage siden` : `Målt ${formatShort(last.date)}` : 'Ingen målinger endnu'}
             />
             {last && <RowValue primary={latestText(test, last)} />}
           </InsetRow>

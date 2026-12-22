@@ -1,3 +1,7 @@
+/* Lagenes rækkefølge skal stå før alle imports: Astryx' stylesheet (kun på computer, src/desktop) lægger sig under
+   Tailwinds utilities og over preflight. */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
 @import 'tailwindcss';
 @import './styles/tokens.css';
 
@@ -60,11 +64,16 @@
   --color-ink-3: var(--ink-3);
   --color-separator: var(--separator);
   --color-fill: var(--fill);
+  --color-segment: var(--segment);
+  --color-hover: color-mix(in srgb, var(--ink) 3.5%, transparent);
+  --color-fill-strong: var(--fill-strong);
+  --color-placeholder: var(--placeholder);
   --color-chrome: var(--chrome);
   --color-scrim: var(--scrim);
   --color-brand-pink: var(--brand-pink);
   --color-brand-red: var(--brand-red);
   --color-on-brand: var(--on-brand);
+  --color-brand-ink: var(--brand-ink);
   --color-danger: var(--danger-ink);
   --color-status-green: var(--status-green);
   --color-status-yellow: var(--status-yellow);
@@ -134,6 +143,7 @@
     line-height: 22px;
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
     overflow-x: hidden;
@@ -146,8 +156,26 @@
 
   input::placeholder,
   textarea::placeholder {
-    color: var(--ink-3);
+    color: var(--placeholder);
     opacity: 1;
+  }
+
+  /* Overskrifter deles i jævne linjer, og korte tekster får ikke ét ord alene på sidste linje. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  dd {
+    text-wrap: pretty;
+  }
+
+  /* Tailwind giver ikke længere knapper en hånd; på computer viser den, hvad der kan trykkes på. */
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
   }
 }
 
@@ -194,6 +222,12 @@
     opacity: 0;
   }
 }
+@keyframes dialog-in {
+  from {
+    transform: translateY(8px) scale(0.98);
+    opacity: 0;
+  }
+}
 @keyframes roll-in {
   from {
     transform: translateY(0.6em);
@@ -212,6 +246,13 @@
 @utility animate-sheet {
   animation: sheet-up 240ms var(--ease);
 }
+/* Bundark på telefon, dialog midt på skærmen på computer. */
+@utility animate-sheet-or-dialog {
+  animation: sheet-up 240ms var(--ease);
+  @media (min-width: 1024px) {
+    animation: dialog-in 180ms var(--ease);
+  }
+}
 @utility animate-fade {
   animation: fade-in 200ms var(--ease);
 }
@@ -228,6 +269,7 @@ dialog[open]::backdrop {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-sheet,
+  .animate-sheet-or-dialog,
   .animate-roll,
   .animate-pop {
     animation: fade-in 200ms var(--ease);
@@ -237,5 +279,12 @@ dialog[open]::backdrop {
   *::after {
     scroll-behavior: auto !important;
     transition-property: opacity !important;
+  }
+}
+
+/* Søgefeltet i ⌘K (src/desktop) er altid det aktive felt i sin dialog; markøren er nok. */
+@layer components {
+  .astryx-command-palette-input input:focus-visible {
+    outline: none;
   }
 }

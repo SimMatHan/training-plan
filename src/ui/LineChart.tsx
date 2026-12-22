@@ -66,21 +66,21 @@ export function LineChart({ points, unit, goal, label }: { points: ChartPoint[];
         {ticks.map((v) => (
           <g key={v}>
             <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--separator)" strokeWidth={v === goal ? 1.5 : 1} strokeDasharray={v === goal ? '4 4' : undefined} />
-            <text x={PAD.left - 6} y={y(v)} dy="0.32em" textAnchor="end" className="num fill-ink-3 text-caption">
+            <text x={PAD.left - 6} y={y(v)} dy="0.32em" textAnchor="end" className="num fill-ink-2 text-caption">
               {formatDecimal(v)}
             </text>
           </g>
         ))}
         {goal !== undefined && (
-          <text x={W - PAD.right} y={y(goal) - 5} textAnchor="end" className="fill-ink-3 text-caption">
+          <text x={W - PAD.right} y={y(goal) - 5} textAnchor="end" className="fill-ink-2 text-caption">
             mål {formatDecimal(goal)}
           </text>
         )}
-        <text x={PAD.left} y={H - 4} className="num fill-ink-3 text-caption">
+        <text x={PAD.left} y={H - 4} className="num fill-ink-2 text-caption">
           {formatShort(points[0].date)}
         </text>
         {points.length > 1 && (
-          <text x={W - PAD.right} y={H - 4} textAnchor="end" className="num fill-ink-3 text-caption">
+          <text x={W - PAD.right} y={H - 4} textAnchor="end" className="num fill-ink-2 text-caption">
             {formatShort(last.date)}
           </text>
         )}

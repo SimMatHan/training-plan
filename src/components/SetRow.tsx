@@ -159,7 +159,7 @@ export function SetRow({ row, kind, log, ghost, previous, onPatch, onDone }: {
         </span>
         {(row.optional || row.extra) && <span className="mt-0.5 text-[10px] leading-3 text-ink-2">{row.extra ? 'ekstra' : 'valgfri'}</span>}
       </span>
-      <span className="num truncate text-secondary text-ink-3" title={previous}>
+      <span className="num truncate text-secondary text-ink-2" title={previous}>
         {previous ?? '–'}
       </span>
       {fields.map((f) =>
@@ -186,7 +186,7 @@ export function SetRow({ row, kind, log, ghost, previous, onPatch, onDone }: {
           onChange={(e) => setInput((i) => ({ ...i, [f]: e.target.value }))}
           onBlur={() => commit(f)}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-          className={`num h-10 w-full min-w-0 rounded-[10px] text-center text-row placeholder:text-ink-3 ${done ? 'bg-transparent' : 'bg-fill'}`}
+          className={`num h-10 w-full min-w-0 rounded-[10px] text-center text-row placeholder:text-placeholder ${done ? 'bg-transparent' : 'bg-fill'}`}
         />
         ),
       )}

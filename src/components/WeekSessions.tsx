@@ -96,12 +96,12 @@ export function WeekSessions({ plan, week, today = todayIso() }: { plan: Plan; w
                     })
                   }
                   aria-label={`Muligheder for ${sessionTitle(session)}`}
-                  className="grid size-11 shrink-0 place-items-center rounded-full text-ink-2"
+                  className="grid size-11 shrink-0 place-items-center rounded-full text-ink-2 transition-colors duration-150 hover:bg-fill"
                 >
                   <DotsThree size={24} weight="bold" aria-hidden="true" />
                 </button>
               )}
-              <SessionAction session={session} week={week} plannedDay={s.plannedDay} workouts={workouts} />
+              <SessionAction session={session} week={week} plannedDay={s.plannedDay} workouts={workouts} highlight={state === 'today'} />
             </InsetRow>
           );
         })}

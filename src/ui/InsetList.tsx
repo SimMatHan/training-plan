@@ -15,7 +15,7 @@ export function InsetList({ children, inset = 16, className = '', label }: { chi
 }
 
 const rowBase = 'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left';
-const pressable = 'transition-colors duration-150 active:bg-surface-2';
+const pressable = 'transition-colors duration-150 hover:bg-hover active:bg-surface-2';
 
 /** Én række. Med `href` bliver hele rækken et link; med `onClick` en knap. */
 export function InsetRow({
@@ -26,6 +26,7 @@ export function InsetRow({
   chevron = !!href || !!onClick,
   ariaLabel,
   current,
+  pressed,
 }: {
   href?: string;
   onClick?: () => void;
@@ -34,6 +35,8 @@ export function InsetRow({
   chevron?: boolean;
   ariaLabel?: string;
   current?: boolean;
+  /** Rækken er valgt (liste med detaljen ved siden af). */
+  pressed?: boolean;
 }) {
   const content = (
     <>
@@ -48,7 +51,7 @@ export function InsetRow({
           {content}
         </Link>
       ) : onClick ? (
-        <button type="button" onClick={onClick} aria-label={ariaLabel} className={`${rowBase} ${pressable} ${className}`}>
+        <button type="button" onClick={onClick} aria-label={ariaLabel} aria-pressed={pressed} className={`${rowBase} ${pressable} ${className}`}>
           {content}
         </button>
       ) : (
@@ -79,8 +82,9 @@ export function RowValue({ primary, secondary }: { primary: ReactNode; secondary
 }
 
 /** Flad hvid flade til indhold der ikke er en liste. */
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-card bg-surface p-5 ${className}`}>{children}</div>;
+/** `flush`: ingen luft langs kanten, når indholdet selv har sine rækker (`p-0` i className taber til kortets `p-5`). */
+export function Card({ children, className = '', flush = false }: { children: ReactNode; className?: string; flush?: boolean }) {
+  return <div className={`rounded-card bg-surface ${flush ? 'overflow-hidden' : 'p-5'} ${className}`}>{children}</div>;
 }
 
 /** En sektion med overskrift (titel 22/700), evt. ikon og beskrivelse under, og valgfri fodnote. */

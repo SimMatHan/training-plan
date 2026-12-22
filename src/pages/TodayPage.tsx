@@ -27,7 +27,7 @@ import { Avatar } from '../ui/Avatar';
 import { PrimaryButton, SecondaryButton } from '../ui/Button';
 import { preferPlayer } from '../lib/mobilityView';
 import { Card, Group, InsetList, InsetRow, RowText } from '../ui/InsetList';
-import { Muted, Screen } from '../ui/Screen';
+import { Columns, Muted, Screen } from '../ui/Screen';
 import { PlanStatus } from './PlanStatus';
 
 /** "Uge 6 af 14, tærskelfase". */
@@ -63,73 +63,102 @@ export function TodayPage() {
   );
 
   return (
-    <Screen title="I dag" subtitle={week ? weekLine(plan, week) : formatLong(today)} accessory={accessory}>
+    <Screen title="I dag" wide={!!week} subtitle={week ? weekLine(plan, week) : formatLong(today)} accessory={accessory}>
       {week ? (
-        <>
-          {todays.length === 0 ? (
-            <Card className="mb-10">
-              <h2 className="text-title">Hviledag</h2>
-              {mobility && plan.mobility && !rounds && (
-                <>
-                  <Muted className="mt-0.5">Mobilitetsblokken kan tages alene.</Muted>
-                  <RestDayMobility session={mobility} week={week} workouts={workouts} />
-                </>
+        <Columns
+          asideLabel="Status og resten af ugen"
+          main={
+            <>
+              {todays.length === 0 ? (
+                <Card className="mb-4">
+                  <h2 className="text-title">Hviledag</h2>
+                  {mobility && plan.mobility && !rounds && (
+                    <>
+                      <Muted className="mt-0.5">Mobilitetsblokken kan tages alene.</Muted>
+                      <RestDayMobility session={mobility} week={week} workouts={workouts} />
+                    </>
+                  )}
+                </Card>
+              ) : (
+                // Alle dagens kort (træning og yoga) øverst; øvelserne kan foldes ud under dem.
+                todays.map((s) => (
+                  <TodayCard
+                    key={`${s.sessionId}-${s.plannedDay}`}
+                    part="card"
+                    plan={plan}
+                    week={week}
+                    scheduled={s}
+                    session={getSession(plan, s.sessionId)!}
+                    workouts={workouts}
+                    groin={groin}
+                    last={last}
+                  />
+                ))
               )}
-            </Card>
-          ) : (
-            // Alle dagens kort (træning og yoga) øverst; øvelserne kan foldes ud under dem.
-            todays.map((s) => (
-              <TodayCard key={`${s.sessionId}-${s.plannedDay}`} part="card" plan={plan} week={week} scheduled={s} session={getSession(plan, s.sessionId)!} workouts={workouts} groin={groin} last={last} />
-            ))
-          )}
-          {/* Mobiliteten kan tages hver dag, også ved siden af løb og styrke, når den ikke allerede står som dagens session. */}
-          {todays.length > 0 && mobility && plan.mobility && !rounds && !todays.some((s) => s.sessionId === mobility.id) && (
-            <Card className="mb-10">
-              <h2 className="text-title">{sessionTitle(mobility)}</h2>
-              <Muted className="mt-0.5">Kan tages ved siden af dagens træning.</Muted>
-              <RestDayMobility session={mobility} week={week} workouts={workouts} />
-            </Card>
-          )}
-          {/* Med runder: kun afspilleren (timer og øvelserne på hele skærmen). Hver dag, også på styrkedage. */}
-          {rounds && mobility && (
-            <Card className="mb-3">
-              <h2 className="text-title">{sessionTitle(mobility)}</h2>
-              <Muted className="mt-0.5">Afspiller med timer og øvelserne på hele skærmen.</Muted>
-              <RestDayMobility session={mobility} week={week} workouts={workouts} primary />
-            </Card>
-          )}
-          {/* Tjeklisten for runden kun, hvis planen ingen mobilitetssession har at afspille. */}
-          {rounds && !mobility && <MobilityRounds plan={plan} date={today} />}
-          {todays.map((s) => (
-            <TodayCard key={`${s.sessionId}-${s.plannedDay}-ovelser`} part="exercises" plan={plan} week={week} scheduled={s} session={getSession(plan, s.sessionId)!} workouts={workouts} groin={groin} last={last} />
-          ))}
-          <MorningPainCards />
-          <ProposalBanner />
-          <GoalProposalBanner />
-          <CoachNotes notes={notes} plan={plan} />
-          <GateBox plan={plan} week={week} />
-          <MobilityCards />
-          <Group title="Resten af ugen" footer={week.focus}>
-            {rest.length > 0 ? (
-              <InsetList>
-                {rest.map((s) => {
-                  const session = getSession(plan, s.sessionId)!;
-                  const { status } = workouts ? statusOf(workouts, { week, sessionId: s.sessionId, plannedDay: s.plannedDay }, today) : { status: undefined };
-                  return (
-                    <InsetRow key={`${s.sessionId}-${s.plannedDay}`} href="/uge" chevron={false}>
-                      <span className="w-10 shrink-0 text-secondary text-ink-2">{WEEKDAYS_SHORT[s.day].replace(/^./, (c) => c.toUpperCase())}</span>
-                      <RowText title={sessionTitle(session)} detail={sessionDetail(s, session) || undefined} />
-                      <StatusIcon status={status} />
-                    </InsetRow>
-                  );
-                })}
-              </InsetList>
-            ) : (
-<Muted className="px-1">Ikke flere sessioner i denne uge.</Muted>
-            )}
-            <AddActivityButton />
-          </Group>
-        </>
+              {/* Mobiliteten kan tages hver dag, også ved siden af løb og styrke, når den ikke allerede står som dagens session. */}
+              {todays.length > 0 && mobility && plan.mobility && !rounds && !todays.some((s) => s.sessionId === mobility.id) && (
+                <Card className="mb-8">
+                  <h2 className="text-title">{sessionTitle(mobility)}</h2>
+                  <Muted className="mt-0.5">Kan tages ved siden af dagens træning.</Muted>
+                  <RestDayMobility session={mobility} week={week} workouts={workouts} />
+                </Card>
+              )}
+              {/* Med runder: kun afspilleren (timer og øvelserne på hele skærmen). Hver dag, også på styrkedage. */}
+              {rounds && mobility && (
+                <Card className="mb-8">
+                  <h2 className="text-title">{sessionTitle(mobility)}</h2>
+                  <Muted className="mt-0.5">Afspiller med timer og øvelserne på hele skærmen.</Muted>
+                  <RestDayMobility session={mobility} week={week} workouts={workouts} primary />
+                </Card>
+              )}
+              {/* Tjeklisten for runden kun, hvis planen ingen mobilitetssession har at afspille. */}
+              {rounds && !mobility && <MobilityRounds plan={plan} date={today} />}
+              {todays.map((s) => (
+                <TodayCard
+                  key={`${s.sessionId}-${s.plannedDay}-ovelser`}
+                  part="exercises"
+                  plan={plan}
+                  week={week}
+                  scheduled={s}
+                  session={getSession(plan, s.sessionId)!}
+                  workouts={workouts}
+                  groin={groin}
+                  last={last}
+                />
+              ))}
+            </>
+          }
+          aside={
+            <>
+              <MorningPainCards />
+              <ProposalBanner />
+              <GoalProposalBanner className="mb-4" />
+              <CoachNotes notes={notes} plan={plan} />
+              <GateBox plan={plan} week={week} />
+              <MobilityCards />
+              <Group title="Resten af ugen" footer={week.focus}>
+                {rest.length > 0 ? (
+                  <InsetList>
+                    {rest.map((s) => {
+                      const session = getSession(plan, s.sessionId)!;
+                      const { status } = workouts ? statusOf(workouts, { week, sessionId: s.sessionId, plannedDay: s.plannedDay }, today) : { status: undefined };
+                      return (
+                        <InsetRow key={`${s.sessionId}-${s.plannedDay}`} href="/uge" chevron={false}>
+                          <span className="w-10 shrink-0 text-secondary text-ink-2">{WEEKDAYS_SHORT[s.day].replace(/^./, (c) => c.toUpperCase())}</span>
+                          <RowText title={sessionTitle(session)} detail={sessionDetail(s, session) || undefined} />
+                          <StatusIcon status={status} />
+                        </InsetRow>
+                      );
+                    })}
+                  </InsetList>
+                ) : (
+                  <Muted className="px-1">Ikke flere sessioner i denne uge.</Muted>
+                )}
+                <AddActivityButton />
+              </Group>
+            </>
+          }
+        />
       ) : (
         // Uden for planens uger (før første uge eller efter sidste): forslag, noter og morgenspørgsmål skal stadig
         // kunne ses, fx en ny plan, der venter på godkendelse, før den nuværende er startet.
@@ -184,7 +213,7 @@ function RestDayMobility({
         void open();
       }}
       disabled={busy || !workouts}
-      className="mt-4"
+      className="mt-4 lg:w-auto lg:min-w-60"
     >
       {status === 'lavet' ? 'Mobilitet lavet · vis' : status === 'i-gang' ? 'Fortsæt mobilitet' : 'Start mobilitet'}
     </Button>
@@ -203,8 +232,7 @@ function NoPlanYet() {
       <Card className="mb-10">
         <h2 className="mb-2 text-title">Din første plan</h2>
         <p className="mb-3 text-body text-ink-2">
-          Appen venter på din første træningsplan. Bed Claude om at lave den i dit claude.ai-projekt. Planen dukker op her som et forslag, som du godkender —
-          derefter kan du logge din første session.
+          Appen venter på din første træningsplan. Bed Claude om at lave den i dit claude.ai-projekt. Planen dukker op her som et forslag, som du godkender — derefter kan du logge din første session.
         </p>
         <p className="text-footnote text-ink-2">
           Forbindelsen til Claude: <span className="num break-all text-ink">{`${location.origin}/mcp/${slug}`}</span> (se Indstillinger → Claude).

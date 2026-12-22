@@ -137,7 +137,7 @@ export function KmChart({ weeks, today, compact = false, height = compact ? 120 
         {ticks.map((v) => (
           <g key={v}>
             <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--separator)" strokeWidth={1} />
-            <text x={PAD.left - 6} y={y(v)} dy="0.32em" textAnchor="end" className="num fill-ink-3 text-caption">
+            <text x={PAD.left - 6} y={y(v)} dy="0.32em" textAnchor="end" className="num fill-ink-2 text-caption">
               {formatDecimal(v)}
             </text>
           </g>
@@ -155,7 +155,7 @@ export function KmChart({ weeks, today, compact = false, height = compact ? 120 
               {w.over && <path d={`M${x0},${y(w.actual!) - 11} l4.5,7 h-9 Z`} fill="var(--status-yellow)" stroke="var(--ink)" strokeWidth={0.75} />}
               {i === current && <circle cx={x0} cy={base + 4} r={2} fill="var(--ink)" />}
               {showLabel && (
-                <text x={x0} y={base + 15} textAnchor="middle" className={`num text-caption ${i === current ? 'fill-ink font-semibold' : 'fill-ink-3'}`}>
+                <text x={x0} y={base + 15} textAnchor="middle" className={`num text-caption ${i === current ? 'fill-ink font-semibold' : 'fill-ink-2'}`}>
                   {w.isoWeek}
                 </text>
               )}

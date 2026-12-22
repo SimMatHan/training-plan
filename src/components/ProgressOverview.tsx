@@ -79,7 +79,7 @@ function ProgressRow({ p, plan, query }: { p: Progression; plan: Plan | undefine
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1">
         <Sparkline values={p.points.map((x) => x.value)} label={`Kurve for ${name}`} />
-        <span className={`num text-secondary font-semibold ${p.trend === 'frem' ? 'text-brand-red' : 'text-ink-2'}`} title={abs}>
+        <span className={`num text-secondary font-semibold ${p.trend === 'frem' ? 'text-brand-ink' : 'text-ink-2'}`} title={abs}>
           {pct(p.changePct)}
         </span>
       </span>
@@ -105,7 +105,7 @@ export function ProgressOverview({ histories, plan, query = '' }: { histories: M
   return (
     <>
       <Segmented
-        className="mb-5"
+        className="mb-5 lg:max-w-md"
         label="Periode"
         value={period}
         onChange={setPeriod}
@@ -118,46 +118,50 @@ export function ProgressOverview({ histories, plan, query = '' }: { histories: M
       {list.length === 0 ? (
         <Muted>Fremgangen vises, når en øvelse er logget mindst to gange{period === 'alt' ? '' : ' i perioden'}.</Muted>
       ) : (
-        <>
-          <Card className="mb-3">
-            <p className="text-secondary text-ink-2">Typisk fremgang siden første gang</p>
-            <p className="num mb-3 flex items-baseline gap-1.5">
-              <span className="text-gradient text-[44px] leading-none font-bold tracking-[-0.03em]">{latest ? signed(latest.value, 0) : '±0'}</span>
-              <span className="text-unit text-brand-red">%</span>
-            </p>
-            {weekly.length > 1 && (
-              <LineChart
-                key={period}
-                label="Typisk fremgang pr. uge"
-                unit="%"
-                points={weekly.map((w) => ({ key: w.date, date: w.date, value: w.value, detail: `${signed(w.value, 1)} % i ugen (${w.exercises} øvelser)` }))}
-              />
+        <div className="xl:grid xl:grid-cols-2 xl:items-start xl:gap-8">
+          <div className="min-w-0 xl:sticky xl:top-16">
+            <Card className="mb-3">
+              <p className="text-secondary text-ink-2">Typisk fremgang siden første gang</p>
+              <p className="num mb-3 flex items-baseline gap-1.5">
+                <span className="text-gradient text-[44px] leading-none font-bold tracking-[-0.03em]">{latest ? signed(latest.value, 0) : '±0'}</span>
+                <span className="text-unit text-brand-red">%</span>
+              </p>
+              {weekly.length > 1 && (
+                <LineChart
+                  key={period}
+                  label="Typisk fremgang pr. uge"
+                  unit="%"
+                  points={weekly.map((w) => ({ key: w.date, date: w.date, value: w.value, detail: `${signed(w.value, 1)} % i ugen (${w.exercises} øvelser)` }))}
+                />
+              )}
+              <p className="mt-2 text-footnote text-ink-2">
+                Medianen af alle øvelsers fremgang. Vægtøvelser måles på beregnet 1RM, så både mere vægt og flere reps tæller; kropsvægt på reps i bedste sæt og tid på længste sæt.
+              </p>
+            </Card>
+            <dl className="mb-10 grid grid-cols-3 gap-3 px-1">
+              {groups.map(([t, items]) => (
+                <div key={t}>
+                  <dt className="text-footnote text-ink-2">{GROUP_TITLE[t]}</dt>
+                  <dd className={`num text-title ${t === 'frem' && items.length ? 'text-brand-red' : ''}`}>{items.length}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div className="min-w-0">
+            {groups.map(
+              ([t, items]) =>
+                items.length > 0 && (
+                  <Group key={t} title={GROUP_TITLE[t]} description={GROUP_HINT[t]}>
+                    <InsetList inset={76}>
+                      {items.map((p) => (
+                        <ProgressRow key={p.exerciseId} p={p} plan={plan} query={query} />
+                      ))}
+                    </InsetList>
+                  </Group>
+                ),
             )}
-            <p className="mt-2 text-footnote text-ink-2">
-              Medianen af alle øvelsers fremgang. Vægtøvelser måles på beregnet 1RM, så både mere vægt og flere reps tæller; kropsvægt på reps i bedste sæt og tid på længste sæt.
-            </p>
-          </Card>
-          <dl className="mb-10 grid grid-cols-3 gap-3 px-1">
-            {groups.map(([t, items]) => (
-              <div key={t}>
-                <dt className="text-footnote text-ink-2">{GROUP_TITLE[t]}</dt>
-                <dd className={`num text-title ${t === 'frem' && items.length ? 'text-brand-red' : ''}`}>{items.length}</dd>
-              </div>
-            ))}
-          </dl>
-          {groups.map(
-            ([t, items]) =>
-              items.length > 0 && (
-                <Group key={t} title={GROUP_TITLE[t]} description={GROUP_HINT[t]}>
-                  <InsetList inset={76}>
-                    {items.map((p) => (
-                      <ProgressRow key={p.exerciseId} p={p} plan={plan} query={query} />
-                    ))}
-                  </InsetList>
-                </Group>
-              ),
-          )}
-        </>
+          </div>
+        </div>
       )}
     </>
   );

@@ -69,111 +69,173 @@ export function SettingsPage() {
   const meta = active?.meta;
 
   return (
-    <Screen title="Indstillinger">
-      <Overview admin={me.user.isAdmin} />
+    <Screen wide title="Indstillinger">
+      <div className="lg:grid lg:grid-cols-[212px_minmax(0,640px)] lg:items-start lg:gap-10">
+        <Overview admin={me.user.isAdmin} />
+        <div className="min-w-0">
+          <AccountSection />
 
-      <AccountSection />
-
-      <Group {...groupProps(SECTIONS.plan)}>
-        <Card className="mb-3">
-          {meta ? (
-            <p className="text-body">
-              Aktiv: <span className="num font-semibold">version {meta.version}</span>{' '}
-              <span className="text-ink-2">
-                · {sourceLabel[meta.source]} · {formatWithYear(meta.created_at)}
-              </span>
-            </p>
-          ) : (
-            <Muted>Ingen plan hentet endnu.</Muted>
-          )}
-        </Card>
-        {active && active.plan.sessions.some((s) => s.kind === 'styrke') && (
-          <>
-            <Subheading>Ret øvelserne</Subheading>
-            <InsetList className="mb-3" label="Styrkesessioner">
-              {active.plan.sessions.map((s) =>
-                s.kind === 'styrke' ? (
-                  <InsetRow key={s.id} href={`/plan/${s.id}`}>
-                    <RowText title={s.name} detail="Dosering, byt, tilføj, fjern og rækkefølge" />
-                  </InsetRow>
-                ) : null,
+          <Group {...groupProps(SECTIONS.plan)}>
+            <Card className="mb-3">
+              {meta ? (
+                <p className="text-body">
+                  Aktiv: <span className="num font-semibold">version {meta.version}</span>{' '}
+                  <span className="text-ink-2">
+                    · {sourceLabel[meta.source]} · {formatWithYear(meta.created_at)}
+                  </span>
+                </p>
+              ) : (
+                <Muted>Ingen plan hentet endnu.</Muted>
               )}
-            </InsetList>
-          </>
-        )}
-        {offline && <Muted className="mb-3 px-1">Offline — versioner kan skiftes, når der er net.</Muted>}
-        <ErrorText className="mb-3">{error}</ErrorText>
-        {versions && versions.length > 0 && <Subheading>Versioner</Subheading>}
-        {versions && versions.length > 0 && (
-          <ul className="inset-list overflow-hidden rounded-card bg-surface">
-            {versions.map((v) => (
-              <li key={v.version} className="flex min-h-14 items-center gap-3 px-4 py-2">
-                <div className="flex-1">
-                  <div className="num text-row">Version {v.version}</div>
-                  <div className="text-footnote text-ink-2">
-                    {sourceLabel[v.source]} · {formatWithYear(v.created_at)}
-                    {v.note && ` · ${v.note}`}
-                  </div>
-                </div>
-                {v.is_active ? (
-                  <span className="text-secondary font-medium text-ink-2">Aktiv</span>
-                ) : (
-                  <button type="button" onClick={() => void activate(v)} disabled={busy !== undefined} className={smallButton('secondary')}>
-                    {busy === v.version ? 'Skifter …' : 'Brug denne'}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Group>
+            </Card>
+            {active && active.plan.sessions.some((s) => s.kind === 'styrke') && (
+              <>
+                <Subheading>Ret øvelserne</Subheading>
+                <InsetList className="mb-3" label="Styrkesessioner">
+                  {active.plan.sessions.map((s) =>
+                    s.kind === 'styrke' ? (
+                      <InsetRow key={s.id} href={`/plan/${s.id}`}>
+                        <RowText title={s.name} detail="Dosering, byt, tilføj, fjern og rækkefølge" />
+                      </InsetRow>
+                    ) : null,
+                  )}
+                </InsetList>
+              </>
+            )}
+            {offline && <Muted className="mb-3 px-1">Offline — versioner kan skiftes, når der er net.</Muted>}
+            <ErrorText className="mb-3">{error}</ErrorText>
+            {versions && versions.length > 0 && <Subheading>Versioner</Subheading>}
+            {versions && versions.length > 0 && (
+              <ul className="inset-list overflow-hidden rounded-card bg-surface">
+                {versions.map((v) => (
+                  <li key={v.version} className="flex min-h-14 items-center gap-3 px-4 py-2">
+                    <div className="flex-1">
+                      <div className="num text-row">Version {v.version}</div>
+                      <div className="text-footnote text-ink-2">
+                        {sourceLabel[v.source]} · {formatWithYear(v.created_at)}
+                        {v.note && ` · ${v.note}`}
+                      </div>
+                    </div>
+                    {v.is_active ? (
+                      <span className="text-secondary font-medium text-ink-2">Aktiv</span>
+                    ) : (
+                      <button type="button" onClick={() => void activate(v)} disabled={busy !== undefined} className={smallButton('secondary')}>
+                        {busy === v.version ? 'Skifter …' : 'Brug denne'}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Group>
 
-      <MonitoringSection />
+          <MonitoringSection />
 
-      <SharingSection />
+          <SharingSection />
 
-      <ReminderSection />
+          <ReminderSection />
 
-      <CalendarSection />
+          <CalendarSection />
 
-      <CorosSection />
+          <CorosSection />
 
-      <ClaudeSection />
+          <ClaudeSection />
 
-      <SecuritySection />
+          <SecuritySection />
 
-      {me.user.isAdmin && <UsersSection />}
+          {me.user.isAdmin && <UsersSection />}
 
-      <Group {...groupProps(SECTIONS.data)}>
-        <SecondaryButton onClick={() => void runExport()} disabled={exporting}>
-          {exporting ? 'Eksporterer …' : 'Eksportér alle data (JSON)'}
-        </SecondaryButton>
-        {exportMsg && (
-          <p role="status" className="mt-2 px-1 text-footnote text-ink-2">
-            {exportMsg}
-          </p>
-        )}
-      </Group>
+          <Group {...groupProps(SECTIONS.data)}>
+            <SecondaryButton onClick={() => void runExport()} disabled={exporting}>
+              {exporting ? 'Eksporterer …' : 'Eksportér alle data (JSON)'}
+            </SecondaryButton>
+            {exportMsg && (
+              <p role="status" className="mt-2 px-1 text-footnote text-ink-2">
+                {exportMsg}
+              </p>
+            )}
+          </Group>
 
-      <AppSection />
-
+          <AppSection />
+        </div>
+      </div>
     </Screen>
   );
 }
 
-/** Oversigt øverst: et tryk springer til sektionen, så de mange indstillinger er lette at finde. */
+const scrollToSection = (id: string, smooth = true) =>
+  document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+
+/** Sektionen øverst i vinduet, så menuen på computer viser, hvor man er. */
+function useCurrentSection(ids: string[]): string | undefined {
+  const [current, setCurrent] = useState<string>();
+  const key = ids.join();
+  useEffect(() => {
+    const visible = new Set<string>();
+    const order = key.split(',');
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) visible.add(e.target.id);
+          else visible.delete(e.target.id);
+        }
+        const first = order.find((id) => visible.has(id));
+        if (first) setCurrent(first);
+      },
+      { rootMargin: '-64px 0px -55% 0px' },
+    );
+    for (const id of order) {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, [key]);
+  return current;
+}
+
+/**
+ * Sektionerne: et tryk springer til en af dem, så de mange indstillinger er lette at finde.
+ * Telefon: gitter øverst. Computer: fast menu ved siden af.
+ */
 function Overview({ admin }: { admin: boolean }) {
   const sections = Object.values(SECTIONS).filter((s) => admin || s.id !== 'brugere');
-  const jump = (id: string) =>
-    document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const current = useCurrentSection(sections.map((s) => s.id));
+
+  // /indstillinger#coros (søgningen på computer): spring til sektionen, også når siden allerede er åben.
+  useEffect(() => {
+    // Sektionerne hentes hver for sig og skubber til hinanden: bliv ved målet, til siden står stille,
+    // eller brugeren selv ruller.
+    let until = 0;
+    const hold = () => performance.now() < until && scrollToSection(location.hash.slice(1), false);
+    const release = () => (until = 0);
+    const go = () => {
+      if (!location.hash) return;
+      until = performance.now() + 2000;
+      hold();
+    };
+    const growth = new ResizeObserver(hold);
+    growth.observe(document.body);
+    const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    inputs.forEach((t) => addEventListener(t, release, { passive: true }));
+    go();
+    addEventListener('pushState', go);
+    addEventListener('hashchange', go);
+    return () => {
+      growth.disconnect();
+      inputs.forEach((t) => removeEventListener(t, release));
+      removeEventListener('pushState', go);
+      removeEventListener('hashchange', go);
+    };
+  }, []);
   return (
-    <nav aria-label="Sektioner" className="mb-12 grid grid-cols-2 gap-2">
+    <nav aria-label="Sektioner" className="mb-12 grid grid-cols-2 gap-2 lg:sticky lg:top-16 lg:mb-0 lg:grid-cols-1 lg:gap-0.5">
       {sections.map((s) => (
         <button
           key={s.id}
           type="button"
-          onClick={() => jump(s.id)}
-          className="flex min-h-12 items-center gap-2.5 rounded-[12px] bg-surface px-3 text-left text-row transition-colors duration-150 active:bg-surface-2"
+          onClick={() => scrollToSection(s.id)}
+          aria-current={current === s.id ? 'location' : undefined}
+          className="flex min-h-12 items-center gap-2.5 rounded-[12px] bg-surface px-3 text-left text-row transition-colors duration-150 hover:bg-hover active:bg-surface-2 lg:min-h-10 lg:rounded-[10px] lg:bg-transparent lg:px-2 lg:text-secondary lg:hover:bg-hover lg:aria-[current]:bg-fill lg:aria-[current]:font-semibold"
         >
           <SectionIcon icon={s.icon} size={28} />
           <span className="truncate">{s.title}</span>
