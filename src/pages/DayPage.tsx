@@ -1,12 +1,15 @@
 import { CaretLeft, CaretRight, Check, Circle } from '@phosphor-icons/react';
 import { Link, useRoute, useSearch } from 'wouter';
+import { activityFor, activityName, type CorosActivity } from '../../shared/coros';
 import { countedSets } from '../../shared/history';
 import { duringScore, morningScore, type PainLight } from '../../shared/pain';
 import type { MobilityRound, Plan } from '../../shared/plan.schema';
 import type { ExerciseNote, SetLog, Workout } from '../../shared/records.schema';
 import { formatDose, formatIntensity, getExercise, resolveStrengthSession, weekForDate } from '../../shared/resolve';
+import { ActivityBreakdown } from '../components/dashboard/ActivityBreakdown';
 import { SessionAction } from '../components/SessionAction';
 import { useDay, type DayData } from '../data/calendar';
+import { useDayActivities, useThresholdHr } from '../data/coros';
 import { useWorstLights } from '../data/health';
 import { useMonitors, usePlan } from '../data/plan';
 import { useWeekWorkouts } from '../data/workouts';
@@ -43,6 +46,12 @@ export function durationOf(w: Workout): number | null {
   if (w.started_at && w.finished_at) return Math.max(0, Math.round((Date.parse(w.finished_at) - Date.parse(w.started_at)) / 1000));
   return null;
 }
+
+/** Løbets distance eller tid afviger over 10 % fra uret, fx en tastefejl. */
+const watchDiffers = (w: Workout, a: CorosActivity) => {
+  const off = (x: number | null, y: number | null) => x != null && y != null && y > 0 && Math.abs(x - y) / y > 0.1;
+  return w.type === 'løb' && (off(w.duration_sec, a.durationSec) || off(w.distance_km, a.distanceM == null ? null : a.distanceM / 1000));
+};
 
 interface Logged {
   exerciseId: string;
@@ -168,11 +177,15 @@ function DayContent({
     seconds > 0 && { label: 'Tid', value: formatDuration(seconds) },
   ].filter((s): s is { label: string; value: string; unit?: string } => !!s);
 
+  const activities = useDayActivities(usePlan().slug, date) ?? [];
+  const thresholdHr = useThresholdHr();
+  const watch = new Map(day.entries.flatMap((e) => (e.workout && e.state === 'lavet' ? [[e.key, activityFor(e.workout, activities)] as const] : [])));
+  const unlogged = activities.filter((a) => ![...watch.values()].some((x) => x?.id === a.id));
   const rounds = plan.mobility?.schedule ?? [];
   const inPlan = !!week;
   const showRounds = !!plan.mobility && rounds.length > 0 && inPlan && (date <= today || day.roundChecks.length > 0);
   const morning = day.pain.filter((s) => s.kind === 'morgen' && s.date === date);
-  const nothing = day.entries.length === 0 && !day.roundChecks.some((c) => c.done) && morning.length === 0 && day.measurements.length === 0;
+  const nothing = day.entries.length === 0 && activities.length === 0 && !day.roundChecks.some((c) => c.done) && morning.length === 0 && day.measurements.length === 0;
 
   return (
     <>
@@ -200,7 +213,17 @@ function DayContent({
       )}
 
       {day.entries.map((e) => (
-        <EntryCard key={e.key} plan={plan} entry={e} day={day} light={e.workout ? lights.get(e.workout.uuid)?.light : undefined} monitors={monitors} week={week} weekWorkouts={weekWorkouts} />
+        <EntryCard key={e.key} plan={plan} entry={e} day={day} light={e.workout ? lights.get(e.workout.uuid)?.light : undefined} monitors={monitors} week={week} weekWorkouts={weekWorkouts} activity={watch.get(e.key) ?? null} thresholdHr={thresholdHr} />
+      ))}
+
+      {unlogged.map((a) => (
+        <Card key={a.id} className="mb-3">
+          <h2 className="text-headline">{activityName(a)}</h2>
+          <p className="num mb-3 text-secondary text-ink-2">
+            {['Fra uret, ikke koblet til en træning i loggen', a.durationSec && formatDuration(a.durationSec), a.distanceM && a.distanceM >= 1000 && `${formatDecimal(a.distanceM / 1000)} km`].filter(Boolean).join(' · ')}
+          </p>
+          <ActivityBreakdown activity={a} thresholdHr={thresholdHr} table />
+        </Card>
       ))}
 
       {showRounds && (
@@ -285,6 +308,8 @@ function EntryCard({
   monitors,
   week,
   weekWorkouts,
+  activity,
+  thresholdHr,
 }: {
   plan: Plan;
   entry: DayEntry;
@@ -293,6 +318,9 @@ function EntryCard({
   monitors: ReturnType<typeof useMonitors>;
   week: ReturnType<typeof weekForDate>;
   weekWorkouts: Workout[] | undefined;
+  /** Målingen fra uret, der hører til træningen. */
+  activity: CorosActivity | null;
+  thresholdHr: number | null;
 }) {
   const w = entry.workout;
   const session = entry.session;
@@ -374,6 +402,17 @@ function EntryCard({
             </div>
           ))}
         </dl>
+      )}
+      {activity && (
+        <div className="border-t-[0.5px] border-separator px-4 py-3">
+          {w && watchDiffers(w, activity) && (
+            <p className="num mb-3 text-footnote font-medium">
+              Uret målte {activity.distanceM ? `${formatDecimal(activity.distanceM / 1000)} km` : ''}
+              {activity.durationSec ? ` på ${formatDuration(activity.durationSec)}` : ''}. Loggen siger noget andet; ret den under Åbn.
+            </p>
+          )}
+          <ActivityBreakdown activity={activity} thresholdHr={thresholdHr} table />
+        </div>
       )}
       {isRun && !w && session && (session.kind === 'løb' || session.kind === 'cardio') && (
         <div className="border-t-[0.5px] border-separator px-4 py-3 text-footnote text-ink-2">

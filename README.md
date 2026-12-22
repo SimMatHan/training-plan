@@ -225,6 +225,20 @@ projekt, så Claude kan hente data fra uret.
 **6. Første mål:** bed Claude foreslå dine mål (de venter på **I dag** og under **Mål → Forslag fra Claude**), eller
 opret dem under **Mål → Nyt mål**. Bed Claude hente COROS-data ("hent mine COROS-data siden sidst og gem dem").
 
+## Forsiden og direkte COROS-kobling (udrulning)
+
+Migrationen `0016_coros.sql` tilføjer kun tabeller (`coros_connections`, `coros_logins`, `coros_activities`). Der skal ikke
+sættes nye secrets: appen registrerer sig selv hos COROS ved første login.
+
+**1. Deploy:** merge til `main`. Workers Builds kører migrationen først. Cronen `20 * * * *` følger med i `wrangler.jsonc`.
+
+**2. Forbind:** åbn **I dag → Datakilder → Forbind COROS** og log ind hos COROS. Du kommer tilbage til Datakilder, og de
+seneste 14 dage hentes med det samme, resten af de 90 dage i bidder, mens appen er åben, og ellers af cronen.
+
+**3. Tjek:** Datakilder viser "COROS hentet i dag kl. …", og striberne viser, hvilke dage der mangler data.
+
+**Afbryd** under Datakilder sletter tokens; det, der er hentet, bliver.
+
 ## Daglig drift: push til main
 
 Hver push til `main` bygger og deployer automatisk og kører eventuelle nye migrationer først.
@@ -667,6 +681,8 @@ Fase 5 (login og flere atleter):
 | "Passkey kendes ikke" ved login | Passkey'en er slettet eller fra et andet domæne. Lav et invitationslink (`npm run invite -- --name <navn>`). |
 | "For mange forsøg" ved login/invitation | Højst 10 forsøg pr. IP pr. 15 minutter. Vent lidt. |
 | "Forkert oprindelse" (403) | Kaldet kom ikke fra appens domæne. Tjek `APP_ORIGIN` (lokalt: `.dev.vars`). |
+| Datakilder: "log ind igen" | COROS har afvist login (det udløber, eller adgangen er trukket tilbage). Tryk **Log ind på COROS igen**; hullet siden sidst hentes automatisk. |
+| Datakilder: "Kunne ikke hente …" | COROS svarede ikke eller har ændret et format. Andre data er hentet, og næste forsøg starter fra den seneste fuldstændige hentning. Bliver den ved, så se loggen med `npx wrangler tail`. |
 | Karos ny bruger ser ingen plan | Det er forventet: den første plan kommer som forslag fra Claude (`foreslaa_ny_plan`) og godkendes på **I dag**. |
 | Kalenderen siger, at abonnementet ikke kan hentes (404) | Linket er fra før fase 5 eller er erstattet af et nyt. Lav et nyt link under **Indstillinger → Kalender**. |
 | `/mcp/<atlet>` giver 503 | `OAUTH_KV` mangler ([Claude-connector](#sæt-det-op-1) trin 1). |
@@ -898,7 +914,13 @@ atlet) giver **404**, for lav rolle (træner der vil ændre noget) **403**. Muta
 | GET | `/api/a/:slug/goals/charts` | Alle grafer i Mål (km/uge, løbsform, tærskel, styrke, vægt, belastning vs. smerte, restitution) |
 | GET | `/api/a/:slug/goals/:id` | Ét mål med fremdrift, serie, procesmål, milepæle og km-rampe |
 | GET | `/api/a/:slug/metrics/:key?from=&to=` | Én metriks serie med kilde pr. punkt |
-| GET | `/api/a/:slug/coros` | Seneste værdi pr. gemt metrik og kilde, løb med COROS-aktivitet |
+| GET | `/api/a/:slug/coros` | Seneste værdi pr. gemt metrik og kilde, løb med COROS-aktivitet, forbindelsens tilstand |
+| GET | `/api/a/:slug/coros/activities?date=` | Træninger fra uret med splits og puls pr. minut |
+| POST | `/api/a/:slug/coros/connect` | Start login hos COROS → `{ url }` (ejer) |
+| POST | `/api/a/:slug/coros/sync` | Hent nu → forbindelsens tilstand (ejer) |
+| POST | `/api/a/:slug/coros/activities/:id/log` | Føj et løb fra uret til loggen (ejer) |
+| DELETE | `/api/a/:slug/coros/connection` | Afbryd og slet tokens (ejer) |
+| GET | `/api/coros/callback` | COROS sender browseren hertil efter login; videre til `/datakilder` |
 | GET | `/api/a/:slug/goal-proposals[/:id]` | Claudes målforslag med læsbar diff |
 | POST | `/api/a/:slug/goal-proposals/:id/approve`, `…/reject` | Godkend eller afvis (ejer). 409 hvis forældet |
 | PUT | `/api/a/:slug/calendar/goals` | `{ showGoals?, showMilestones? }` (ejer) |
@@ -928,6 +950,8 @@ HTTP. Ingen forespørgsel mod en atlet-tabel er uden `WHERE athlete_id = ?`:
 | `getGoalOverview`, `getGoalDetail`, `getMetricSeries`, `getCharts`, `getTimeline` | `goals/index.ts` |
 | `createGoalProposal`, `listGoalProposals`, `approveGoalProposal`, `rejectGoalProposal` | `goals/proposals.ts` |
 | `saveCorosData`, `corosOverview`, `corosLatest` | `goals/snapshots.ts` |
+| `startLogin`, `finishLogin`, `accessToken`, `disconnect` | `coros/oauth.ts` |
+| `syncCoros`, `syncDueConnections`, `listActivities`, `logActivity` | `coros/sync.ts` |
 | `listWorkouts`, `logRun` | `workouts.ts` |
 | `createSession`, `getSessionUser`, `createInvite`, `redeemInvite`, passkeys | `users.ts` |
 | `recordMcpCall`, `listMcpAudit`, `authAttemptStatus`, `recordAuthAttempt` | `audit.ts` |
@@ -972,11 +996,20 @@ seneste 6 uger med mindst 4 punkter: **på sporet**, **tæt på** (projektionen 
 lidt data**, og den viser hvilke punkter og hvilken periode den bygger på. Km-rampen viser planlagt mod faktisk km pr.
 uge, loftet (forrige uges km + 10 %), uger over loftet og planens lette uger.
 
-**COROS.** Claude henter data fra COROS-connectoren og gemmer dem med `gem_coros_data` (`metric_snapshots`, unik pr.
-dag, metrik og kilde). Under **Indstillinger → COROS** står seneste værdi pr. metrik, en manuel indtastning og antallet
+**COROS.** Med en direkte forbindelse (**Datakilder**) henter Træningsnav selv: søvn, HRV, hvilepuls, restitution,
+belastning, vægt, form og prognoser til `metric_snapshots` (unik pr. dag, metrik og kilde) og træninger til
+`coros_activities`. Koden ligger i `worker/services/coros/`: en lille klient til COROS' MCP-server, login med OAuth
+(PKCE), og parsere, der fejler på et ukendt format i stedet for at vise det som en dag uden data. Tokens er krypteret i D1,
+og nøglen ligger i KV. Steder og koordinater gemmes ikke. Løb kobles til loggen, når dag og distance passer entydigt;
+ellers står de som ikke koblet. Uden forbindelse kan Claude stadig gemme målinger med `gem_coros_data`. Under **Indstillinger → COROS** står seneste værdi pr. metrik, en manuel indtastning og antallet
 af løb med COROS-aktivitet. Vægt tastes hurtigst i **Mål → Vægt** (talhjul, én decimal). Alderen på nyeste
 COROS-måling står altid i Mål, og efter 10 dage siges det tydeligt. FIT-import kan tilføjes senere som kilden
 `coros_fit` uden migration.
+
+**Forsiden.** **I dag** viser smerte, dagens pas, form (HRV, hvilepuls og restitution hver for sig, aldrig én samlet
+score), søvn, seneste træning, nedtælling og datakilder. Et kort uden data siger, hvad der mangler. Pulszonerne er et
+skøn: tid pr. zone regnes ud fra pulsen pr. minut og tærskelpulsen (profilens, ellers den seneste fra COROS). Splits i
+tabel står på dagssiden. Udvalget ligger i `src/logic/dashboard.ts`, kortene i `src/components/dashboard/`.
 
 **Skærme.** Mål: næste A-mål øverst, resten efter prioritet, pausede og afsluttede. Mobil: karrusel med minigrafer og
 tidslinjen som lodret liste pr. uge. Desktop (≥ 1024 px): dashboard med km/uge, løbsform, vægt og styrke, og tidslinje

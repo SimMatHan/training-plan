@@ -54,6 +54,11 @@ export function CorosSection() {
 
   return (
     <Group {...groupProps(SECTIONS.coros)}>
+      <InsetList className="mb-3">
+        <InsetRow href="/datakilder">
+          <RowText title="Datakilder" detail={!o?.forbindelse ? 'Forbindelse, seneste hentning og huller' : o.forbindelse.status === 'aktiv' ? 'COROS er forbundet' : o.forbindelse.status === 'udløbet' ? 'Log ind på COROS igen' : 'COROS er ikke forbundet'} />
+        </InsetRow>
+      </InsetList>
       {coros.offline && coros.savedAt && <Muted className="mb-3 px-1">Ingen forbindelse. Viser kopien fra {new Date(coros.savedAt).toLocaleString('da-DK', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.</Muted>}
       <ErrorText className="mb-3">{!o ? coros.error : undefined}</ErrorText>
       {!o && !coros.error && <Muted className="px-1">{coros.offline ? 'Ingen forbindelse.' : 'Henter …'}</Muted>}

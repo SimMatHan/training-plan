@@ -3,6 +3,7 @@
 import planJson from '../../plan/plan.v1.json' with { type: 'json' };
 import type { Me, Profile, Sharing, PasskeyInfo } from '../../shared/athletes';
 import type { CalendarInfo } from '../../shared/calendar';
+import type { CorosActivity, CorosConnection } from '../../shared/coros';
 import type { CorosOverview, Goal, GoalMilestone, GoalProposal, MetricSnapshot } from '../../shared/goals';
 import { DEFAULT_THRESHOLDS } from '../../shared/painRules';
 import { PlanSchema, type Exercise } from '../../shared/plan.schema';
@@ -178,6 +179,8 @@ export const planWithYoga = PlanSchema.parse({
 export const planWithRounds = PlanSchema.parse({ ...planJson, mobility: { ...planJson.mobility, schedule: ['morgen'] } });
 /** Som Simons plan version 25: mobilitetsblok med morgenrunde, men ingen "mobilitet"-session i sessions. */
 export const planWithoutMobilitySession = { ...planWithRounds, sessions: planWithRounds.sessions.filter((s) => s.id !== 'mobilitet') };
+/** Variant: ugen har ingen planlagte pas. */
+export const planEmptyWeek = { ...plan, weeks: plan.weeks.map((w) => (w.weekNo === 6 ? { ...w, sessions: [] } : w)) };
 export const castToken = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
 
 // ─── Mål (kun til screenshots: eksempeldata, ingen mål seedes i appen) ──────
@@ -221,6 +224,35 @@ export const snapshots: MetricSnapshot[] = [
   ].map(([d, v]) => snap(String(d), 'kropsvaegt_kg', Number(v), 'kg', 'manuel')),
   snap('2026-10-29', 'kropsvaegt_kg', 81.6, 'kg', 'coros'),
 ];
+
+/** Daglige eksempelmålinger fra COROS (90 dage, med huller) og aktiviteter fra uret. Opdigtede tal. */
+const wave = (i: number, mid: number, amp: number) => Math.round(mid + amp * Math.sin(i * 1.7) + (amp / 2) * Math.cos(i * 0.6));
+export const dailySnapshots: MetricSnapshot[] = Array.from({ length: 70 }, (_, i) => {
+  const date = new Date(Date.parse('2026-11-02T00:00:00Z') - i * 86_400_000).toISOString().slice(0, 10);
+  const withMeta = (s: MetricSnapshot, meta: object) => ({ ...s, meta_json: JSON.stringify(meta) });
+  return [
+    ...(i % 17 === 4 ? [] : [withMeta(snap(date, 'soevn_min', wave(i, 440, 40), 'min'), { dyb: 19, let: 57, rem: 19, vaagen: 5 }), snap(date, 'soevn_score', wave(i, 80, 8), 'point')]),
+    ...(i % 17 === 4 || i === 6 ? [] : [withMeta(snap(date, 'hrv_nat', wave(i, 64, 8), 'ms'), { lav: 52, hoej: 76, basis: 64 })]),
+    ...(i === 9 ? [] : [snap(date, 'hvilepuls', wave(i, 48, 2), 'bpm')]),
+    snap(date, 'restitution_pct', Math.min(100, wave(i, 92, 8)), '%'),
+    snap(date, 'traeningsbelastning_7d', wave(i, 300, 60), 'point'),
+  ];
+}).flat();
+
+const lastRun = [...workouts].filter((w) => w.type === 'løb').sort((a, b) => a.date.localeCompare(b.date)).at(-1)!;
+export const corosActivities: CorosActivity[] = [
+  {
+    id: '1', sportType: 100, name: 'Outdoor Run', date: lastRun.date, startedAt: `${lastRun.date}T08:00:00.000Z`, endedAt: `${lastRun.date}T08:34:00.000Z`, durationSec: 2010, distanceM: 6240, avgHr: 148, maxHr: 169, cadence: 166, elevGainM: 28, calories: 480,
+    laps: [342, 331, 327, 322, 318, 311, 78].map((sek, i) => ({ m: i === 6 ? 240 : 1000, sek, puls: 140 + i * 3, max: 150 + i * 3 })),
+    hr: [104, 128, 139, 143, 142, 145, 147, 144, 146, 149, 148, 150, 147, 149, 152, 151, 153, 150, 152, 154, 153, 155, 157, 154, 158, 160, 159, 162, 163, 165, 166, 168, 169, 151],
+    detailed: true, workoutUuid: lastRun.uuid,
+  },
+];
+export const corosConnected: CorosConnection = { status: 'aktiv', connectedAt: '2026-08-20T07:00:00.000Z', lastSuccess: '2026-11-02T07:20:00.000Z', lastAttempt: '2026-11-02T07:20:00.000Z', lastError: null, backfill: null };
+export const corosNone: CorosConnection = { status: 'ingen', connectedAt: null, lastSuccess: null, lastAttempt: null, lastError: null, backfill: null };
+export const corosExpired: CorosConnection = { ...corosConnected, status: 'udløbet', lastSuccess: '2026-10-28T07:20:00.000Z', lastError: 'COROS-login er udløbet.' };
+/** Variant: under historikken, med en kilde der fejlede. */
+export const corosPartial: CorosConnection = { ...corosConnected, lastError: 'Kunne ikke hente: søvn.', backfill: { done: 44, total: 90 } };
 
 export const goalProposal: GoalProposal = {
   id: '30000000-0000-4000-8000-000000000001',

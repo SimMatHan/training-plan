@@ -23,7 +23,7 @@ export const SECTIONS = {
   deling: section('deling', 'Deling', Users, 'En træner kan se din uge, historik og Claudes forslag og bruge Claude til at lave dit program. Kun du kan logge og godkende forslag.'),
   paamindelser: section('paamindelser', 'Påmindelser', Bell, 'En notifikation kl. 6 om morgenen på dage uden styrketræning, så du husker mobilitet. Gælder denne enhed.'),
   kalender: section('kalender', 'Kalender', CalendarBlank, 'Abonnér på træningsplanen i din kalender. Den opdaterer sig selv, når planen ændres, når du logger en session, og når du flytter en.'),
-  coros: section('coros', 'COROS', Watch, 'Målinger fra uret, som Claude gemmer i det ugentlige check-in (VO2max, prognoser, tærskel, hvilepuls, HRV, søvn, belastning og vægt). Du kan også taste en værdi selv; samme dag bruges din.'),
+  coros: section('coros', 'COROS', Watch, 'Målinger fra uret. Forbind COROS under Datakilder, så hentes de automatisk. Du kan også taste en værdi selv; samme dag bruges din.'),
   claude: section('claude', 'Claude', Sparkle, 'Én forbindelse pr. atlet, så Claude aldrig blander jeres data.'),
   sikkerhed: section('sikkerhed', 'Sikkerhed', LockKey, 'Du logger ind med en passkey (Face ID). Passkeys fra iCloud-nøgleringen virker på alle dine Apple-enheder.'),
   brugere: section('brugere', 'Brugere', UserPlus, 'Invitér nye brugere, eller giv en eksisterende bruger en ny passkey.'),

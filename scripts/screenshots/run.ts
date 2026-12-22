@@ -32,6 +32,10 @@ type Scenario = {
   noMobilitySession?: boolean;
   /** Eksempelmål, milepæle og COROS-målinger (fixtures.goals …). */
   goals?: boolean;
+  /** COROS: forbundet med daglige målinger og et løb fra uret, eller delvist hentet. */
+  coros?: 'forbundet' | 'delvist' | 'udløbet';
+  /** Ugen har ingen planlagte pas. */
+  emptyWeek?: boolean;
   /** Lysken gul ved seneste session (fixtures.painYellow). */
   painYellow?: boolean;
   viewport?: { width: number; height: number };
@@ -519,6 +523,14 @@ const scenarios: Scenario[] = [
     viewport: { width: 1280, height: 900 },
     run: (p) => p.goto('/maal').then(() => p.getByRole('heading', { name: 'Tidslinje' }).waitFor()),
   },
+  // COROS forbundet: kortene med data, tomme tilstande og Datakilder.
+  { name: '50-i-dag-coros', coros: 'forbundet', goals: true, full: true, run: (p) => p.goto('/').then(() => p.getByText('Tid i pulszoner').waitFor()) },
+  { name: '50b-i-dag-tom', full: true, run: (p) => p.goto('/').then(() => p.getByRole('button', { name: 'Forbind COROS' }).waitFor()) },
+  { name: '50c-datakilder', coros: 'delvist', goals: true, full: true, run: (p) => p.goto('/datakilder?coros=ok').then(() => p.getByText(/Dage uden data/).waitFor()) },
+  { name: '50d-datakilder-tom', full: true, run: (p) => p.goto('/datakilder').then(() => p.getByRole('button', { name: 'Forbind COROS' }).waitFor()) },
+  { name: '50e-dag-loeb-splits', coros: 'forbundet', full: true, run: (p) => p.goto(`/dag/${f.corosActivities[0].date}`).then(() => p.getByRole('columnheader', { name: 'Tempo' }).waitFor()) },
+  { name: '50f-desktop-i-dag-coros', desktop: true, coros: 'forbundet', goals: true, full: true, run: (p) => p.goto('/').then(() => p.getByText('Form i dag').waitFor()) },
+  { name: '50g-i-dag-tom-uge-login-udloebet', coros: 'udløbet', emptyWeek: true, full: true, run: (p) => p.goto('/').then(() => p.getByRole('button', { name: 'Log ind på COROS' }).waitFor()) },
   { name: '12-login', loggedOut: true, run: (p) => p.goto('/').then(() => p.getByRole('button', { name: /Face ID/ }).waitFor()) },
   // Computer (1440 × 900): sidemenu og brede layouts.
   { name: '40-desktop-i-dag', desktop: true, goals: true, run: (p) => p.goto('/').then(() => p.getByRole('button', { name: /Start session/ }).waitFor()) },
@@ -549,7 +561,7 @@ const scenarios: Scenario[] = [
   { name: '40k-desktop-login', desktop: true, loggedOut: true, run: (p) => p.goto('/').then(() => p.getByRole('button').first().waitFor()) },
 ];
 
-async function api(route: Route, session: { pulled: boolean }, loggedOut: boolean, yoga: boolean, rounds = false, rising = false, noMobilitySession = false, goals = false, painYellow = false) {
+async function api(route: Route, session: { pulled: boolean }, loggedOut: boolean, yoga: boolean, rounds = false, rising = false, noMobilitySession = false, goals = false, painYellow = false, coros?: Scenario['coros'], emptyWeek = false) {
   const url = new URL(route.request().url());
   const p = url.pathname.replace(/^\/api/, '').replace(/^\/a\/simon/, '');
   const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -562,7 +574,7 @@ async function api(route: Route, session: { pulled: boolean }, loggedOut: boolea
     return json({ title: 'Yoga · hofter og ankler', routine: f.yogaRoutine, state: { playing: true, elapsedMs: 95_000, tvSound: true }, stateAt: now, serverNow: now, tvSeenAt: now, ended: false });
   if (loggedOut) return json({ error: 'Ikke logget ind' }, 401);
   if (p === '/me') return json(f.me);
-  if (p === '/plan/active') return json({ meta: f.meta, plan: yoga ? f.planWithYoga : noMobilitySession ? f.planWithoutMobilitySession : rounds ? f.planWithRounds : f.plan });
+  if (p === '/plan/active') return json({ meta: f.meta, plan: emptyWeek ? f.planEmptyWeek : yoga ? f.planWithYoga : noMobilitySession ? f.planWithoutMobilitySession : rounds ? f.planWithRounds : f.plan });
   if (p === '/plan/versions' && route.request().method() === 'POST') return json({ meta: { ...f.meta, version: 2 }, plan: f.plan, diff: [] });
   if (p === '/plan/versions') return json([f.meta]);
   if (p === '/profile') return json(f.profile);
@@ -577,7 +589,8 @@ async function api(route: Route, session: { pulled: boolean }, loggedOut: boolea
         exercise_notes: f.notes,
         pain_scores: rising ? f.painRising : painYellow ? f.painYellow : f.pain,
         mobility_measurements: f.measurements,
-        ...(goals && { goals: f.goals, goal_milestones: f.milestones, metric_snapshots: f.snapshots }),
+        ...(coros && { metric_snapshots: f.dailySnapshots }),
+        ...(goals && { goals: f.goals, goal_milestones: f.milestones, metric_snapshots: coros ? [...f.snapshots.filter((s) => !['hvilepuls', 'hrv_nat', 'traeningsbelastning_7d'].includes(s.metric_key)), ...f.dailySnapshots] : f.snapshots }),
       },
       cursor: '2026-11-02T07:00:00.000Z',
     });
@@ -587,7 +600,10 @@ async function api(route: Route, session: { pulled: boolean }, loggedOut: boolea
   if (p === '/goal-proposals') return json(goals ? [f.goalProposal] : []);
   if (p === '/goals/timeline')
     return json({ from: url.searchParams.get('from'), to: url.searchParams.get('to'), blocks: [{ version: 1, title: f.plan.title, start: f.plan.weeks[0].startDate, end: '2027-01-03', goalUuid: goals ? f.goalRace.uuid : null, active: true }], goals: [], milestones: [] });
-  if (p === '/coros') return json(goals ? f.corosOverview : { corosSenest: null, metrikker: [], loebFraUret: { antal: 0, senest: null } });
+  if (p === '/coros')
+    return json({ ...(goals ? f.corosOverview : { corosSenest: null, metrikker: [], loebFraUret: { antal: 0, senest: null } }), forbindelse: coros === 'delvist' ? f.corosPartial : coros === 'udløbet' ? f.corosExpired : coros ? f.corosConnected : f.corosNone });
+  if (p === '/coros/activities') return json(coros ? f.corosActivities.filter((a) => !url.searchParams.has('date') || a.date === url.searchParams.get('date')) : []);
+  if (p === '/coros/sync') return json(f.corosPartial);
   if (p === '/calendar/goals') return json({ showGoals: true, showMilestones: true });
   if (p === '/sharing') return json(f.sharing);
   if (p === '/calendar') return json(f.calendar);
@@ -624,7 +640,7 @@ try {
       });
       await context.clock.setFixedTime(new Date(f.NOW));
       const session = { pulled: false };
-      await context.route('**/api/**', (r) => api(r, session, !!s.loggedOut, !!s.yoga, !!s.rounds, !!s.rising, !!s.noMobilitySession, !!s.goals, !!s.painYellow));
+      await context.route('**/api/**', (r) => api(r, session, !!s.loggedOut, !!s.yoga, !!s.rounds, !!s.rising, !!s.noMobilitySession, !!s.goals, !!s.painYellow, s.coros, !!s.emptyWeek));
       // SF Pro findes ikke på Linux: Inter er den nærmeste stedfortræder.
       await context.addInitScript({
         content: `addEventListener('DOMContentLoaded', () => {
