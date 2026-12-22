@@ -249,7 +249,7 @@ export const GOAL_TOOLS: ToolDef[] = [
       'Kun metrikker med gemmes = true i list_metrikker, i metrikkens enhed (tider i sekunder, tempo i sek/km, søvn i minutter); beregnede metrikker afvises. ' +
       'Idempotent: samme metrik og dato igen opdaterer kun, hvis værdien er ændret. Rækkerne tjekkes enkeltvis; svaret tæller nye, opdaterede, ' +
       'uændrede og afviste med grund. Skriver kun målinger, aldrig mål eller løb (løb logges med log_lob og corosActivityId). ' +
-      `Kræver atletens egen forbindelse. Højst ${MAX_COROS_ROWS} rækker og ${MAX_COROS_BYTES / 1000} KB pr. kald. Hent fra dagen efter corosSenest i hent_status.`,
+      `Kræver atletens egen forbindelse. Højst ${MAX_COROS_ROWS} rækker og ${MAX_COROS_BYTES / 1000} KB pr. kald. Hent fra dagen efter corosSenest i hent_status. Er corosDirekte "forbundet", henter Træningsnav selv, og værktøjet er kun nødvendigt, når der bliver bedt om det.`,
     // Rækkerne valideres enkeltvis i saveCorosData (CorosRow), så én forkert række ikke afviser hele kaldet.
     input: z.object({
       maalinger: z

@@ -5,6 +5,7 @@ import { getSession, planEndDate, weekForDate } from '../../shared/resolve';
 import { effectiveSessions } from '../../shared/schedule';
 import { AddActivityButton } from '../components/AddActivitySheet';
 import { CoachNotes } from '../components/CoachNotes';
+import { CountdownCard, LatestCard, PainCard, ReadinessCard, SleepCard, SourcesCard } from '../components/dashboard/Dashboard';
 import { GateBox } from '../components/GateBox';
 import { GoalProposalBanner } from '../components/GoalBits';
 import { MobilityCards } from '../components/MobilityCards';
@@ -14,6 +15,8 @@ import { ProposalBanner } from '../components/ProposalBanner';
 import { useSessionOpener } from '../components/SessionAction';
 import { SyncBadge } from '../components/SyncBadge';
 import { TodayCard } from '../components/TodayCard';
+import { useCoros, useThresholdHr } from '../data/coros';
+import { useProgressData } from '../data/goals';
 import { useWorstLights } from '../data/health';
 import { useExerciseOverview } from '../data/history';
 import { useCoachNotes } from '../data/notes';
@@ -34,8 +37,11 @@ import { PlanStatus } from './PlanStatus';
 const weekLine = (plan: Plan, week: Week) => `Uge ${week.weekNo} af ${plan.weeks.length}, ${week.phase.toLowerCase().replace(/(fase)?$/, 'fase')}`;
 
 export function TodayPage() {
-  const { active, none, loading } = usePlan();
+  const { active, none, loading, slug } = usePlan();
   const me = useMe();
+  const coros = useCoros(slug);
+  const data = useProgressData();
+  const thresholdHr = useThresholdHr();
   const today = todayIso();
   const week = active ? weekForDate(active.plan, today) : undefined;
   const workouts = useWeekWorkouts(week);
@@ -62,6 +68,34 @@ export function TodayPage() {
     </>
   );
 
+  // Smerten først (og morgenspørgsmålet, når det mangler), så dagens pas, og derefter kortene.
+  const first = (
+    <>
+      <MorningPainCards />
+      {data && data.monitors.some((m) => m.active) && (
+        <div className="mb-3">
+          <PainCard data={data} />
+        </div>
+      )}
+      <ProposalBanner />
+      <GoalProposalBanner className="mb-3" />
+    </>
+  );
+  // Telefon: én kolonne i rækkefølgen form, søvn, seneste træning, nedtælling, datakilder. Computer: to kolonner.
+  const cards = data && (
+    <div className="mb-8 flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">
+      <div className="contents min-w-0 lg:flex lg:flex-col lg:gap-3">
+        <ReadinessCard data={data} coros={coros} />
+        <SleepCard data={data} coros={coros} />
+        <CountdownCard data={data} className="order-2 lg:order-none" />
+      </div>
+      <div className="contents min-w-0 lg:flex lg:flex-col lg:gap-3">
+        <LatestCard data={data} coros={coros} slug={slug} thresholdHr={thresholdHr} className="order-1 lg:order-none" />
+        <SourcesCard data={data} coros={coros} slug={slug} className="order-3 lg:order-none" />
+      </div>
+    </div>
+  );
+
   return (
     <Screen title="I dag" wide={!!week} subtitle={week ? weekLine(plan, week) : formatLong(today)} accessory={accessory}>
       {week ? (
@@ -69,9 +103,16 @@ export function TodayPage() {
           asideLabel="Status og resten af ugen"
           main={
             <>
+              {first}
               {todays.length === 0 ? (
-                <Card className="mb-4">
-                  <h2 className="text-title">Hviledag</h2>
+                <Card className="mb-3">
+                  <h2 className="text-title">{sessions.length ? 'Hviledag' : 'Ingen planlagt træning'}</h2>
+                  {!sessions.length && (
+                    <>
+                      <Muted className="mt-0.5">Planen har ingen faste pas i denne uge.{week.focus ? ` ${week.focus}` : ''}</Muted>
+                      <AddActivityButton />
+                    </>
+                  )}
                   {mobility && plan.mobility && !rounds && (
                     <>
                       <Muted className="mt-0.5">Mobilitetsblokken kan tages alene.</Muted>
@@ -97,7 +138,7 @@ export function TodayPage() {
               )}
               {/* Mobiliteten kan tages hver dag, også ved siden af løb og styrke, når den ikke allerede står som dagens session. */}
               {todays.length > 0 && mobility && plan.mobility && !rounds && !todays.some((s) => s.sessionId === mobility.id) && (
-                <Card className="mb-8">
+                <Card className="mb-3">
                   <h2 className="text-title">{sessionTitle(mobility)}</h2>
                   <Muted className="mt-0.5">Kan tages ved siden af dagens træning.</Muted>
                   <RestDayMobility session={mobility} week={week} workouts={workouts} />
@@ -105,7 +146,7 @@ export function TodayPage() {
               )}
               {/* Med runder: kun afspilleren (timer og øvelserne på hele skærmen). Hver dag, også på styrkedage. */}
               {rounds && mobility && (
-                <Card className="mb-8">
+                <Card className="mb-3">
                   <h2 className="text-title">{sessionTitle(mobility)}</h2>
                   <Muted className="mt-0.5">Afspiller med timer og øvelserne på hele skærmen.</Muted>
                   <RestDayMobility session={mobility} week={week} workouts={workouts} primary />
@@ -113,6 +154,7 @@ export function TodayPage() {
               )}
               {/* Tjeklisten for runden kun, hvis planen ingen mobilitetssession har at afspille. */}
               {rounds && !mobility && <MobilityRounds plan={plan} date={today} />}
+              {cards}
               {todays.map((s) => (
                 <TodayCard
                   key={`${s.sessionId}-${s.plannedDay}-ovelser`}
@@ -130,32 +172,31 @@ export function TodayPage() {
           }
           aside={
             <>
-              <MorningPainCards />
-              <ProposalBanner />
-              <GoalProposalBanner className="mb-4" />
               <CoachNotes notes={notes} plan={plan} />
               <GateBox plan={plan} week={week} />
               <MobilityCards />
-              <Group title="Resten af ugen" footer={week.focus}>
-                {rest.length > 0 ? (
-                  <InsetList>
-                    {rest.map((s) => {
-                      const session = getSession(plan, s.sessionId)!;
-                      const { status } = workouts ? statusOf(workouts, { week, sessionId: s.sessionId, plannedDay: s.plannedDay }, today) : { status: undefined };
-                      return (
-                        <InsetRow key={`${s.sessionId}-${s.plannedDay}`} href="/uge" chevron={false}>
-                          <span className="w-10 shrink-0 text-secondary text-ink-2">{WEEKDAYS_SHORT[s.day].replace(/^./, (c) => c.toUpperCase())}</span>
-                          <RowText title={sessionTitle(session)} detail={sessionDetail(s, session) || undefined} />
-                          <StatusIcon status={status} />
-                        </InsetRow>
-                      );
-                    })}
-                  </InsetList>
-                ) : (
-                  <Muted className="px-1">Ikke flere sessioner i denne uge.</Muted>
-                )}
-                <AddActivityButton />
-              </Group>
+              {sessions.length > 0 && (
+                <Group title="Resten af ugen" footer={week.focus}>
+                  {rest.length > 0 ? (
+                    <InsetList>
+                      {rest.map((s) => {
+                        const session = getSession(plan, s.sessionId)!;
+                        const { status } = workouts ? statusOf(workouts, { week, sessionId: s.sessionId, plannedDay: s.plannedDay }, today) : { status: undefined };
+                        return (
+                          <InsetRow key={`${s.sessionId}-${s.plannedDay}`} href="/uge" chevron={false}>
+                            <span className="w-10 shrink-0 text-secondary text-ink-2">{WEEKDAYS_SHORT[s.day].replace(/^./, (c) => c.toUpperCase())}</span>
+                            <RowText title={sessionTitle(session)} detail={sessionDetail(s, session) || undefined} />
+                            <StatusIcon status={status} />
+                          </InsetRow>
+                        );
+                      })}
+                    </InsetList>
+                  ) : (
+                    <Muted className="px-1">Ikke flere sessioner i denne uge.</Muted>
+                  )}
+                  <AddActivityButton />
+                </Group>
+              )}
             </>
           }
         />
@@ -163,13 +204,12 @@ export function TodayPage() {
         // Uden for planens uger (før første uge eller efter sidste): forslag, noter og morgenspørgsmål skal stadig
         // kunne ses, fx en ny plan, der venter på godkendelse, før den nuværende er startet.
         <>
-          <Muted className="mb-10">
+          <Muted className="mb-4">
             Planen løber fra {formatLong(plan.startDate)} til {formatLong(plan.raceDate ?? planEndDate(plan))}.
           </Muted>
+          {first}
           {rounds && today >= plan.startDate && today <= planEndDate(plan) && <MobilityRounds plan={plan} date={today} />}
-          <MorningPainCards />
-          <ProposalBanner />
-          <GoalProposalBanner />
+          {cards}
           <CoachNotes notes={notes} plan={plan} />
           <MobilityCards />
         </>

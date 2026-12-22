@@ -69,7 +69,7 @@ interface Cached<T> {
 }
 
 /** Henter `path` for atleten og gemmer svaret lokalt; uden net vises kopien med tidspunktet. */
-function useRemote<T>(slug: string | undefined, path: string | null): { value?: T; savedAt?: string; offline: boolean; error?: string; reload: () => void } {
+export function useRemote<T>(slug: string | undefined, path: string | null): { value?: T; savedAt?: string; offline: boolean; error?: string; reload: () => void } {
   const [state, setState] = useState<{ value?: T; savedAt?: string; offline: boolean; error?: string }>({ offline: false });
   const key = slug && path ? `remote:${slug}:${path}` : null;
   const load = useCallback(async () => {
@@ -93,7 +93,8 @@ function useRemote<T>(slug: string | undefined, path: string | null): { value?: 
       cancelled = true;
     };
   }, [key, load]);
-  return { ...state, reload: () => void load() };
+  const reload = useCallback(() => void load(), [load]);
+  return { ...state, reload };
 }
 
 /** Oversigten: lokalt for egen atlet, fra API'et for en atlet man er træner for. */

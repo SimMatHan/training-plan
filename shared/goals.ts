@@ -1,5 +1,6 @@
 // Mål, milepæle og målforslag: værdier, navne og typer. Uden zod, så frontenden kan importere dem
 // (skemaerne står i goals.schema.ts). Holdes i sync med CHECK-constraints i migrations/0015_maal.sql.
+import type { CorosConnection } from './coros';
 import type { GoalKind } from './metrics';
 
 export type { GoalKind };
@@ -136,4 +137,6 @@ export interface CorosOverview {
   metrikker: { metricKey: string; dato: string; vaerdi: number; kilde: string }[];
   /** Løb med en COROS-aktivitet. */
   loebFraUret: { antal: number; senest: string | null };
+  /** Den direkte forbindelse (kun fra API'et). */
+  forbindelse?: CorosConnection;
 }

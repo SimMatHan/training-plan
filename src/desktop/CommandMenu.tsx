@@ -27,6 +27,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
       entry('Sider', '/maal/tidslinje', 'Tidslinje', ['mål', 'milepæl', 'blok']),
       entry('Sider', '/mobilitet', 'Mobilitetstests', ['knee-to-wall', 'måling']),
       entry('Sider', '/forslag', 'Forslag fra Claude'),
+      entry('Sider', '/datakilder', 'Datakilder', ['coros', 'synkronisering', 'ur']),
       entry('Sider', '/indstillinger', 'Indstillinger'),
     ];
     const all = createStaticSource<Entry>(

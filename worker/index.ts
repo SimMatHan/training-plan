@@ -9,6 +9,7 @@ import { athleteRoutes } from './routes/athlete';
 import { adminRoutes, authRoutes, meRoutes } from './routes/auth';
 import { feedRoutes } from './routes/calendar';
 import { publicCastRoutes } from './routes/cast';
+import { corosCallback } from './routes/coros';
 
 // Valideringsfejl på dansk (API og MCP-værktøjer).
 z.config(z.locales.da());
@@ -24,6 +25,8 @@ app.route('/me', meRoutes);
 app.route('/admin', adminRoutes);
 // TV'et i cast-tilstand: ingen login, kun det hemmelige token (eller koden fra telefonen).
 app.route('/cast', publicCastRoutes);
+// COROS sender brugeren tilbage hertil efter login; kræver sessionen fra den, der startede det.
+app.route('/coros', corosCallback);
 // Al data om en atlet: /api/a/<slug>/… Kun med en app-session; MCP-tokens gælder kun /mcp/<slug>,
 // så Claude aldrig kan godkende sine egne forslag eller aktivere en planversion via /api.
 app.use('/a/:slug/*', requireSession);
@@ -39,6 +42,9 @@ app.onError((err, c) => {
   return c.json({ error: 'Serverfejl' }, 500);
 });
 
+/** Skal være den samme som i wrangler.jsonc. */
+const COROS_CRON = '20 * * * *';
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const { pathname } = new URL(request.url);
@@ -53,8 +59,13 @@ export default {
     }
     return env.ASSETS.fetch(request);
   },
-  // Cron (wrangler.jsonc): morgenpåmindelsen om mobilitet kl. 6 dansk tid.
-  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+  // Cron (wrangler.jsonc): COROS hver time, og morgenpåmindelsen om mobilitet kl. 6 dansk tid.
+  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    if (controller.cron === COROS_CRON) {
+      const { corosEnv, syncDueConnections } = await import('./services/coros/sync');
+      ctx.waitUntil(syncDueConnections(corosEnv(env)).then((r) => console.log('coros', r)));
+      return;
+    }
     const { sendMorningReminders } = await import('./services/push');
     ctx.waitUntil(sendMorningReminders(env.DB, env.APP_ORIGIN ? new URL(env.APP_ORIGIN).origin : undefined).then((r) => console.log('påmindelser', r)));
   },

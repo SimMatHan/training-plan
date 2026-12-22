@@ -19,6 +19,7 @@ import { PlanEditPage } from './pages/PlanEditPage';
 import { ProposalPage, ProposalsPage } from './pages/ProposalPage';
 import { SessionRoute } from './pages/SessionLinkPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SourcesPage } from './pages/SourcesPage';
 import { TodayPage } from './pages/TodayPage';
 import { TvPage } from './pages/TvPage';
 import { WeekPage } from './pages/WeekPage';
@@ -99,6 +100,7 @@ export function App() {
           <Route path="/forslag/:id" component={ProposalPage} />
           <Route path="/forslag" component={ProposalsPage} />
           <Route path="/indstillinger" component={SettingsPage} />
+          <Route path="/datakilder" component={SourcesPage} />
           <Route component={TodayPage} />
         </Switch>
       </AppFrame>
