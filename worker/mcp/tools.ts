@@ -5,6 +5,7 @@
 // Fase 5: en forbindelse gælder præcis én atlet (/mcp/<slug>). Konteksten bærer atleten, og
 // hvert svar starter med "atlet", så Claude altid kan se, hvis data det er.
 // Ingen værktøjer sletter, aktiverer planversioner, godkender forslag eller ændrer logs.
+import { corosConnection } from '../services/coros/sync';
 import { z, ZodError } from 'zod';
 import type { Role } from '../../shared/athletes';
 import { DEFAULT_REMINDER_DAYS, measurementDue } from '../../shared/mobility';
@@ -214,7 +215,7 @@ export const TOOLS: ToolDef[] = [
     async run(ctx) {
       const { db, now, athlete } = ctx;
       const today = todayInCopenhagen(now);
-      const [active, pain, mobility, proposals, notes, goalData, goalProposals] = await Promise.all([
+      const [active, pain, mobility, proposals, notes, goalData, goalProposals, direct] = await Promise.all([
         findActivePlan(db, athlete.id),
         getPainTrend(db, athlete.id, addDays(today, -6), today),
         getMobilityTrend(db, athlete.id),
@@ -222,6 +223,7 @@ export const TOOLS: ToolDef[] = [
         listCoachNotes(db, athlete.id),
         loadProgressData(db, athlete.id, today),
         listGoalProposals(db, athlete.id, { status: 'afventer' }),
+        corosConnection(db, athlete.id),
       ]);
       const goals = goalOverview(goalData);
       const coros = corosAge(goalData);
@@ -252,7 +254,13 @@ export const TOOLS: ToolDef[] = [
           : null,
         milepaeleNaeste14Dage: upcomingMilestones(goalData).map((m) => `${MILESTONE_EMOJI[m.kind]} ${dayLabel(m.date, false)}${m.end_date ? `–${dayLabel(m.end_date, false)}` : ''} ${m.title}`),
         corosSenest: coros?.date ?? null,
-        ...(coros?.stale && { corosBesked: `Nyeste COROS-måling er ${coros.ageDays} dage gammel. Hent nye med COROS og gem dem med gem_coros_data` }),
+        corosDirekte: direct.status === 'ingen' ? 'ikke forbundet' : direct.status === 'udløbet' ? 'login er udløbet' : `forbundet, sidst hentet ${direct.lastSuccess ?? 'aldrig'}`,
+        ...(coros?.stale && {
+          corosBesked:
+            direct.status === 'aktiv'
+              ? `Nyeste COROS-måling er ${coros.ageDays} dage gammel, selv om Træningsnav er forbundet direkte. Se Datakilder i appen`
+              : `Nyeste COROS-måling er ${coros.ageDays} dage gammel. Hent nye med COROS og gem dem med gem_coros_data`,
+        }),
       };
       if (!active) return { ...base, plan: 'Ingen aktiv plan endnu. Hent profilen med hent_profil og lav en plan med foreslaa_ny_plan.' };
       const { meta, plan } = active;

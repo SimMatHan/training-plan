@@ -11,8 +11,9 @@
 	"minify": true,
 	// Morgenpåmindelsen om mobilitet kl. 6 dansk tid. Cron er i UTC: kl. 4 (sommertid) og 5 (vintertid);
 	// koden sender kun i den kørsel, hvor klokken er 6 i Danmark.
+	// "20 * * * *": henter fra COROS (worker/index.ts, COROS_CRON).
 	"triggers": {
-		"crons": ["0 4 * * *", "0 5 * * *"]
+		"crons": ["0 4 * * *", "0 5 * * *", "20 * * * *"]
 	},
 	"assets": {
 		"directory": "./dist",

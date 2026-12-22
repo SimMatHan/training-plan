@@ -2,7 +2,7 @@
 // gem_coros_data), kalenderfeedet og appen (grafer, formattering). Uden zod, så frontenden kan importere det.
 //
 // To slags metrikker:
-//   gemt      ligger i metric_snapshots (COROS via Claude, eller manuel indtastning). Kun de kan gemmes.
+//   gemt      ligger i metric_snapshots (COROS direkte eller via Claude, eller manuel indtastning). Kun de kan gemmes.
 //   beregnet  regnes live ud fra Træningsnavs egne data (sæt, løb, smerte, mobilitet, plan) og gemmes aldrig.
 // Nogle beregnede metrikker har en parameter: 'e1rm:<exerciseId>', 'mobilitet_diff:<testId>', 'smerte_groen_andel:<monitorId>'.
 //
@@ -57,7 +57,7 @@ export interface MetricDef {
   goalKinds: GoalKind[];
 }
 
-const COROS = 'COROS (via Claude) eller manuel';
+const COROS = 'COROS eller manuel';
 
 export const METRICS: readonly MetricDef[] = [
   // ─── Gemte: COROS EvoLab ──────────────────────────────────────────────────
@@ -74,6 +74,8 @@ export const METRICS: readonly MetricDef[] = [
   { key: 'hvilepuls', name: 'Hvilepuls', unit: 'bpm', better: 'lavere', format: 'heltal', stored: true, from: COROS, range: [25, 120], goalKinds: ['proces'] },
   { key: 'hrv_nat', name: 'HRV (nat)', unit: 'ms', better: 'hoejere', format: 'heltal', stored: true, from: COROS, range: [5, 300], goalKinds: ['proces'] },
   { key: 'soevn_min', name: 'Søvn', unit: 'min', better: 'hoejere', format: 'minutter', stored: true, from: COROS, range: [0, 1200], goalKinds: ['proces'] },
+  { key: 'soevn_score', name: 'Søvnscore', unit: 'point', better: 'hoejere', format: 'heltal', stored: true, from: COROS, range: [0, 100], goalKinds: ['proces'] },
+  { key: 'restitution_pct', name: 'Restitution', unit: '%', better: 'hoejere', format: 'heltal', stored: true, from: COROS, range: [0, 100], goalKinds: ['proces'] },
   { key: 'kropsvaegt_kg', name: 'Kropsvægt', unit: 'kg', better: 'neutral', format: 'decimal', stored: true, from: 'COROS eller vægtindtastning i appen', range: [30, 250], goalKinds: ['vægt'] },
   // ─── Beregnede ────────────────────────────────────────────────────────────
   { key: 'kropsvaegt_7d_snit', name: 'Kropsvægt, 7-dages snit', unit: 'kg', better: 'neutral', format: 'decimal', stored: false, from: 'Beregnet af kropsvægt (manuel vinder over COROS samme dag)', goalKinds: ['vægt'] },

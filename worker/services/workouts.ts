@@ -63,6 +63,7 @@ export async function logRun(
   athleteId: number,
   raw: RunInput,
   now = new Date(),
+  source: 'claude' | 'app' = 'claude',
 ): Promise<{ workout: Workout; pain: PainScore[]; existing?: boolean }> {
   const input = RunInput.parse(raw);
   if (input.date > todayInCopenhagen(now)) throw new ValidationError('Datoen ligger i fremtiden');
@@ -105,7 +106,7 @@ export async function logRun(
     type: 'løb',
     rpe: input.rpe,
     note: input.note || null,
-    source: 'claude',
+    source,
     external_id: null,
     distance_km: input.distanceKm,
     duration_sec: input.durationSec,

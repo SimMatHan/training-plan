@@ -1,4 +1,4 @@
-// /api/a/:slug/goals, /metrics, /coros og /goal-proposals. Træneren kan se alt; mål ændres kun af atleten selv (via
+// /api/a/:slug/goals, /metrics og /goal-proposals. Træneren kan se alt; mål ændres kun af atleten selv (via
 // sync, som kræver ejer) eller som Claudes forslag, som kun atleten kan godkende og afvise.
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -11,7 +11,6 @@ import { todayInCopenhagen } from '../services/clock';
 import { ValidationError } from '../services/errors';
 import { getCharts, getGoalDetail, getGoalOverview, getMetricSeries, getTimeline } from '../services/goals';
 import { approveGoalProposal, getGoalProposal, listGoalProposals, rejectGoalProposal } from '../services/goals/proposals';
-import { corosOverview } from '../services/goals/snapshots';
 
 const uuid = (s: string, what: string) => {
   const r = z.uuid().safeParse(s);
@@ -45,8 +44,6 @@ export const metricRoutes = new Hono<AppEnv>().get('/:key', async (c) =>
     }),
   ),
 );
-
-export const corosRoutes = new Hono<AppEnv>().get('/', async (c) => c.json(await corosOverview(c.env.DB, c.var.access.athleteId)));
 
 export const goalProposalRoutes = new Hono<AppEnv>()
   .get('/', async (c) => {

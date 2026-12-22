@@ -18,7 +18,8 @@ import {
 } from '../services/athletes';
 import { calendarRoutes } from './calendar';
 import { castRoutes } from './cast';
-import { corosRoutes, goalProposalRoutes, goalRoutes, metricRoutes } from './goals';
+import { corosRoutes } from './coros';
+import { goalProposalRoutes, goalRoutes, metricRoutes } from './goals';
 import { exportRoutes, historyRoutes } from './history';
 import { planRoutes } from './plan';
 import { mcpRoutes, proposalRoutes } from './proposals';
