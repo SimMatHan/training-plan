@@ -1,4 +1,4 @@
-/** iOS-segmenteret kontrol på --fill (synlig på både kort og baggrund); det valgte segment er en hvid pille med svag skygge. */
+/** iOS-segmenteret kontrol på --fill (synlig på både kort og baggrund); det valgte segment er en lysere pille med svag skygge. */
 export function Segmented<T extends string>({
   options,
   value,
@@ -23,7 +23,7 @@ export function Segmented<T extends string>({
             aria-pressed={selected}
             onClick={() => onChange(o.value)}
             className={`min-h-10 flex-1 rounded-[9px] px-3 text-secondary font-semibold whitespace-nowrap transition-[background-color,box-shadow] duration-200 ease-ios ${
-              selected ? 'bg-surface text-ink shadow-pill' : 'text-ink-2'
+              selected ? 'bg-segment text-ink shadow-pill' : 'text-ink-2 hover:text-ink'
             }`}
           >
             {o.label}

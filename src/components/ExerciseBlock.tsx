@@ -199,7 +199,7 @@ export function ExerciseBlock({
           />
           <div className="min-w-0 flex-1">
             <h2 className="text-headline">
-              <Link href={`/historik/oevelse/${encodeURIComponent(exercise.id)}`} className="text-brand-red">
+              <Link href={`/historik/oevelse/${encodeURIComponent(exercise.id)}`} className="text-brand-ink underline-offset-4 hover:underline">
                 {label}
               </Link>
             </h2>

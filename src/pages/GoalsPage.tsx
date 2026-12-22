@@ -17,7 +17,7 @@ import { useMe } from '../lib/auth';
 import { todayIso } from '../lib/dates';
 import { useDesktop } from '../lib/media';
 import { Avatar } from '../ui/Avatar';
-import { ButtonLink, SmallButton } from '../ui/Button';
+import { ButtonLink, SmallButton, textLink } from '../ui/Button';
 import { Card, Group, InsetList, InsetRow, RowText } from '../ui/InsetList';
 import { Muted, Screen } from '../ui/Screen';
 import { ReadOnlyNote } from './ProposalPage';
@@ -144,7 +144,7 @@ export function GoalsPage() {
                   <>
                     <div className="mb-2 flex items-center justify-between gap-3 px-1">
                       <h2 className="text-title">{detail.goal.title}</h2>
-                      <Link href={`/maal/${detail.goal.uuid}${who.query}`} className="shrink-0 text-footnote font-semibold text-brand-red">
+                      <Link href={`/maal/${detail.goal.uuid}${who.query}`} className={textLink}>
                         Åbn
                       </Link>
                     </div>
@@ -161,7 +161,7 @@ export function GoalsPage() {
             <Group title="Flere grafer">
               <div className="grid grid-cols-3 gap-4">
                 {(['taerskel', 'belastning', 'restitution'] as ChartId[]).map((id) => (
-                  <ChartCard key={id} title={chartTitle(id)} action={<Link href={`/maal/graf/${id}${who.query}`} className="text-footnote font-semibold text-brand-red">Stor</Link>}>
+                  <ChartCard key={id} title={chartTitle(id)} action={<Link href={`/maal/graf/${id}${who.query}`} className={textLink}>Stor</Link>}>
                     <ChartById id={id} charts={charts} />
                   </ChartCard>
                 ))}
@@ -189,7 +189,7 @@ function TimelineActions({ readOnly, goals, query, full = false }: { readOnly: b
   return (
     <div className="flex items-center gap-2">
       {!full && (
-        <Link href={`/maal/tidslinje${query}`} className="text-footnote font-semibold text-brand-red">
+        <Link href={`/maal/tidslinje${query}`} className={textLink}>
           Hele skærmen
         </Link>
       )}
@@ -209,7 +209,7 @@ function Hero({ summary, href, onClick }: { summary: GoalSummary; href?: string;
   const c = progress.criterion;
   const body = (
     <>
-      <p className="text-footnote font-semibold text-brand-red">Næste A-mål</p>
+      <p className="text-footnote font-semibold text-brand-ink">Næste A-mål</p>
       <h2 className="mt-0.5 text-title">{goal.title}</h2>
       <p className="num mt-0.5 text-secondary text-ink-2">
         {dayLabel(goal.target_date)} · {daysLeftText(progress.daysLeft)}

@@ -8,13 +8,14 @@ import { usePlan } from '../data/plan';
 import { formatLong, fromIsoDate, todayIso } from '../lib/dates';
 import { monthGrid, shiftMonth, type DayEntry, type DayState } from '../logic/calendar';
 import { formatDecimal } from '../logic/numbers';
+import { roundButton, smallButton } from '../ui/Button';
 import { Card } from '../ui/InsetList';
 import { Muted, Screen } from '../ui/Screen';
 import { PlanStatus } from './PlanStatus';
 
 const monthName = new Intl.DateTimeFormat('da-DK', { month: 'long' });
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const HEAD = ['M', 'T', 'O', 'T', 'F', 'L', 'S'];
+const HEAD = ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'];
 
 const STATE_TEXT: Record<DayState, string> = { lavet: 'lavet', 'i-gang': 'i gang', planlagt: 'planlagt', misset: 'misset', 'sprunget-over': 'sprunget over' };
 
@@ -30,19 +31,28 @@ function Dot({ entry }: { entry: Pick<DayEntry, 'category' | 'state'> }) {
   return <span aria-hidden="true" className="inline-block size-[7px] shrink-0 rounded-full" style={style} />;
 }
 
+/** En session i en dag på computer: prik og navn. Misset og sprunget over er dæmpet, som i ugelisten. */
+function CellLine({ entry, title }: { entry: Pick<DayEntry, 'category' | 'state'>; title: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5 px-1">
+      <Dot entry={entry} />
+      <span className={`truncate text-footnote ${entry.state === 'misset' || entry.state === 'sprunget-over' ? 'text-ink-2' : 'text-ink'}`}>{title}</span>
+    </span>
+  );
+}
+
 function MonthNav({ month, onStep, showToday }: { month: string; onStep: (n: number) => void; showToday: boolean }) {
-  const btn = 'grid size-11 place-items-center rounded-full bg-fill text-ink';
   return (
     <div className="flex items-center gap-2">
       {showToday && (
-        <button type="button" onClick={() => onStep(0)} className="min-h-11 rounded-full bg-fill px-3.5 text-secondary font-semibold text-ink">
+        <button type="button" onClick={() => onStep(0)} className={smallButton('secondary', 'px-3.5')}>
           I dag
         </button>
       )}
-      <button type="button" onClick={() => onStep(-1)} aria-label={`Forrige måned (${cap(monthName.format(fromIsoDate(`${shiftMonth(month, -1)}-01`)))})`} className={btn}>
+      <button type="button" onClick={() => onStep(-1)} aria-label={`Forrige måned (${cap(monthName.format(fromIsoDate(`${shiftMonth(month, -1)}-01`)))})`} className={roundButton}>
         <CaretLeft size={18} weight="bold" aria-hidden="true" />
       </button>
-      <button type="button" onClick={() => onStep(1)} aria-label={`Næste måned (${cap(monthName.format(fromIsoDate(`${shiftMonth(month, 1)}-01`)))})`} className={btn}>
+      <button type="button" onClick={() => onStep(1)} aria-label={`Næste måned (${cap(monthName.format(fromIsoDate(`${shiftMonth(month, 1)}-01`)))})`} className={roundButton}>
         <CaretRight size={18} weight="bold" aria-hidden="true" />
       </button>
     </div>
@@ -80,24 +90,28 @@ export function CalendarPage() {
 
   return (
     <Screen
+      wide
       title={cap(monthName.format(fromIsoDate(`${month}-01`)))}
       subtitle={month.slice(0, 4)}
       accessory={<><MonthNav month={month} onStep={step} showToday={month !== thisMonth} /><MeAvatar /></>}
     >
-      <Card className="mb-3 px-2 pt-3 pb-2">
-        <div className="grid grid-cols-[22px_repeat(7,minmax(0,1fr))] items-center">
-          <span className="text-center text-caption text-ink-3" title="Uge i planen">
+      <Card className="mb-3 px-2 pt-3 pb-2 lg:px-3">
+        <div className="grid grid-cols-[22px_repeat(7,minmax(0,1fr))] items-center lg:grid-cols-[36px_repeat(7,minmax(0,1fr))] lg:items-stretch">
+          <span className="text-center text-caption text-ink-2" title="Uge i planen">
             Uge
           </span>
           {HEAD.map((d, i) => (
-            <span key={i} className="pb-1 text-center text-caption font-semibold text-ink-2">
-              {d}
+            <span key={i} className="pb-1 text-center text-caption font-semibold text-ink-2 lg:px-2.5 lg:pb-2 lg:text-left lg:text-footnote">
+              <span className="lg:hidden" aria-hidden="true">
+                {d[0]}
+              </span>
+              <span className="sr-only lg:not-sr-only">{d}</span>
             </span>
           ))}
           {grid.map((week) => {
             const planWeek = weekForDate(plan, week[0]) ?? weekForDate(plan, week[6]);
             return [
-              <span key={`u${week[0]}`} className="num text-center text-caption text-ink-3" aria-hidden="true">
+              <span key={`u${week[0]}`} className="num text-center text-caption text-ink-2 lg:pt-3 lg:text-footnote" aria-hidden="true">
                 {planWeek?.weekNo ?? ''}
               </span>,
               ...week.map((date) => {
@@ -117,18 +131,26 @@ export function CalendarPage() {
                     href={`/dag/${date}`}
                     aria-label={label}
                     aria-current={isToday ? 'date' : undefined}
-                    className={`flex min-h-[54px] flex-col items-center gap-1 rounded-[10px] pt-1 pb-1.5 transition-colors duration-150 active:bg-surface-2 ${outside ? 'opacity-35' : ''}`}
+                    className={`flex min-h-[54px] flex-col items-center gap-1 rounded-[10px] pt-1 pb-1.5 transition-colors duration-150 hover:bg-hover active:bg-surface-2 lg:min-h-[104px] lg:items-stretch lg:rounded-none lg:border-t-[0.5px] lg:border-separator lg:p-1.5 ${outside ? 'opacity-40' : ''}`}
                   >
                     <span
                       className={`num grid size-8 place-items-center rounded-full text-body ${isToday ? 'bg-brand font-semibold text-on-brand' : 'text-ink'}`}
                     >
                       {Number(date.slice(8))}
                     </span>
-                    <span className="flex h-[7px] items-center gap-[3px]">
+                    <span className="flex h-[7px] items-center gap-[3px] lg:hidden">
                       {entries.slice(0, 3).map((e) => (
                         <Dot key={e.key} entry={e} />
                       ))}
                       {mobility && entries.length < 3 && <Dot entry={{ category: 'mobility', state: 'lavet' }} />}
+                    </span>
+                    {/* Computer: sessionernes navne i stedet for kun prikker. */}
+                    <span className="hidden min-w-0 flex-col gap-0.5 lg:flex">
+                      {entries.slice(0, 3).map((e) => (
+                        <CellLine key={e.key} entry={e} title={e.title} />
+                      ))}
+                      {mobility && entries.length < 3 && <CellLine entry={{ category: 'mobility', state: 'lavet' }} title="Mobilitet" />}
+                      {entries.length > 3 && <span className="px-1 text-caption text-ink-2">+{entries.length - 3} mere</span>}
                     </span>
                   </Link>
                 );
@@ -148,10 +170,10 @@ export function CalendarPage() {
           </span>
         </div>
       </Card>
-      <Muted className="mb-8 px-1">Tryk på en dag for at se hele dagens træning.</Muted>
+      <Muted className="mb-8 px-1 lg:hidden">Tryk på en dag for at se hele dagens træning.</Muted>
 
       {data && (
-        <section aria-label={`${cap(monthName.format(fromIsoDate(`${month}-01`)))} i tal`} className="mb-10">
+        <section aria-label={`${cap(monthName.format(fromIsoDate(`${month}-01`)))} i tal`} className="mb-10 lg:mt-8">
           <h2 className="mb-3 px-1 text-title">{cap(monthName.format(fromIsoDate(`${month}-01`)))} i tal</h2>
           <Card>
             <dl className="grid grid-cols-3 gap-3">

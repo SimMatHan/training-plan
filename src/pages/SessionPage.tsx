@@ -236,7 +236,7 @@ export function SessionPage() {
   }
 
   return (
-    <main className={`mx-auto max-w-xl px-4 ${timerFor ? (timerCompact ? 'pb-36' : 'pb-[24rem]') : 'pb-12'}`}>
+    <main className={`mx-auto max-w-xl px-4 lg:max-w-[704px] ${timerFor ? (timerCompact ? 'pb-36' : 'pb-[24rem]') : 'pb-12'}`}>
       {/* Fast flade, ikke blur: Safari på iPhone slørede også bjælkens egen tekst. */}
       <header className="pt-safe sticky top-0 z-20 -mx-4 border-b-[0.5px] border-separator bg-bg px-3">
         <div className="flex h-14 items-center gap-2">
@@ -293,7 +293,7 @@ export function SessionPage() {
               <section key={slot.slotId} id={slotDomId(slot.slotId)} aria-label={slot.superset ? 'Superset' : undefined} className="flex scroll-mt-24 flex-col gap-2">
                 {slot.superset && (
                   <p className="px-1 text-footnote">
-                    <span className="font-semibold text-brand-red">Superset</span>
+                    <span className="font-semibold text-brand-ink">Superset</span>
                     <span className="text-ink-2"> · tag dem lige efter hinanden; pause efter anden øvelse</span>
                   </p>
                 )}

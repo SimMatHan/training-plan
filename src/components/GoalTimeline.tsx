@@ -59,7 +59,7 @@ export function TimelineGrid({ timeline, today, selected, onSelect, query = '' }
             {weeks.map((w) => (
               <span
                 key={w}
-                className={`num absolute top-0 text-center text-caption ${w === mondayOf(today) ? 'font-semibold text-ink' : 'text-ink-3'}`}
+                className={`num absolute top-0 text-center text-caption ${w === mondayOf(today) ? 'font-semibold text-ink' : 'text-ink-2'}`}
                 style={{ left: pos(w), width: span(w, addDays(w, 6)) }}
                 title={`Uge ${isoWeek(w)}, ${dayLabel(w, false)}–${dayLabel(addDays(w, 6), false)}`}
               >
@@ -123,7 +123,7 @@ export function TimelineGrid({ timeline, today, selected, onSelect, query = '' }
                 </div>
               ))}
               <div className="absolute inset-y-0 w-0 border-l-[1.5px] border-brand-red" style={{ left: pos(today) }}>
-                <span className="absolute -bottom-4 -translate-x-1/2 text-caption font-semibold text-brand-red">i dag</span>
+                <span className="absolute -bottom-4 -translate-x-1/2 text-caption font-semibold text-brand-ink">i dag</span>
               </div>
             </Overlay>
           </div>
@@ -260,7 +260,7 @@ export function TimelineList({ timeline, today, query = '' }: { timeline: Timeli
                   Uge {isoWeek(w)}
                   {isNow && ' · denne uge'}
                 </span>
-                <span className="num truncate text-ink-3">
+                <span className="num truncate text-ink-2">
                   {dayLabel(w, false)}–{dayLabel(end, false)}
                 </span>
               </div>

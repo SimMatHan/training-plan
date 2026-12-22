@@ -9,7 +9,7 @@ export interface Tab {
   active: boolean;
 }
 
-/** 4–5 faner, gennemsigtig med blur, hårfin topkant, safe-area i bunden. Aktiv = --brand-red. */
+/** 4–5 faner, gennemsigtig med blur, hårfin topkant, safe-area i bunden. Aktiv = fyldt og rød. */
 export function TabBar({ tabs }: { tabs: Tab[] }) {
   const { shift, ref } = useFixedBottom();
   return (
@@ -20,9 +20,10 @@ export function TabBar({ tabs }: { tabs: Tab[] }) {
             <Link
               href={href}
               aria-current={active ? 'page' : undefined}
-              className={`flex min-h-[50px] flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 text-tab ${active ? 'text-brand-red' : 'text-ink-3'}`}
+              className={`flex min-h-[50px] flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 text-tab transition-transform duration-150 ease-ios active:scale-[.94] ${active ? 'text-brand-ink' : 'text-ink-2'}`}
             >
-              <Glyph size={26} weight="fill" aria-hidden="true" />
+              {/* Aktiv: fyldt ikon og farve, så fanen kan kendes uden farvesyn. */}
+              <Glyph size={26} weight={active ? 'fill' : 'regular'} className={active ? 'text-brand-red' : ''} aria-hidden="true" />
               {label}
             </Link>
           </li>

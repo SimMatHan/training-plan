@@ -36,7 +36,7 @@ export function MobilityBlockCard({
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3 rounded-card bg-surface p-3 text-left">
         <IconTile category="mobility" size={44} />
         <span className="min-w-0 flex-1">
-          <span className="block text-headline text-brand-red">{title}</span>
+          <span className="block text-headline text-brand-ink">{title}</span>
           <span className="num block text-footnote text-ink-2">
             {kicker && `${kicker} · `}
             {block.items.length} øvelser{block.durationMin && ` · ${block.durationMin.min}–${block.durationMin.max} min`}

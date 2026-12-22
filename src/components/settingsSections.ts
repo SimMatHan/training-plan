@@ -12,7 +12,7 @@ export interface SettingsSection {
 const section = (id: string, title: string, icon: Icon, description: string): SettingsSection => ({ id, title, icon, description });
 
 export const SECTIONS = {
-  konto: section('konto', 'Konto', UserCircle, 'Hvem der er logget ind på denne telefon.'),
+  konto: section('konto', 'Konto', UserCircle, 'Hvem der er logget ind på denne enhed.'),
   plan: section('plan', 'Plan', ClipboardText, 'Den aktive planversion. Ret øvelserne i en session, eller skift tilbage til en tidligere version; loghistorikken bevares.'),
   overvaagning: section(
     'overvaagning',
@@ -21,7 +21,7 @@ export const SECTIONS = {
     'Smerte-monitors får en score efter hver træning og et spørgsmål morgenen efter (trafiklys). Grænserne står under hver monitor; Claude kan foreslå at ændre dem. Mobilitetstests minder dig om en ny måling efter 14 dage.',
   ),
   deling: section('deling', 'Deling', Users, 'En træner kan se din uge, historik og Claudes forslag og bruge Claude til at lave dit program. Kun du kan logge og godkende forslag.'),
-  paamindelser: section('paamindelser', 'Påmindelser', Bell, 'En notifikation kl. 6 om morgenen på dage uden styrketræning, så du husker mobilitet. Gælder denne telefon.'),
+  paamindelser: section('paamindelser', 'Påmindelser', Bell, 'En notifikation kl. 6 om morgenen på dage uden styrketræning, så du husker mobilitet. Gælder denne enhed.'),
   kalender: section('kalender', 'Kalender', CalendarBlank, 'Abonnér på træningsplanen i din kalender. Den opdaterer sig selv, når planen ændres, når du logger en session, og når du flytter en.'),
   coros: section('coros', 'COROS', Watch, 'Målinger fra uret, som Claude gemmer i det ugentlige check-in (VO2max, prognoser, tærskel, hvilepuls, HRV, søvn, belastning og vægt). Du kan også taste en værdi selv; samme dag bruges din.'),
   claude: section('claude', 'Claude', Sparkle, 'Én forbindelse pr. atlet, så Claude aldrig blander jeres data.'),
