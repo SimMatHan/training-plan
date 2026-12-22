@@ -12,6 +12,7 @@ import { MEASURE_UNIT } from '../../shared/strength';
 import { logCorosActivity } from '../data/coros';
 import { useRemote } from '../data/goals';
 import { usePlan } from '../data/plan';
+import { useSyncState } from '../data/sync';
 import { useRunDays } from '../data/runDays';
 import { athleteApi } from '../lib/api';
 import { formatDecimal } from '../logic/numbers';
@@ -89,9 +90,11 @@ function KmCard({ charts, own, readOnly, query, slug }: Props) {
 function MissingRuns({ slug }: { slug: string }) {
   const activities = useRemote<CorosActivity[]>(slug, '/coros/activities');
   const logged = useRunDays();
+  const synced = useSyncState().lastSyncAt != null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  if (!logged) return null;
+  // Først når loggen er hentet: ellers ligner et løb, der er logget i hånden, et løb der mangler.
+  if (!logged || !synced) return null;
   const missing = (activities.value ?? []).filter((a) => activityKind(a.sportType) === 'løb' && !a.workoutUuid && a.distanceM && !logged.has(a.date));
   if (!missing.length) return null;
   const km = missing.reduce((sum, a) => sum + a.distanceM! / 1000, 0);

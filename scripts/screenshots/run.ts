@@ -538,10 +538,11 @@ const scenarios: Scenario[] = [
     name: '60h-loeb-kun-paa-uret',
     coros: 'forbundet',
     run: async (p) => {
-      const extra = [{ ...f.corosActivities[0], id: '9', date: '2026-10-31', distanceM: 5400, workoutUuid: null }];
+      const extra = [{ ...f.corosActivities[0], id: '9', date: '2026-10-30', distanceM: 5400, workoutUuid: null }];
       await p.route('**/coros/activities', (r) => r.fulfill({ json: [...f.corosActivities, ...extra] }));
       await p.goto('/maal');
-      await p.getByRole('button', { name: 'Føj til loggen' }).waitFor();
+      await p.getByText('gange siden').first().waitFor();
+      await p.getByRole('button', { name: 'Føj til loggen' }).scrollIntoViewIfNeeded();
     },
   },
   { name: '60c-vaelg-oevelser', run: (p) => p.goto('/maal').then(() => p.getByRole('button', { name: 'Vælg øvelser' }).click()).then(() => p.getByRole('dialog').waitFor()) },
