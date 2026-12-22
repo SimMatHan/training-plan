@@ -11,6 +11,8 @@ export function ExerciseRow({
   value,
   sub,
   href,
+  onClick,
+  current = false,
 }: {
   category: Category;
   name: ReactNode;
@@ -20,9 +22,12 @@ export function ExerciseRow({
   /** Fx "8 reps". */
   sub?: ReactNode;
   href?: string;
+  /** I stedet for `href`: vælg rækken (øvelsen vises ved siden af listen). */
+  onClick?: () => void;
+  current?: boolean;
 }) {
   return (
-    <InsetRow href={href} chevron={!!href}>
+    <InsetRow href={href} onClick={onClick} pressed={onClick ? current : undefined} chevron={!!href || !!onClick} className={current ? 'bg-surface-2' : ''}>
       <IconTile category={category} />
       <RowText title={name} detail={detail} />
       {value != null && <RowValue primary={value} secondary={sub} />}

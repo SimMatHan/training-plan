@@ -16,7 +16,7 @@ import { bestE1rm, bestReps, repsAtTop, totalSeconds } from '../logic/strength';
 import { HeroNumber } from '../ui/HeroNumber';
 import { Card, Group, InsetList, InsetRow, RowText, RowValue } from '../ui/InsetList';
 import { LineChart } from '../ui/LineChart';
-import { Muted, Screen } from '../ui/Screen';
+import { Columns, Muted, Screen } from '../ui/Screen';
 import { Segmented } from '../ui/Segmented';
 import { PlanStatus } from './PlanStatus';
 import { ReadOnlyNote } from './ProposalPage';
@@ -75,10 +75,14 @@ const monthsBack = (iso: string, months: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-/** Bliver jeg stærkere? Bedste resultat som heltetal, grafen og alle gange. */
+/** Siden for én øvelse. På brede skærme viser Historik det samme ved siden af listen (`panel`). */
 export function ExerciseHistoryPage() {
   const [, params] = useRoute('/historik/oevelse/:id');
-  const exerciseId = params?.id ?? '';
+  return <ExerciseHistoryView exerciseId={params?.id ?? ''} />;
+}
+
+/** Bliver jeg stærkere? Bedste resultat som heltetal, grafen og alle gange. */
+export function ExerciseHistoryView({ exerciseId, panel = false }: { exerciseId: string; panel?: boolean }) {
   const { active: ownPlan } = usePlan();
   // ?atlet=<slug>: trænervisning, hentet fra serveren.
   const viewed = useViewedAthlete(new URLSearchParams(useSearch()).get('atlet'));
@@ -103,8 +107,7 @@ export function ExerciseHistoryPage() {
   const options = METRICS[kind];
   const chosen = options.find((o) => o.value === metric) ?? options[0];
   const series = chosen.series;
-  const toPoints = (list: E[]) =>
-    list.map((e) => ({ key: e.workoutUuid, date: e.date, value: series.value(e) })).filter((p): p is { key: string; date: string; value: number } => p.value != null);
+  const toPoints = (list: E[]) => list.map((e) => ({ key: e.workoutUuid, date: e.date, value: series.value(e) })).filter((p): p is { key: string; date: string; value: number } => p.value != null);
   const points = toPoints(inPeriod);
   const all = toPoints(chronological);
   const best = all.length ? Math.max(...all.map((p) => p.value)) : undefined;
@@ -117,7 +120,7 @@ export function ExerciseHistoryPage() {
       <select
         value={months}
         onChange={(e) => setMonths(Number(e.target.value))}
-        className="min-h-9 appearance-none rounded-full bg-fill pr-8 pl-3.5 text-secondary font-semibold text-ink"
+        className="min-h-9 appearance-none rounded-full bg-fill transition-colors duration-150 hover:bg-fill-strong pr-8 pl-3.5 text-secondary font-semibold text-ink"
       >
         {PERIODS.map((p) => (
           <option key={p.months} value={p.months}>
@@ -129,71 +132,81 @@ export function ExerciseHistoryPage() {
     </label>
   );
 
-  return (
-    <Screen title={name} back={back} accessory={history?.length ? period : undefined}>
-      {!viewed.own && <ReadOnlyNote name={viewed.name} />}
-      {history === undefined ? (
-        <Muted>Henter …</Muted>
-      ) : history.length === 0 ? (
-        <Muted>Ingen logninger endnu.</Muted>
-      ) : (
-        <>
-          <Segmented className="mb-5" label="Vis" value={chosen.value} onChange={setMetric} options={options.map(({ value, label }) => ({ value, label }))} />
-          {best != null && (
-            <div className="mb-4 flex items-start justify-between gap-3 px-1">
-              <HeroNumber className="min-w-0" label="Bedste resultat" value={formatDecimal(best)} unit={series.unit} />
-              <ExerciseIllustration id={exerciseId} name={name} />
-            </div>
-          )}
-
-          <Card className="mb-3">
-            {points.length > 0 ? (
-              <LineChart key={`${chosen.value}-${months}`} label={series.label} unit={series.unit} points={points} />
-            ) : (
-              <Muted>{all.length ? 'Ingen logninger i perioden.' : kind === 'weight_reps' ? 'Ingen vægt logget endnu.' : 'Intet logget endnu.'}</Muted>
-            )}
-            {series.note && points.length > 0 && <p className="mt-2 text-footnote text-ink-2">{series.note}</p>}
-          </Card>
-
-          {points.length > 0 && (
-            <dl className="mb-10 grid grid-cols-3 gap-3 px-1">
-              <Stat label="Start" value={formatDecimal(points[0].value)} unit={series.unit} />
-              <Stat
-                label="Stigning"
-                value={`${change! > 0 ? '+' : change! < 0 ? '−' : ''}${formatDecimal(Math.abs(change!))}`}
-                unit={series.unit}
-                accent={change! > 0}
-              />
-              <Stat label="Pas" value={String(inPeriod.length)} />
-            </dl>
-          )}
-
-          <Group title="Alle gange">
-            <InsetList>
-              {history.map((e) => {
-                const session = e.sessionId && active ? getSession(active.plan, e.sessionId) : undefined;
-                const v = series.value(e);
-                return (
-                  <InsetRow key={e.workoutUuid} href={viewed.own ? `/session/${e.workoutUuid}` : undefined}>
-                    <RowText
-                      title={formatShort(e.date)}
-                      detail={
-                        <>
-                          {e.variant && `${e.variant}: `}
-                          {summarizeSets(e.sets, kind)}
-                          {e.rpe != null && `, RPE ${formatDecimal(e.rpe)}`}
-                          {e.note && <span className="block">“{e.note}”</span>}
-                        </>
-                      }
-                    />
-                    <RowValue primary={v != null ? `${formatDecimal(v)} ${series.unit}` : '–'} secondary={[e.weekNo && `Uge ${e.weekNo}`, session?.name].filter(Boolean).join(' · ')} />
-                  </InsetRow>
-                );
-              })}
-            </InsetList>
-          </Group>
-        </>
+  const status = history === undefined ? <Muted>Henter …</Muted> : history.length === 0 ? <Muted>Ingen logninger endnu.</Muted> : null;
+  const chart = (
+    <>
+      <Segmented className="mb-5" label="Vis" value={chosen.value} onChange={setMetric} options={options.map(({ value, label }) => ({ value, label }))} />
+      {best != null && (
+        <div className="mb-4 flex items-start justify-between gap-3 px-1">
+          <HeroNumber className="min-w-0" label="Bedste resultat" value={formatDecimal(best)} unit={series.unit} />
+          <ExerciseIllustration id={exerciseId} name={name} />
+        </div>
       )}
+
+      <Card className="mb-3">
+        {points.length > 0 ? (
+          <LineChart key={`${chosen.value}-${months}`} label={series.label} unit={series.unit} points={points} />
+        ) : (
+          <Muted>{all.length ? 'Ingen logninger i perioden.' : kind === 'weight_reps' ? 'Ingen vægt logget endnu.' : 'Intet logget endnu.'}</Muted>
+        )}
+        {series.note && points.length > 0 && <p className="mt-2 text-footnote text-ink-2">{series.note}</p>}
+      </Card>
+
+      {points.length > 0 && (
+        <dl className="mb-10 grid grid-cols-3 gap-3 px-1">
+          <Stat label="Start" value={formatDecimal(points[0].value)} unit={series.unit} />
+          <Stat label="Stigning" value={`${change! > 0 ? '+' : change! < 0 ? '−' : ''}${formatDecimal(Math.abs(change!))}`} unit={series.unit} accent={change! > 0} />
+          <Stat label="Pas" value={String(inPeriod.length)} />
+        </dl>
+      )}
+    </>
+  );
+  const sessions = (
+    <Group title="Alle gange">
+      <InsetList>
+        {history?.map((e) => {
+          const session = e.sessionId && active ? getSession(active.plan, e.sessionId) : undefined;
+          const v = series.value(e);
+          return (
+            <InsetRow key={e.workoutUuid} href={viewed.own ? `/session/${e.workoutUuid}` : undefined}>
+              <RowText
+                title={formatShort(e.date)}
+                detail={
+                  <>
+                    {e.variant && `${e.variant}: `}
+                    {summarizeSets(e.sets, kind)}
+                    {e.rpe != null && `, RPE ${formatDecimal(e.rpe)}`}
+                    {e.note && <span className="block">“{e.note}”</span>}
+                  </>
+                }
+              />
+              <RowValue primary={v != null ? `${formatDecimal(v)} ${series.unit}` : '–'} secondary={[e.weekNo && `Uge ${e.weekNo}`, session?.name].filter(Boolean).join(' · ')} />
+            </InsetRow>
+          );
+        })}
+      </InsetList>
+    </Group>
+  );
+
+  if (panel)
+    return (
+      <>
+        <div className="mb-4 flex min-h-11 items-center justify-between gap-3 px-1">
+          <h2 className="text-title">{name}</h2>
+          {history?.length ? period : null}
+        </div>
+        {status ?? (
+          <>
+            {chart}
+            {sessions}
+          </>
+        )}
+      </>
+    );
+  return (
+    <Screen wide title={name} back={back} accessory={history?.length ? period : undefined}>
+      {!viewed.own && <ReadOnlyNote name={viewed.name} />}
+      {status ?? <Columns main={chart} aside={sessions} asideLabel="Alle gange" />}
     </Screen>
   );
 }

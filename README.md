@@ -386,7 +386,7 @@ npm run dev                           # Vite på :5173, Worker på :8787 (/api, 
 | `npm run plan:version` | SQL til en ny planversion (se ovenfor) |
 | `npm run deploy` | Manuel deploy fra din maskine: build, migrationer og deploy |
 | `npm run icons` | Genererer favicon, hjemmeskærm- og manifestikoner fra `brand/icon.svg` til `brand/` og `public/` |
-| `npm run screenshots [-- <navn>]` | Screenshots af alle skærme i 390 × 844, lys og mørk, til `screenshots/` (se Design) |
+| `npm run screenshots [-- <navn>]` | Screenshots af alle skærme i 390 × 844 og på computer (1440 × 900), lys og mørk, til `screenshots/` (se Design) |
 | `npm run invite -- --name <navn> [--admin] [--url …] [--local]` | Invitationslink (ny bruger, eller gendannelse ved et eksisterende navn) |
 | `npm run db:verify-migration -- <backup.sql> [--cleanup]` | Afprøver fase 5-migrationen mod en kopi af produktionen |
 
@@ -687,7 +687,17 @@ og det vigtigste tal (sidste gangs tal) står stort i gradient.
 
 - **Tokens** i `src/styles/tokens.css`: brand, flader og tekst (iOS-systemfarver), kategorifarver og trafiklys, lys og
   mørk. `src/styles.css` eksponerer dem for Tailwind og slår Tailwinds egne farver fra, så komponenter kun kan bruge
-  tokens. Gradienten bruges kun til logo, heltetal, primærknap, graf, pausetimer og aktiv fane.
+  tokens. Gradienten bruges kun til logo, heltetal, primærknap, graf, pausetimer og aktiv fane. Lille rød tekst bruger
+  `--brand-ink` og grå tekst `--ink-2`; `--brand-red` og `--ink-3` er til flader og ikoner (for svag kontrast til tekst).
+- **To rammer, samme sider** (`src/components/AppFrame.tsx`): under 1024 px fanebjælken i bunden, derover en fast
+  sidemenu til venstre (`src/desktop/`). Bredden står i `--nav-w`, som faste elementer (topbar, pausetimer) også starter
+  efter. Fra 1280 px har I dag, Uge og øvelsens historik en sidespalte (`Columns` i `src/ui/Screen.tsx`), Historik viser
+  listen og den valgte øvelse side om side, og ark er dialoger midt på skærmen. Kalenderen viser sessionernes navne fra
+  1024 px.
+- **Søgning på computer:** ⌘K / Ctrl+K hopper til en side, øvelse, et mål eller en indstilling. Virker offline.
+- **Astryx** (`@astryxdesign/core`) leverer sidemenuen og søgningen. Temaet i `src/desktop/theme.ts` peger på appens egne
+  tokens, så farver kun rettes ét sted. Pakken hentes kun på computer (`assets/desktop/`, uden for precachen; service
+  workeren gemmer den første gang, den bruges). Kan den ikke hentes, bruges fanebjælken. Siderne bygges af `src/ui/`.
 - **Systemfonten** (SF Pro på iPhone), tabulære cifre overalt. Ingen fontfiler.
 - **Primitiver** i `src/ui/`: `LargeTitle`, `InsetList`, `ExerciseRow`, `HeroNumber`, knapper, `Segmented`, `Wheel`
   (talhjul), `Ring`, `TabBar`, `Sheet`, `LineChart`, felter og trafiklys. Skærmene bygges kun af dem.
@@ -726,7 +736,7 @@ og det vigtigste tal (sidste gangs tal) står stort i gradient.
   dem alle med start og slut; `?vis=rdl,sideplanke` viser udvalgte større.
 - **Logo** i `brand/` (kilde: `brand/icon.svg`); `npm run icons` laver resten.
 - **Screenshots:** `npm run screenshots` starter Vite, svarer selv på `/api` med fem ugers falsk historik
-  (`scripts/screenshots/fixtures.ts`) og fotograferer skærmene mandag i uge 6. Kræver Playwrights Chromium
+  (`scripts/screenshots/fixtures.ts`) og fotograferer skærmene mandag i uge 6. `SCREENSHOT_DIR=<mappe>` lægger dem et andet sted. Kræver Playwrights Chromium
   (`npx playwright install chromium`). Uden SF Pro (Linux) bruges Inter som stedfortræder, hvis den er installeret.
 
 ### Logning og sync
@@ -925,7 +935,7 @@ HTTP. Ingen forespørgsel mod en atlet-tabel er uden `WHERE athlete_id = ?`:
 ### Struktur
 
 ```
-src/        frontend (React, Tailwind, Dexie); src/ui/ designets primitiver, src/styles/tokens.css farverne
+src/        frontend (React, Tailwind, Dexie); src/ui/ designets primitiver, src/desktop/ sidemenu og søgning på computer, src/styles/tokens.css farverne
 worker/     Hono-API; forretningslogik i worker/services/; MCP-værktøjer i worker/mcp/, OAuth i worker/oauth/
 shared/     zod-skemaer, plan-resolver og ren logik (historik, trafiklys, progression), brugt begge steder
 migrations/ D1-migrationer (køres automatisk); migrations-pending/ venter på bekræftelse

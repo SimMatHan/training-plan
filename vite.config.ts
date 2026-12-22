@@ -10,7 +10,18 @@ const CACHE_VERSION = 'v2-design';
 // Version vist i Indstillinger. Workers Builds sætter WORKERS_CI_COMMIT_SHA.
 const buildId = (process.env.WORKERS_CI_COMMIT_SHA ?? 'lokal').slice(0, 7);
 
+// Sidemenuen på computer (src/desktop) og Astryx ligger for sig i assets/desktop/, så telefonen ikke henter dem.
+const isDesktopModule = (id: string) => id.includes('/src/desktop/') || id.includes('/@astryxdesign/');
+
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      output: {
+        chunkFileNames: (chunk) => (chunk.moduleIds.some(isDesktopModule) ? 'assets/desktop/[name]-[hash].js' : 'assets/[name]-[hash].js'),
+        assetFileNames: (asset) => (asset.names.some((n) => n.startsWith('DesktopNav')) ? 'assets/desktop/[name]-[hash][extname]' : 'assets/[name]-[hash][extname]'),
+      },
+    },
+  },
   define: {
     __BUILD_ID__: JSON.stringify(buildId),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
@@ -39,12 +50,28 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // Langt tryk på app-ikonet (Android og computer; iOS viser dem ikke).
+        shortcuts: [
+          { name: 'I dag', url: '/', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+          { name: 'Ugen', url: '/uge', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+          { name: 'Mål', url: '/maal', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+        ],
       },
       workbox: {
         // App-skallen caches; data caches i IndexedDB (Dexie), ikke i service workeren.
-        // Svar fra /api, /mcp, /oauth og /cal caches aldrig: der er ingen runtimeCaching.
+        // Svar fra /api, /mcp, /oauth og /cal caches aldrig: den eneste runtimeCaching er de statiske filer i /assets/desktop/.
         cacheId: `traeningsnav-${CACHE_VERSION}`,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Computerens sidemenu hentes ikke på forhånd, men gemmes første gang den bruges, så den også virker offline.
+        // Filnavnene har hash, så en gemt fil aldrig kan være forældet.
+        globIgnores: ['**/assets/desktop/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/desktop/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'traeningsnav-desktop', expiration: { maxEntries: 16 }, cacheableResponse: { statuses: [200] } },
+          },
+        ],
         navigateFallback: '/index.html',
         // Worker-ruter: må aldrig få app-skallen fra service workeren (fx /authorize i browseren).
         navigateFallbackDenylist: [/^\/api\//, /^\/cal\//, /^\/mcp/, /^\/authorize/, /^\/oauth\//, /^\/\.well-known\//],

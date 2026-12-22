@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { MeAvatar } from '../ui/Avatar';
-import { Link, useSearch } from 'wouter';
+import { Link, useLocation, useSearch } from 'wouter';
 import type { Plan } from '../../shared/plan.schema';
 import { getSession, weekForDate } from '../../shared/resolve';
 import type { ExerciseHistoryEntry, WeeklySummary } from '../../shared/history';
@@ -10,6 +10,8 @@ import { useAllExerciseHistories, useExerciseOverview, useWeeklySummaries, type 
 import { usePlan, type ActivePlan } from '../data/plan';
 import { useRemote, useRemoteHistories } from '../data/remote';
 import { athleteApi } from '../lib/api';
+import { useWide } from '../lib/media';
+import { ExerciseHistoryView } from './ExerciseHistoryPage';
 import { ReadOnlyNote } from './ProposalPage';
 import { formatShort, todayIso, weekday, WEEKDAYS_SHORT } from '../lib/dates';
 import { sessionTitle } from '../lib/sessions';
@@ -56,11 +58,11 @@ export function HistoryPage() {
   };
 
   return (
-    <Screen title="Historik" accessory={<MeAvatar />}>
+    <Screen wide title="Historik" accessory={<MeAvatar />}>
       <AthletePicker value={viewed.slug} />
       {!viewed.own && <ReadOnlyNote name={viewed.name} />}
       <Segmented
-        className="mb-6"
+        className="mb-6 lg:max-w-md"
         label="Vis historik pr."
         value={tab}
         onChange={choose}
@@ -99,11 +101,25 @@ function OwnProgress() {
   return <ProgressOverview histories={histories} plan={active.plan} />;
 }
 
-/** Øvelser med historik. `query` sendes med til detaljesiden (trænervisning: ?atlet=<slug>). */
+/**
+ * Øvelser med historik. `query` sendes med til detaljesiden (trænervisning: ?atlet=<slug>).
+ * Brede skærme: et tryk viser øvelsen ved siden af listen. Valget står i adressen (?oevelse=), så det overlever
+ * et kig i en træning og tilbage.
+ */
 function ExerciseList({ overview, plan, query = '' }: { overview: ExerciseOverview[]; plan: Plan | undefined; query?: string }) {
+  const wide = useWide();
+  const [, navigate] = useLocation();
+  const params = new URLSearchParams(useSearch());
   if (overview.length === 0) return <Muted>Ingen øvelser logget endnu.</Muted>;
 
-  return (
+  const wanted = params.get('oevelse');
+  const selected = overview.some((o) => o.exerciseId === wanted) ? wanted! : overview[0].exerciseId;
+  const select = (id: string) => {
+    params.set('oevelse', id);
+    navigate(`/historik?${params}`, { replace: true });
+  };
+
+  const list = (
     <InsetList inset={TILE_INSET}>
       {overview.map((o) => {
         const ex = plan?.exercises.find((e) => e.id === o.exerciseId);
@@ -116,11 +132,21 @@ function ExerciseList({ overview, plan, query = '' }: { overview: ExerciseOvervi
             detail={`${o.times} ${o.times === 1 ? 'gang' : 'gange'} · sidst ${formatShort(o.last.date)}`}
             value={r ? `${r.value} ${r.unit}` : undefined}
             sub={r?.sub}
-            href={`/historik/oevelse/${o.exerciseId}${query}`}
+            {...(wide ? { onClick: () => select(o.exerciseId), current: o.exerciseId === selected } : { href: `/historik/oevelse/${o.exerciseId}${query}` })}
           />
         );
       })}
     </InsetList>
+  );
+  if (!wide) return list;
+  return (
+    <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-start gap-8">
+      {list}
+      {/* Følger med, mens listen rulles; er den højere end vinduet, ruller den selv. */}
+      <section aria-label="Valgt øvelse" className="sticky top-16 -mx-1 max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain px-1">
+        <ExerciseHistoryView key={selected} exerciseId={selected} panel />
+      </section>
+    </div>
   );
 }
 
@@ -133,7 +159,7 @@ function WeekList() {
   if (!summaries) return <Muted>Henter …</Muted>;
   if (summaries.length === 0) return <Muted>Planen er ikke startet endnu.</Muted>;
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="flex flex-col gap-3 xl:grid xl:grid-cols-2 xl:items-start">
       {summaries.map((w) => (
         <WeekCard key={w.weekNo} week={w} isCurrent={w.weekNo === current} plan={plan!} />
       ))}
@@ -175,7 +201,7 @@ function CoachHistory({ slug, tab }: { slug: string; tab: Tab }) {
   if (!weeks) return <Muted>Henter …</Muted>;
   if (weeks.length === 0) return <Muted>Planen er ikke startet endnu.</Muted>;
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="flex flex-col gap-3 xl:grid xl:grid-cols-2 xl:items-start">
       {weeks.map((w) => (
         <WeekCard key={w.weekNo} week={w} isCurrent={w.weekNo === current} plan={p} readOnly />
       ))}
@@ -202,9 +228,10 @@ export function WeekCard({ week, isCurrent, plan, readOnly = false }: { week: We
       </Link>
     );
   return (
-    <li>
-      <Card className="p-0">
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left">
+    // Den aktuelle uge er foldet ud og fylder hele bredden, så der ikke bliver hul ved siden af den.
+    <li className={isCurrent ? 'xl:col-span-2' : ''}>
+      <Card flush>
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-h-16 w-full items-center gap-3 rounded-card px-4 py-3 text-left transition-colors duration-150 hover:bg-hover">
           <span className="min-w-0 flex-1">
             <span className="block text-headline">
               Uge {week.weekNo}

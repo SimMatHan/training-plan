@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Route, Switch, useLocation } from 'wouter';
-import { BottomNav } from './components/BottomNav';
+import { AppFrame } from './components/AppFrame';
 import { UpdateBanner } from './components/UpdateBanner';
 import { openUserDb } from './data/db';
 import { PlanProvider } from './data/plan';
@@ -77,33 +77,33 @@ export function App() {
 
   return (
     <PlanProvider key={own.slug} slug={own.slug}>
-      <Switch>
-        <Route path="/session/:id" component={SessionRoute} />
-        <Route path="/mobilitet" component={MobilityPage} />
-        <Route path="/ankel" component={MobilityPage} />
-        <Route path="/uge" component={WeekPage} />
-        <Route path="/kalender" component={CalendarPage} />
-        <Route path="/maal/ny" component={GoalEditPage} />
-        <Route path="/maal/tidslinje" component={GoalTimelinePage} />
-        <Route path="/maal/forslag/:id" component={GoalProposalPage} />
-        <Route path="/maal/forslag" component={GoalProposalsPage} />
-        <Route path="/maal/graf/:id" component={GoalChartPage} />
-        <Route path="/maal/:id/ret" component={GoalEditPage} />
-        <Route path="/maal/:id" component={GoalDetailPage} />
-        <Route path="/maal" component={GoalsPage} />
-        <Route path="/dag/:date" component={DayPage} />
-        <Route path="/historik/oevelse/:id" component={ExerciseHistoryPage} />
-        <Route path="/historik" component={HistoryPage} />
-        <Route path="/plan/:sessionId" component={PlanEditPage} />
-        <Route path="/forslag/:id" component={ProposalPage} />
-        <Route path="/forslag" component={ProposalsPage} />
-        <Route path="/indstillinger" component={SettingsPage} />
-        <Route component={TodayPage} />
-      </Switch>
-      {/* Under logning fylder timeren bunden; navigationen er "← I dag" i toppen. */}
+      <AppFrame hideTabs={location.startsWith('/session/')}>
+        <Switch>
+          <Route path="/session/:id" component={SessionRoute} />
+          <Route path="/mobilitet" component={MobilityPage} />
+          <Route path="/ankel" component={MobilityPage} />
+          <Route path="/uge" component={WeekPage} />
+          <Route path="/kalender" component={CalendarPage} />
+          <Route path="/maal/ny" component={GoalEditPage} />
+          <Route path="/maal/tidslinje" component={GoalTimelinePage} />
+          <Route path="/maal/forslag/:id" component={GoalProposalPage} />
+          <Route path="/maal/forslag" component={GoalProposalsPage} />
+          <Route path="/maal/graf/:id" component={GoalChartPage} />
+          <Route path="/maal/:id/ret" component={GoalEditPage} />
+          <Route path="/maal/:id" component={GoalDetailPage} />
+          <Route path="/maal" component={GoalsPage} />
+          <Route path="/dag/:date" component={DayPage} />
+          <Route path="/historik/oevelse/:id" component={ExerciseHistoryPage} />
+          <Route path="/historik" component={HistoryPage} />
+          <Route path="/plan/:sessionId" component={PlanEditPage} />
+          <Route path="/forslag/:id" component={ProposalPage} />
+          <Route path="/forslag" component={ProposalsPage} />
+          <Route path="/indstillinger" component={SettingsPage} />
+          <Route component={TodayPage} />
+        </Switch>
+      </AppFrame>
       {/* Opdateringsbjælken vises ikke midt i en session. */}
       {!location.startsWith('/session/') && <UpdateBanner />}
-      {!location.startsWith('/session/') && <BottomNav />}
     </PlanProvider>
   );
 }

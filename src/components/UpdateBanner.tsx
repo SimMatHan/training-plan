@@ -6,7 +6,7 @@ export function UpdateBanner() {
   const { ready, apply, dismiss, dismissed } = useAppUpdate();
   if (!ready || dismissed) return null;
   return (
-    <div role="status" className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+3.75rem)] z-20 px-3 pb-2">
+    <div role="status" className="fixed right-0 bottom-[calc(env(safe-area-inset-bottom)+3.75rem)] left-[var(--nav-w)] z-20 px-3 pb-2 lg:bottom-4">
       <div className="animate-sheet mx-auto flex max-w-xl items-center gap-2 rounded-card bg-surface py-1.5 pr-1.5 pl-4 shadow-float">
         <span className="min-w-0 flex-1 text-secondary font-semibold">Ny version klar</span>
         <SmallButton onClick={dismiss} className="bg-transparent text-ink-2">

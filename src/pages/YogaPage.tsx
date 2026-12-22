@@ -160,7 +160,7 @@ export function YogaPage({
     );
 
   return (
-    <main className={`mx-auto max-w-xl px-4 ${started && !showFinish ? 'pb-44' : 'pb-12'}`}>
+    <main className={`mx-auto max-w-xl px-4 lg:max-w-[704px] ${started && !showFinish ? 'pb-44' : 'pb-12'}`}>
       {header}
 
       {showFinish ? (
@@ -190,7 +190,7 @@ export function YogaPage({
           <div className="pt-4">
             <YogaStage routine={routine} steps={timeline.steps} pos={pos} wide={false} paused={!state.playing} />
           </div>
-          <div className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t-[0.5px] border-separator bg-bg px-4 pt-3">
+          <div className="pb-safe fixed right-0 bottom-0 left-[var(--nav-w)] z-20 border-t-[0.5px] border-separator bg-bg px-4 pt-3">
             <div className="mx-auto flex max-w-xl flex-col gap-3 pb-3">
               <div className="flex items-center gap-3">
                 <RoutineBar pos={pos} />

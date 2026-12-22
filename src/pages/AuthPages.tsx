@@ -13,12 +13,12 @@ import { LargeTitle } from '../ui/LargeTitle';
 import { ErrorText } from '../ui/Screen';
 import { Segmented } from '../ui/Segmented';
 
-/** Login, invitation og splash: hvid flade, appikonet i midten med en blød rød glød, knappen nederst. */
+/** Login, invitation og splash: hvid flade, appikonet i midten med en blød rød glød, knappen nederst (på computer lige under). */
 function Shell({ title = 'Træningsnav', line, children }: { title?: string; line?: ReactNode; children?: ReactNode }) {
   return (
     <div className="min-h-dvh bg-surface dark:bg-bg">
-      <main className="pt-safe pb-safe mx-auto flex min-h-dvh max-w-sm flex-col px-6">
-        <div className="flex flex-1 flex-col items-center justify-center text-center">
+      <main className="pt-safe pb-safe mx-auto flex min-h-dvh max-w-sm flex-col px-6 lg:justify-center lg:gap-8">
+        <div className="flex flex-1 flex-col items-center lg:flex-none justify-center text-center">
           <img src="/apple-touch-icon.png" width={96} height={96} alt="" className="size-24 rounded-[22px] shadow-glow" />
           <h1 className="mt-6 text-[28px] leading-[34px] font-bold tracking-[-0.01em]">{title}</h1>
           {line && <p className="mt-1.5 text-body text-ink-2">{line}</p>}

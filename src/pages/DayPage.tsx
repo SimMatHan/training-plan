@@ -18,7 +18,7 @@ import { parseLayout, orderSlots } from '../logic/layout';
 import { summarizeSets } from '../logic/lastTime';
 import { formatDecimal } from '../logic/numbers';
 import { formatDuration, formatPace } from '../logic/pace';
-import { ButtonLink } from '../ui/Button';
+import { ButtonLink, roundButton } from '../ui/Button';
 import { Figure } from '../ui/Figure';
 import { IconTile } from '../ui/IconTile';
 import { Card, InsetList, InsetRow } from '../ui/InsetList';
@@ -114,7 +114,7 @@ export function DayPage() {
   const nav = (
     <div className="flex gap-2">
       {[-1, 1].map((d) => (
-        <Link key={d} href={`/dag/${addDays(date, d)}${query}`} replace aria-label={d < 0 ? 'Dagen før' : 'Dagen efter'} className="grid size-11 place-items-center rounded-full bg-fill text-ink">
+        <Link key={d} href={`/dag/${addDays(date, d)}${query}`} replace aria-label={d < 0 ? 'Dagen før' : 'Dagen efter'} className={roundButton}>
           {d < 0 ? <CaretLeft size={18} weight="bold" aria-hidden="true" /> : <CaretRight size={18} weight="bold" aria-hidden="true" />}
         </Link>
       ))}
@@ -204,7 +204,7 @@ function DayContent({
       ))}
 
       {showRounds && (
-        <Card className="mb-3 p-0">
+        <Card flush className="mb-3">
           <div className="flex items-center gap-3 px-4 pt-4 pb-2">
             <IconTile category="mobility" />
             <h2 className="min-w-0 flex-1 text-headline">{plan.mobility!.name}</h2>
@@ -325,7 +325,7 @@ function EntryCard({
   const canStart = !w && session && week && entry.weekNo === week.weekNo && entry.plannedDay && session.kind !== 'mobilitet';
 
   return (
-    <Card className="mb-3 p-0">
+    <Card flush className="mb-3">
       <div className="flex items-start gap-3 px-4 pt-4 pb-3">
         <IconTile category={entry.category} />
         <div className="min-w-0 flex-1">

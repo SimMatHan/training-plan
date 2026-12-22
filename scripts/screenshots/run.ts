@@ -14,7 +14,8 @@ import { createServer } from 'vite';
 import { dateOfDay } from '../../shared/resolve';
 import * as f from './fixtures';
 
-const OUT = path.resolve(import.meta.dirname, '../../screenshots');
+// SCREENSHOT_DIR: læg billederne et andet sted (fx for at sammenligne før og efter).
+const OUT = path.resolve(process.env.SCREENSHOT_DIR ?? path.join(import.meta.dirname, '../../screenshots'));
 const filter = process.argv.slice(2);
 
 type Scenario = {
@@ -34,6 +35,8 @@ type Scenario = {
   /** Lysken gul ved seneste session (fixtures.painYellow). */
   painYellow?: boolean;
   viewport?: { width: number; height: number };
+  /** Computer: 1440 × 900, mus i stedet for finger, ingen safe-area. */
+  desktop?: boolean;
   run: (page: Page) => Promise<void>;
 };
 
@@ -517,10 +520,36 @@ const scenarios: Scenario[] = [
     run: (p) => p.goto('/maal').then(() => p.getByRole('heading', { name: 'Tidslinje' }).waitFor()),
   },
   { name: '12-login', loggedOut: true, run: (p) => p.goto('/').then(() => p.getByRole('button', { name: /Face ID/ }).waitFor()) },
+  // Computer (1440 × 900): sidemenu og brede layouts.
+  { name: '40-desktop-i-dag', desktop: true, goals: true, run: (p) => p.goto('/').then(() => p.getByRole('button', { name: /Start session/ }).waitFor()) },
+  { name: '40b-desktop-uge', desktop: true, run: (p) => p.goto('/uge').then(() => p.getByText('Styrke A').first().waitFor()) },
+  { name: '40c-desktop-maal', desktop: true, goals: true, run: (p) => p.goto('/maal').then(() => p.getByRole('heading', { name: 'Mål' }).first().waitFor()) },
+  { name: '40d-desktop-kalender', desktop: true, run: (p) => p.goto('/kalender').then(() => p.getByText('November i tal').waitFor()) },
+  { name: '40e-desktop-historik', desktop: true, run: (p) => p.goto('/historik').then(() => p.getByText('Rumænsk dødløft (RDL)').first().waitFor()) },
+  { name: '40f-desktop-indstillinger', desktop: true, run: (p) => p.goto('/indstillinger').then(() => p.getByText('Version 1').first().waitFor()) },
+  { name: '40g-desktop-logning', desktop: true, run: toFirstExercise },
+  { name: '40h-desktop-dag', desktop: true, run: (p) => p.goto('/dag/2026-11-02').then(() => p.getByRole('button', { name: /^Start/ }).first().waitFor()) },
+  { name: '40i-desktop-oevelse', desktop: true, run: (p) => p.goto('/historik/oevelse/enbens-rdl').then(() => p.getByText('Bedste resultat').waitFor()) },
+  { name: '40j-desktop-mobilitet', desktop: true, run: (p) => p.goto('/mobilitet').then(() => p.getByText('Knee-to-wall').first().waitFor()) },
+  {
+    name: '40l-desktop-soeg',
+    desktop: true,
+    goals: true,
+    run: async (p) => {
+      await p.goto('/');
+      await p.getByRole('navigation', { name: 'Hovedmenu' }).waitFor();
+      await p.keyboard.press('Control+k');
+      await p.getByRole('combobox').fill('dødl');
+      await p.getByRole('option').first().waitFor();
+    },
+  },
+  { name: '40m-desktop-fremgang', desktop: true, run: (p) => p.goto('/historik').then(() => p.getByRole('button', { name: 'Fremgang' }).click()).then(() => p.getByText('Typisk fremgang').first().waitFor()) },
+  { name: '40n-desktop-uger', desktop: true, run: (p) => p.goto('/historik').then(() => p.getByRole('button', { name: 'Uger' }).click()).then(() => p.getByText('Uge 5').first().waitFor()) },
+  { name: '40o-desktop-dialog', desktop: true, goals: true, run: (p) => p.goto('/maal').then(() => p.getByRole('button', { name: 'Indtast vægt' }).click()).then(() => p.getByRole('dialog').waitFor()) },
+  { name: '40k-desktop-login', desktop: true, loggedOut: true, run: (p) => p.goto('/').then(() => p.getByRole('button').first().waitFor()) },
 ];
 
-let pulled = false;
-async function api(route: Route, loggedOut: boolean, yoga: boolean, rounds = false, rising = false, noMobilitySession = false, goals = false, painYellow = false) {
+async function api(route: Route, session: { pulled: boolean }, loggedOut: boolean, yoga: boolean, rounds = false, rising = false, noMobilitySession = false, goals = false, painYellow = false) {
   const url = new URL(route.request().url());
   const p = url.pathname.replace(/^\/api/, '').replace(/^\/a\/simon/, '');
   const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -539,8 +568,8 @@ async function api(route: Route, loggedOut: boolean, yoga: boolean, rounds = fal
   if (p === '/profile') return json(f.profile);
   if (p === '/sync/push') return json({});
   if (p === '/sync/pull') {
-    if (url.searchParams.has('since') || pulled) return json({ changes: {}, cursor: null });
-    pulled = true;
+    if (url.searchParams.has('since') || session.pulled) return json({ changes: {}, cursor: null });
+    session.pulled = true;
     return json({
       changes: {
         workouts: rising ? [...f.workouts, f.sundayRun] : f.workouts,
@@ -575,35 +604,42 @@ const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath
 mkdirSync(OUT, { recursive: true });
 
 try {
-  for (const s of scenarios.filter((s) => !filter.length || filter.some((x) => s.name.includes(x)))) {
-    for (const colorScheme of ['light', 'dark'] as const) {
+  const jobs = scenarios
+    .filter((s) => !filter.length || filter.some((x) => s.name.includes(x)))
+    .flatMap((s) => (['light', 'dark'] as const).map((colorScheme) => ({ s, colorScheme })));
+  // Flere sider ad gangen (hver sin browser-kontekst med eget lager), så hele sættet tager kortere tid.
+  const worker = async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) {
+      const { s, colorScheme } = job;
       const context = await browser.newContext({
         baseURL: 'http://localhost:5199',
-        viewport: s.viewport ?? { width: 390, height: 844 },
+        viewport: s.viewport ?? (s.desktop ? { width: 1440, height: 900 } : { width: 390, height: 844 }),
         deviceScaleFactor: 2,
-        isMobile: true,
-        hasTouch: true,
+        isMobile: !s.desktop,
+        hasTouch: !s.desktop,
         colorScheme,
         locale: 'da-DK',
         timezoneId: 'Europe/Copenhagen',
         serviceWorkers: 'block',
       });
       await context.clock.setFixedTime(new Date(f.NOW));
-      pulled = false;
-      await context.route('**/api/**', (r) => api(r, !!s.loggedOut, !!s.yoga, !!s.rounds, !!s.rising, !!s.noMobilitySession, !!s.goals, !!s.painYellow));
+      const session = { pulled: false };
+      await context.route('**/api/**', (r) => api(r, session, !!s.loggedOut, !!s.yoga, !!s.rounds, !!s.rising, !!s.noMobilitySession, !!s.goals, !!s.painYellow));
       // SF Pro findes ikke på Linux: Inter er den nærmeste stedfortræder.
       await context.addInitScript({
         content: `addEventListener('DOMContentLoaded', () => {
           const style = document.createElement('style');
-          style.textContent = ':root { --font-sans: Inter, sans-serif !important; } * { caret-color: transparent; } .pb-safe { padding-bottom: 34px !important; } .pb-tabbar { padding-bottom: calc(34px + 6rem) !important; }';
+          style.textContent = ':root { --font-sans: Inter, sans-serif !important; } * { caret-color: transparent; }${s.desktop ? '' : ' .pb-safe { padding-bottom: 34px !important; } .pb-tabbar { padding-bottom: calc(34px + 6rem) !important; }'}';
           document.head.append(style);
         });`,
       });
       const page = await context.newPage();
-      page.setDefaultTimeout(8000);
+      page.setDefaultTimeout(12000);
       page.on('pageerror', (e) => console.error(`  [${s.name}/${colorScheme}] ${e.message}`));
       try {
         await s.run(page);
+        // Sidemenuen hentes for sig; uden den er skærmen ikke færdig.
+        if (s.desktop && !s.loggedOut) await page.getByRole('navigation', { name: 'Hovedmenu' }).waitFor();
         await page.waitForTimeout(500);
         const file = path.join(OUT, `${s.name}-${colorScheme === 'light' ? 'lys' : 'moerk'}.png`);
         await page.screenshot({ path: file, fullPage: !!s.full });
@@ -615,7 +651,8 @@ try {
         await context.close();
       }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: 3 }, worker));
 } finally {
   await browser.close();
   await server.close();

@@ -13,11 +13,15 @@
   --brand-red: #f82020;
   --brand-gradient: linear-gradient(135deg, var(--brand-pink), var(--brand-red));
   --on-brand: #ffffff;
+  /* Rød tekst i små størrelser: --brand-red har kun 4:1 på hvid. */
+  --brand-ink: #cf1216;
 
   /* Flader og tekst (iOS-systemfarver). */
   --bg: #f5f5f7;
   --surface: #ffffff;
   --surface-2: #f2f2f7;
+  /* Den valgte pille i en segmenteret kontrol: skal stå lysere end sit spor i begge temaer. */
+  --segment: #ffffff;
   --ink: #1d1d1f;
   --ink-2: #6e6e73;
   --ink-3: #aeaeb2;
@@ -25,6 +29,10 @@
   /* Fyld til kontroller (felter, sekundære knapper, valg): halvgennemsigtig som iOS' systemFill,
      så de kan ses både på hvide kort og direkte på den grå baggrund. */
   --fill: rgba(118, 118, 128, 0.12);
+  /* Samme, ét trin kraftigere: når musen holdes over en kontrol. */
+  --fill-strong: rgba(118, 118, 128, 0.2);
+  /* Pladsholdere er ofte sidste gangs tal og skal kunne læses: lysere end --ink-2, mørkere end --ink-3. */
+  --placeholder: #85858b;
   /* Halvgennemsigtig flade til topbar og fanebjælke (blur bag). */
   --chrome: rgba(245, 245, 247, 0.8);
   --scrim: rgba(0, 0, 0, 0.4);
@@ -60,14 +68,18 @@
   :root:not([data-theme='light']) {
     --brand-pink: #ff3d8b;
     --brand-red: #ff3b30;
+    --brand-ink: #ff6257;
     --bg: #000000;
     --surface: #1c1c1e;
     --surface-2: #2c2c2e;
+    --segment: #636366;
     --ink: #f5f5f7;
     --ink-2: #98989d;
     --ink-3: #636366;
     --separator: rgba(84, 84, 88, 0.6);
     --fill: rgba(118, 118, 128, 0.24);
+    --fill-strong: rgba(118, 118, 128, 0.36);
+    --placeholder: #8e8e93;
     --chrome: rgba(0, 0, 0, 0.72);
     --scrim: rgba(0, 0, 0, 0.6);
     --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
@@ -92,14 +104,18 @@
 [data-theme='dark'] {
   --brand-pink: #ff3d8b;
   --brand-red: #ff3b30;
+  --brand-ink: #ff6257;
   --bg: #000000;
   --surface: #1c1c1e;
   --surface-2: #2c2c2e;
+  --segment: #636366;
   --ink: #f5f5f7;
   --ink-2: #98989d;
   --ink-3: #636366;
   --separator: rgba(84, 84, 88, 0.6);
   --fill: rgba(118, 118, 128, 0.24);
+  --fill-strong: rgba(118, 118, 128, 0.36);
+  --placeholder: #8e8e93;
   --chrome: rgba(0, 0, 0, 0.72);
   --scrim: rgba(0, 0, 0, 0.6);
   --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
@@ -118,6 +134,16 @@
   --status-red: #ff453a;
   --danger-ink: #ff6961;
   color-scheme: dark;
+}
+
+/* Sidemenuens bredde: 0 på telefon. Faste elementer (topbar, pausetimer) starter efter den. */
+:root {
+  --nav-w: 0px;
+}
+@media (min-width: 1024px) {
+  :root {
+    --nav-w: 248px;
+  }
 }
 
 /* Bevægelse: kun som svar på handlinger. */

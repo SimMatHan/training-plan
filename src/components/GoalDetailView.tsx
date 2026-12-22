@@ -10,7 +10,7 @@ import type { GoalDetail, GoalSummary, ProgressData } from '../../shared/progres
 import { useMetricSeries } from '../data/goals';
 import { todayIso } from '../lib/dates';
 import { formatDecimal } from '../logic/numbers';
-import { ButtonLink, SmallButton } from '../ui/Button';
+import { ButtonLink, SmallButton, textLink } from '../ui/Button';
 import { Card, Group, InsetList, InsetRow, RowText, RowValue } from '../ui/InsetList';
 import { GoalMetricChart, KmChart, ProcessChart, WeightChart } from './GoalCharts';
 import { ageText, CorosAgeLine, daysLeftText, PainFirst, sourceText, StateLabel, valueText } from './GoalBits';
@@ -127,7 +127,7 @@ export function GoalDetailView({
               </ul>
             </details>
           )}
-          <p className="mt-2 text-footnote text-ink-3">Lineær tendens over de seneste 6 uger, mindst 4 punkter. Ingen punkter opfindes; huller udfyldes ikke.</p>
+          <p className="mt-2 text-footnote text-ink-2">Lineær tendens over de seneste 6 uger, mindst 4 punkter. Ingen punkter opfindes; huller udfyldes ikke.</p>
         </Card>
       )}
 
@@ -248,7 +248,7 @@ function ProcessGoalCard({ summary, slug, own, data, readOnly, query }: { summar
       </div>
       {series && (andel ? <ProcessChart series={series} target={goal.target_value} /> : <GoalMetricChart series={series} trend={null} direction={goal.direction ?? 'max'} target={goal.target_value ?? 0} tolerance={goal.target_tolerance} targetDate={goal.target_date} today={data?.today ?? todayIso()} />)}
       {!readOnly && (
-        <Link href={`/maal/${goal.uuid}/ret${query}`} className="mt-2 inline-block text-footnote font-semibold text-brand-red">
+        <Link href={`/maal/${goal.uuid}/ret${query}`} className={`mt-3 ${textLink}`}>
           Ret procesmål
         </Link>
       )}

@@ -42,6 +42,7 @@ export function SessionAction({
   plannedDay,
   workouts,
   groin,
+  highlight = false,
 }: {
   session: Session;
   week: Week;
@@ -51,6 +52,8 @@ export function SessionAction({
   workouts: Workout[] | undefined;
   /** Det værste trafiklys pr. træning (alle monitors). */
   groin?: Map<string, PainAssessment>;
+  /** Dagens session: Start står som primærknap, så den ikke drukner mellem ugens andre. */
+  highlight?: boolean;
 }) {
   const { status, workout, open, busy } = useSessionOpener(session, week, workouts, plannedDay);
   if (!workouts) return <div className="min-h-11 min-w-16" />;
@@ -67,7 +70,7 @@ export function SessionAction({
           {light && <StatusLight light={light} />}
         </span>
       )}
-      <SmallButton onClick={() => void open()} disabled={busy} aria-label={`${actionLabel[status]} ${session.name}`}>
+      <SmallButton variant={highlight && status !== 'lavet' ? 'primary' : 'secondary'} onClick={() => void open()} disabled={busy} aria-label={`${actionLabel[status]} ${session.name}`}>
         {actionLabel[status]}
       </SmallButton>
     </div>
