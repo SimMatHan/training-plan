@@ -1,9 +1,9 @@
 // Nyt eller ret mål. Kun atleten selv (en træner foreslår via Claude). Valideres med samme skema som Worker'en, før
 // noget skrives, så udbakken aldrig går i stå på et ugyldigt mål. Et mål uden tal skal have et procesmål.
 import { useState } from 'react';
-import { useLocation, useRoute } from 'wouter';
-import { GOAL_KIND_LABEL, GOAL_KINDS, GOAL_STATUSES, PRIORITIES, type Direction, type Goal, type GoalKind, type GoalStatus, type Priority } from '../../shared/goals';
-import { defaultDirection, getMetric, METRICS, metricKey, parseMetricKey, type MetricDef } from '../../shared/metrics';
+import { useLocation, useRoute, useSearch } from 'wouter';
+import { dayLabel, GOAL_KIND_LABEL, GOAL_KINDS, GOAL_STATUSES, PRIORITIES, type Direction, type Goal, type GoalKind, type GoalStatus, type Priority } from '../../shared/goals';
+import { defaultDirection, formatMetric, METRICS, metricKey, parseMetricKey, type MetricDef } from '../../shared/metrics';
 import { latestValue, type ProgressData } from '../../shared/progress';
 import { deleteGoal, draftProblems, saveGoals, useProgressData, type GoalDraft } from '../data/goals';
 import { usePlan } from '../data/plan';
@@ -14,6 +14,9 @@ import { Card, Group } from '../ui/InsetList';
 import { ErrorText, Muted, Screen } from '../ui/Screen';
 import { Segmented } from '../ui/Segmented';
 import { useGoalAthlete } from './GoalsPage';
+
+/** For tal pr. uge er det seneste punkt den sidste hele uge. */
+const WEEKLY_LABEL: Record<string, string> = { km_uge: 'Seneste hele uge', langtur_km: 'Seneste hele uge' };
 
 const DIRECTION_LABEL: Record<Direction, string> = { min: 'Højst (≤)', max: 'Mindst (≥)', hold: 'Hold (±)' };
 
@@ -52,11 +55,14 @@ function fromGoal(g: Goal): Form {
   };
 }
 
+/** Metrikken valgt i formularen (uden parameter; getMetric kræver øvelsen, testen eller monitoren med). */
+const metricDef = (key: string) => METRICS.find((m) => m.key === key);
+
 const metricsFor = (kind: GoalKind) => METRICS.filter((m) => (kind === 'andet' ? true : m.goalKinds.includes(kind)) && m.key !== 'kropsvaegt_7d_snit');
 
 /** Formularen → et mål-udkast (med parametre, enhed og baseline). */
 function toDraft(f: Form, prev: Goal | undefined, data: ProgressData | undefined, mobilityUnit: (id: number) => string | null, parent: string | null): GoalDraft {
-  const def = f.metric && f.metric !== 'none' ? getMetric(f.metric) : undefined;
+  const def = f.metric && f.metric !== 'none' ? metricDef(f.metric) : undefined;
   const key = def ? (def.param ? (f.param ? metricKey(def.key, def.param === 'exercise' ? f.param : Number(f.param)) : null) : def.key) : null;
   const direction = key ? (f.direction ?? (def ? defaultDirection(def) : null)) : null;
   const target = key ? parseMetricInput(key, f.target) : null;
@@ -88,6 +94,7 @@ export function GoalEditPage() {
   const [, params] = useRoute('/maal/:id/ret');
   const who = useGoalAthlete();
   const data = useProgressData();
+  const search = useSearch();
   const existing = data?.goals.find((g) => g.uuid === params?.id);
   if (who.readOnly || !who.own)
     return (
@@ -102,13 +109,25 @@ export function GoalEditPage() {
         <Muted>Målet findes ikke (måske slettet).</Muted>
       </Screen>
     );
-  return <GoalForm key={existing?.uuid ?? 'ny'} existing={existing} data={data} />;
+  return <GoalForm key={existing?.uuid ?? 'ny'} existing={existing} data={data} preset={presetFrom(new URLSearchParams(search).get('metrik'), data)} />;
 }
 
-function GoalForm({ existing, data }: { existing?: Goal; data: ProgressData }) {
+/** Fra "Sæt mål" i Fremgang (?metrik=km_uge, topsaet_kg:hip-thrust …): metrik og titel er valgt; tal og dato er brugerens. */
+function presetFrom(key: string | null, data: ProgressData): Form | null {
+  const parsed = key ? parseMetricKey(key) : null;
+  if (!parsed) return null;
+  const { def, param } = parsed;
+  const kind = def.goalKinds.find((k) => k !== 'proces');
+  if (!kind) return null;
+  const exercise = def.param === 'exercise' ? data.plan?.exercises.find((e) => e.id === param) : undefined;
+  if (def.param === 'exercise' && !exercise) return null;
+  return { ...emptyForm(kind), metric: def.key, param: param != null ? String(param) : '', title: exercise ? `${exercise.name}: ${def.name.toLowerCase()}` : def.name };
+}
+
+function GoalForm({ existing, data, preset }: { existing?: Goal; data: ProgressData; preset: Form | null }) {
   const [, navigate] = useLocation();
   const { active, profile } = usePlan();
-  const [form, setForm] = useState<Form>(() => (existing ? fromGoal(existing) : emptyForm()));
+  const [form, setForm] = useState<Form>(() => (existing ? fromGoal(existing) : (preset ?? emptyForm())));
   const children = data.goals.filter((g) => g.parent_uuid === existing?.uuid && existing);
   const parent = existing?.parent_uuid ? data.goals.find((g) => g.uuid === existing.parent_uuid) : undefined;
   const [proc, setProc] = useState<Form>(() => emptyForm('proces'));
@@ -127,10 +146,11 @@ function GoalForm({ existing, data }: { existing?: Goal; data: ProgressData }) {
     if (!main.title) problems.push('Giv målet en titel');
     if (!main.target_date) problems.push('Vælg en måldato');
     if (form.metric === '') problems.push(form.kind === 'proces' || parent ? 'Vælg en metrik' : 'Vælg en metrik, eller "Intet tal"');
+    if (form.metric && form.metric !== 'none' && !main.metric_key) problems.push(`Vælg ${{ exercise: 'øvelse', monitor: 'monitor', mobilityTest: 'test' }[metricDef(form.metric)?.param ?? 'exercise']}`);
     if (form.metric && main.metric_key && main.target_value === null) problems.push(`Skriv målværdien som ${inputHint(main.metric_key).placeholder}`);
     let child: GoalDraft | null = null;
     if (needsProcess) {
-      child = toDraft({ ...proc, kind: 'proces', priority: form.priority, target_date: form.target_date, status: 'aktiv', title: proc.title.trim() || `${getMetric(proc.metric)?.name ?? 'Procesmål'} for ${form.title.trim()}` }, undefined, data, mobilityUnit, 'pending');
+      child = toDraft({ ...proc, kind: 'proces', priority: form.priority, target_date: form.target_date, status: 'aktiv', title: proc.title.trim() || `${metricDef(proc.metric)?.name ?? 'Procesmål'} for ${form.title.trim()}` }, undefined, data, mobilityUnit, 'pending');
       if (!proc.metric) problems.push('Vælg procesmålets metrik');
       else if (child.metric_key && child.target_value === null) problems.push('Skriv procesmålets grænse');
     }
@@ -192,15 +212,15 @@ function GoalForm({ existing, data }: { existing?: Goal; data: ProgressData }) {
 
         <Group title="Kriterium" small description={form.kind === 'proces' ? 'Et procesmål har altid et tal.' : 'Hvad måles målet på? Uden tal viser et procesmål fremdriften.'}>
           <Card className="space-y-4">
-            <CriterionFields form={form} set={set} allowNone={form.kind !== 'proces' && !parent} exercises={exercises} monitors={monitors} tests={tests} />
+            <CriterionFields data={data} form={form} set={set} allowNone={form.kind !== 'proces' && !parent} exercises={exercises} monitors={monitors} tests={tests} />
           </Card>
         </Group>
 
         {needsProcess && (
           <Group title="Procesmål" small description="Et mål uden tal skal have et procesmål, fx at lysken er grøn i 85 % af sessionerne.">
             <Card className="space-y-4">
-              <TextField label="Titel (valgfri)" value={proc.title} maxLength={120} onChange={(e) => setProc((p) => ({ ...p, title: e.target.value }))} placeholder={`${getMetric(proc.metric)?.name ?? 'Procesmål'} for ${form.title || 'målet'}`} />
-              <CriterionFields form={proc} set={(patch) => setProc((p) => ({ ...p, ...patch }))} allowNone={false} exercises={exercises} monitors={monitors} tests={tests} kindOverride="proces" />
+              <TextField label="Titel (valgfri)" value={proc.title} maxLength={120} onChange={(e) => setProc((p) => ({ ...p, title: e.target.value }))} placeholder={`${metricDef(proc.metric)?.name ?? 'Procesmål'} for ${form.title || 'målet'}`} />
+              <CriterionFields data={data} form={proc} set={(patch) => setProc((p) => ({ ...p, ...patch }))} allowNone={false} exercises={exercises} monitors={monitors} tests={tests} kindOverride="proces" />
             </Card>
           </Group>
         )}
@@ -226,6 +246,7 @@ function GoalForm({ existing, data }: { existing?: Goal; data: ProgressData }) {
 }
 
 function CriterionFields({
+  data,
   form,
   set,
   allowNone,
@@ -234,6 +255,7 @@ function CriterionFields({
   tests,
   kindOverride,
 }: {
+  data: ProgressData;
   form: Form;
   set: (patch: Partial<Form>) => void;
   allowNone: boolean;
@@ -244,9 +266,10 @@ function CriterionFields({
 }) {
   const kind = kindOverride ?? form.kind;
   const options = metricsFor(kind);
-  const def: MetricDef | undefined = form.metric && form.metric !== 'none' ? getMetric(form.metric) : undefined;
+  const def: MetricDef | undefined = form.metric && form.metric !== 'none' ? metricDef(form.metric) : undefined;
   const key = def ? (def.param ? (form.param ? metricKey(def.key, def.param === 'exercise' ? form.param : Number(form.param)) : null) : def.key) : null;
   const hint = key ? inputHint(key) : null;
+  const now = key ? latestValue(data, key, data.today) : null;
   const neutral = def?.better === 'neutral';
   const fixedDirection = def && !neutral ? defaultDirection(def) : null;
   const direction = form.direction ?? fixedDirection;
@@ -315,6 +338,11 @@ function CriterionFields({
             />
             {direction === 'hold' && <TextField label="Tolerance (±)" inputMode={hint?.inputMode} placeholder={def.format === 'tid' ? '1:00' : '1'} value={form.tolerance} onChange={(e) => set({ tolerance: e.target.value })} />}
           </div>
+          {key && (
+            <p className="num text-footnote font-medium">
+              {now ? `${WEEKLY_LABEL[def.key] ?? 'Seneste'}: ${formatMetric(key, now.value)}${now.detail && def.param === 'exercise' ? ` (${now.detail})` : ''}, ${dayLabel(now.date)}` : 'Ingen målinger endnu.'}
+            </p>
+          )}
           {def.stored && <p className="text-footnote text-ink-2">Kilde: {def.from}. Den seneste værdi i dag bliver baseline.</p>}
           {!def.stored && <p className="text-footnote text-ink-2">{def.from}.</p>}
         </>

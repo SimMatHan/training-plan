@@ -239,6 +239,9 @@ seneste 14 dage hentes med det samme, resten af de 90 dage i bidder, mens appen 
 
 **Afbryd** under Datakilder sletter tokens; det, der er hentet, bliver.
 
+Migrationen `0017_foelg_oevelser.sql` (Fremgang i Mål) tilføjer kun kolonnen `athletes.followed_exercises`. Der skal ikke
+gøres andet end at merge.
+
 ## Daglig drift: push til main
 
 Hver push til `main` bygger og deployer automatisk og kører eventuelle nye migrationer først.
@@ -797,7 +800,7 @@ og det vigtigste tal (sidste gangs tal) står stort i gradient.
 rep-intervallet, og øvelsens RPE var logget og ≤ planens mål (`shared/progression.ts`).
 Tallene ændres aldrig automatisk.
 
-**Fremgang** (**Historik → Fremgang**, `src/logic/strength.ts`) viser, om du bliver stærkere. Hver øvelse sammenlignes fra
+**Fremgang** (**Historik → Fremgang**, `shared/strength.ts`) viser, om du bliver stærkere. Hver øvelse sammenlignes fra
 første til seneste gang i perioden (1 md, 3 mdr eller alt):
 
 - Vægtøvelser måles på **beregnet 1RM** (Epley: det bedste sæt, vægt × (1 + reps / 30)), så både flere kilo og flere reps
@@ -886,7 +889,7 @@ atlet) giver **404**, for lav rolle (træner der vil ændre noget) **403**. Muta
 | POST | `/api/me/passkeys/options`, `…/verify` | Tilføj passkey |
 | GET | `/api/admin/users` | Brugere og åbne invitationer (admin) |
 | POST | `/api/admin/invites` | `{ name, isAdmin, userId? }` → invitationslink (admin) |
-| GET/PATCH | `/api/a/:slug/profile` | Navn, tærskelpuls, monitors, mobilitetstests, rolle |
+| GET/PATCH | `/api/a/:slug/profile` | Navn, tærskelpuls, fulgte øvelser, monitors, mobilitetstests, rolle |
 | POST/PATCH | `/api/a/:slug/monitors[/:id]`, `/api/a/:slug/mobility-tests[/:id]` | Overvågning (ejer) |
 | GET/POST/DELETE | `/api/a/:slug/sharing[/:userId]` | Hvem har adgang; giv/fjern trænerrollen (ejer) |
 | GET | `/api/a/:slug/plan/active` | Aktiv planversion, eller `null` uden plan |
@@ -996,13 +999,28 @@ seneste 6 uger med mindst 4 punkter: **på sporet**, **tæt på** (projektionen 
 lidt data**, og den viser hvilke punkter og hvilken periode den bygger på. Km-rampen viser planlagt mod faktisk km pr.
 uge, loftet (forrige uges km + 10 %), uger over loftet og planens lette uger.
 
+Km pr. uge og længste løb regnes på hele uger: den igangværende uge tæller først med, når den er slut, eller når målet
+allerede er nået i den. Planlagt km læses af ugens `kmLabel`; "9 km + 21,1" er 30,1.
+
+**Fremgang.** Øverst i Mål, også uden mål (`shared/fremgang.ts`, `src/components/Progression.tsx`):
+
+- **Km pr. uge:** denne og sidste uge mod planen, snit af de seneste 4 hele uger (og ændringen fra de 4 før), og en graf
+  fra 7 uger tilbage til planens slutning. Løb, der kun ligger på uret, tæller ikke med, men kan føjes til loggen herfra.
+- **Styrke:** de øvelser atleten følger (højst 8, **Vælg øvelser**), fra første til seneste gang med samme regler som
+  **Historik → Fremgang**. Er intet valgt, vises øvelser med et mål og de vægtøvelser i planen, der er logget mest.
+  Valget ligger i `athletes.followed_exercises` og følger med på alle enheder; en træner ser det, men kan ikke ændre det.
+- **Vægt:** 7-dages snittet og ændringen over ca. 4 uger. Tom, til der er en vejning.
+
+**Sæt mål** på et kort åbner formularen med metrik og øvelse valgt (`/maal/ny?metrik=…`) og viser den seneste måling.
+Målværdi og dato udfyldes aldrig. Øvelser på tid måles med `max_sek` (længste sæt).
+
 **COROS.** Med en direkte forbindelse (**Datakilder**) henter Træningsnav selv: søvn, HRV, hvilepuls, restitution,
 belastning, vægt, form og prognoser til `metric_snapshots` (unik pr. dag, metrik og kilde) og træninger til
 `coros_activities`. Koden ligger i `worker/services/coros/`: en lille klient til COROS' MCP-server, login med OAuth
 (PKCE), og parsere, der fejler på et ukendt format i stedet for at vise det som en dag uden data. Tokens er krypteret i D1,
 og nøglen ligger i KV. Steder og koordinater gemmes ikke. Løb kobles til loggen, når dag og distance passer entydigt;
 ellers står de som ikke koblet. Uden forbindelse kan Claude stadig gemme målinger med `gem_coros_data`. Under **Indstillinger → COROS** står seneste værdi pr. metrik, en manuel indtastning og antallet
-af løb med COROS-aktivitet. Vægt tastes hurtigst i **Mål → Vægt** (talhjul, én decimal). Alderen på nyeste
+af løb med COROS-aktivitet. Vægt tastes hurtigst i **Mål → Indtast vægt** (talhjul, én decimal). Alderen på nyeste
 COROS-måling står altid i Mål, og efter 10 dage siges det tydeligt. FIT-import kan tilføjes senere som kilden
 `coros_fit` uden migration.
 
@@ -1011,7 +1029,7 @@ score), søvn, seneste træning, nedtælling og datakilder. Et kort uden data si
 skøn: tid pr. zone regnes ud fra pulsen pr. minut og tærskelpulsen (profilens, ellers den seneste fra COROS). Splits i
 tabel står på dagssiden. Udvalget ligger i `src/logic/dashboard.ts`, kortene i `src/components/dashboard/`.
 
-**Skærme.** Mål: næste A-mål øverst, resten efter prioritet, pausede og afsluttede. Mobil: karrusel med minigrafer og
-tidslinjen som lodret liste pr. uge. Desktop (≥ 1024 px): dashboard med km/uge, løbsform, vægt og styrke, og tidslinje
+**Skærme.** Mål: Fremgang øverst, så næste A-mål, resten efter prioritet, pausede og afsluttede. Mobil: karrusel med minigrafer og
+tidslinjen som lodret liste pr. uge. Desktop (≥ 1024 px): Fremgang, løbsform og belastning, og tidslinje
 og detalje side om side. Tidslinjen viser mindst 4 uger tilbage og 12 frem med ugenumre og måneder; blokeringer er
 skraverede hen over alle rækker. Kun atleten kan oprette og rette; en træner ser alt og foreslår via Claude.

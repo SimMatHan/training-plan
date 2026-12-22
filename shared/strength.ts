@@ -4,9 +4,9 @@
 // Styrke for en vægtøvelse er "beregnet 1RM" (Epley): det bedste sæt, vægt × (1 + reps / 30). Det samler
 // vægt og reps i ét tal, så både flere kilo og flere reps på samme vægt tæller som fremgang.
 // Kropsvægtsøvelser måles på flest reps i ét sæt, tidsøvelser på det længste sæt.
-import type { ExerciseHistoryEntry } from '../../shared/history';
-import type { ExerciseKind } from '../../shared/plan.schema';
-import type { SetLog } from '../../shared/records.schema';
+import type { ExerciseHistoryEntry } from './history';
+import type { ExerciseKind } from './plan.schema';
+import type { SetLog } from './records.schema';
 
 /** Beregnet 1RM (Epley). Over 20 reps siger formlen ikke meget; de tæller som 20. */
 export const epley = (weight: number, reps: number) => (reps <= 1 ? weight : weight * (1 + Math.min(reps, 20) / 30));

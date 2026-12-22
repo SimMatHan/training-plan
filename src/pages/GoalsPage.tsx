@@ -1,5 +1,5 @@
 // Fanen Mål: oversigt (næste A-mål, resten efter prioritet, afsluttede), tidslinje, grafer og detalje.
-// Desktop: dashboard med fire grafer og tidslinje og detalje side om side. Mobil: karrusel med minigrafer.
+// Fremgangen (km, styrke, vægt) står øverst og vises også uden mål. Desktop: dashboard med grafer og tidslinje og detalje side om side. Mobil: karrusel med de øvrige minigrafer.
 // Smerte står altid øverst: en gul eller rød monitor går forud for al fremdrift.
 import { CalendarDots, Plus } from '@phosphor-icons/react';
 import { useState } from 'react';
@@ -7,11 +7,12 @@ import { Link, useLocation, useRoute, useSearch } from 'wouter';
 import { dayLabel, GOAL_KIND_LABEL, PRIORITIES } from '../../shared/goals';
 import type { GoalSummary } from '../../shared/progress';
 import { AthletePicker, useViewedAthlete } from '../components/AthletePicker';
-import { CorosAgeLine, daysLeftText, GoalProposalBanner, PainFirst, SavedAtLine, StateLabel, valueText, WeightButton } from '../components/GoalBits';
-import { CHARTS, ChartById, ChartCard, chartTitle, type ChartId } from '../components/GoalCharts';
+import { CorosAgeLine, daysLeftText, GoalProposalBanner, PainFirst, SavedAtLine, StateLabel, valueText } from '../components/GoalBits';
+import { CHARTS, ChartById, ChartCard, chartTitle, hasData, type ChartId } from '../components/GoalCharts';
 import { GoalDetailView } from '../components/GoalDetailView';
 import { TimelineGrid, TimelineList, timelineRange } from '../components/GoalTimeline';
 import { MilestoneSheet } from '../components/MilestoneSheet';
+import { ProgressionCards } from '../components/Progression';
 import { useCharts, useGoalDetail, useGoalOverview, useTimeline } from '../data/goals';
 import { useMe } from '../lib/auth';
 import { todayIso } from '../lib/dates';
@@ -28,14 +29,8 @@ export function useGoalAthlete() {
   return { slug: viewed.slug, name: viewed.name, own: viewed.own, readOnly: viewed.role !== 'ejer', query: viewed.own ? '' : `?atlet=${viewed.slug}` };
 }
 
-function Accessory({ own }: { own: boolean }) {
-  const me = useMe();
-  return (
-    <>
-      {own && <WeightButton />}
-      <Avatar name={me.user.name} />
-    </>
-  );
+function Accessory() {
+  return <Avatar name={useMe().user.name} />;
 }
 
 export function GoalsPage() {
@@ -53,7 +48,7 @@ export function GoalsPage() {
   const rest = overview?.active.filter((s) => s.goal.uuid !== overview.next?.goal.uuid) ?? [];
 
   return (
-    <Screen title="Mål" wide accessory={<Accessory own={who.own} />}>
+    <Screen title="Mål" wide accessory={<Accessory />}>
       <AthletePicker value={who.slug} />
       {who.readOnly && <ReadOnlyNote name={who.name} />}
       <SavedAtLine savedAt={savedAt} offline={offline} />
@@ -62,11 +57,13 @@ export function GoalsPage() {
       <CorosAgeLine coros={overview ? overview.coros : undefined} />
       {!overview && <Muted>{offline ? 'Ingen forbindelse og ingen gemt kopi endnu.' : 'Henter …'}</Muted>}
 
+      {overview && charts?.progression && <ProgressionCards charts={charts} slug={who.slug} own={who.own} readOnly={who.readOnly} query={who.query} />}
+
       {empty && (
         <Card className="mb-10">
           <h2 className="text-title">Ingen mål endnu</h2>
           <Muted className="mt-1">
-            {who.readOnly ? `${who.name} har ingen mål endnu. Mål kommer ind som forslag fra Claude eller oprettes af ${who.name} i appen.` : 'Opret dit første mål, eller bed Claude foreslå et. Forslag venter på din godkendelse.'}
+            {who.readOnly ? `${who.name} har ingen mål endnu. Mål kommer ind som forslag fra Claude eller oprettes af ${who.name} i appen.` : 'Tryk på Sæt mål på et kort ovenfor, opret et her, eller bed Claude foreslå et.'}
           </Muted>
           {!who.readOnly && (
             <ButtonLink href="/maal/ny" variant="primary" className="mt-4">
@@ -75,6 +72,8 @@ export function GoalsPage() {
           )}
         </Card>
       )}
+
+      {empty && !desktop && charts && <ChartCarousel charts={charts} query={who.query} />}
 
       {overview && !empty && !desktop && (
         <>
@@ -117,7 +116,7 @@ export function GoalsPage() {
             </div>
             <div className="col-span-8 grid grid-cols-2 gap-4">
               {charts &&
-                (['km', 'form', 'vaegt', 'styrke'] as ChartId[]).map((id) => (
+                (['form', 'belastning'] as ChartId[]).map((id) => (
                   <Link key={id} href={`/maal/graf/${id}${who.query}`} className="block rounded-card transition-opacity hover:opacity-90">
                     <ChartCard title={chartTitle(id)}>
                       <ChartById id={id} charts={charts} compact />
@@ -159,8 +158,8 @@ export function GoalsPage() {
 
           {charts && (
             <Group title="Flere grafer">
-              <div className="grid grid-cols-3 gap-4">
-                {(['taerskel', 'belastning', 'restitution'] as ChartId[]).map((id) => (
+              <div className="grid grid-cols-2 gap-4">
+                {(['taerskel', 'restitution'] as ChartId[]).map((id) => (
                   <ChartCard key={id} title={chartTitle(id)} action={<Link href={`/maal/graf/${id}${who.query}`} className={textLink}>Stor</Link>}>
                     <ChartById id={id} charts={charts} />
                   </ChartCard>
@@ -240,10 +239,13 @@ function Hero({ summary, href, onClick }: { summary: GoalSummary; href?: string;
 
 /** Minigrafer, der kan stryges; tryk åbner den store graf. */
 function ChartCarousel({ charts, query }: { charts: NonNullable<ReturnType<typeof useCharts>['charts']>; query: string }) {
+  // Km, styrke og vægt står i Fremgang; en graf uden data vises ikke.
+  const list = CHARTS.filter((c) => !['km', 'styrke', 'vaegt'].includes(c.id) && hasData(c.id, charts));
+  if (!list.length) return null;
   return (
     <section className="-mx-4 mb-10" aria-label="Grafer">
-      <ul className="flex snap-x snap-mandatory items-start gap-3 overflow-x-auto scroll-smooth px-4 pb-1 [scrollbar-width:none] motion-reduce:scroll-auto">
-        {CHARTS.map((c) => (
+      <ul className="flex snap-x snap-mandatory items-start gap-3 scroll-px-4 overflow-x-auto scroll-smooth px-4 pb-1 [scrollbar-width:none] motion-reduce:scroll-auto">
+        {list.map((c) => (
           <li key={c.id} className="w-[80%] max-w-[320px] shrink-0 snap-start">
             <Link href={`/maal/graf/${c.id}${query}`} className="block" aria-label={`${c.title}: åbn graf`}>
               <ChartCard title={c.title}>

@@ -28,10 +28,11 @@ export function useProgressData(): ProgressData | undefined {
   const today = todayIso();
   const monitors = profile?.monitors ?? [];
   const tests = profile?.mobilityTests ?? [];
-  const key = JSON.stringify([active?.meta.version, monitors.map((m) => [m.id, m.active, m.thresholds]), tests.map((t) => t.id)]);
+  const followed = profile?.followedExercises ?? [];
+  const key = JSON.stringify([active?.meta.version, monitors.map((m) => [m.id, m.active, m.thresholds]), tests.map((t) => t.id), followed]);
   return useLiveQuery(
     async () => {
-      const [workouts, sets, painScores, measurements, snapshots, goals, milestones, overrides] = await Promise.all([
+      const [workouts, sets, painScores, measurements, snapshots, goals, milestones, overrides, notes] = await Promise.all([
         db.workouts.toArray(),
         db.set_logs.toArray(),
         db.pain_scores.toArray(),
@@ -40,6 +41,7 @@ export function useProgressData(): ProgressData | undefined {
         db.goals.toArray(),
         db.goal_milestones.toArray(),
         db.schedule_overrides.toArray(),
+        db.exercise_notes.toArray(),
       ]);
       const live = <T extends { deleted_at: string | null }>(rows: T[]) => rows.filter((r) => !r.deleted_at);
       return {
@@ -55,6 +57,8 @@ export function useProgressData(): ProgressData | undefined {
         milestones: live(milestones),
         plan: active?.plan ?? null,
         overrides: live(overrides).filter((o) => !active?.startedAt || o.updated_at >= active.startedAt),
+        notes: live(notes),
+        followedExercises: followed,
       } satisfies ProgressData;
     },
     [today, key],
