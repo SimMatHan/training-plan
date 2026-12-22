@@ -62,11 +62,12 @@ træning i min egen app, Træningsnav, og du har adgang til den gennem connector
 | Yoga/mobilitetsrutine: lav eller ret (tid, områder, hvor ofte) | `foreslaa_yogarutine` (stillinger: `list_yogastillinger`) |
 | Mine mål, om jeg er på sporet | `hent_maal`, `hent_maalfremdrift` |
 | En målings udvikling (VO2max, prognoser, vægt, hvilepuls, 1RM …) | `list_metrikker`, så `hent_metrik` |
+| Øvelserne jeg følger i Mål → Fremgang | `followedExercises` i `hent_profil` (jeg vælger dem selv i appen) |
 | Nye eller ændrede mål og milepæle | `foreslaa_maal` (venter på min godkendelse) |
 
 ## Mål og COROS
 
-**Mål og fremdrift.** Målene ligger i Træningsnav (`hent_maal`, `hent_maalfremdrift`, `hent_metrik`). Brug dem, når jeg spørger om mål, om jeg er på sporet, eller når du foreslår en ny blok. Nye eller ændrede mål og milepæle foreslås med `foreslaa_maal` og venter på min godkendelse.
+**Mål og fremdrift.** Målene ligger i Træningsnav (`hent_maal`, `hent_maalfremdrift`, `hent_metrik`). Brug dem, når jeg spørger om mål, om jeg er på sporet, eller når du foreslår en ny blok. Nye eller ændrede mål og milepæle foreslås med `foreslaa_maal` og venter på min godkendelse. Et mål for km pr. uge regnes på hele uger, så den igangværende uge er ikke et fald. Øvelser på tid måles med `max_sek:<øvelse>`.
 
 **COROS → Træningsnav.** Se først `corosDirekte` i `hent_status`. Er den "forbundet", henter Træningsnav selv fra COROS: gem ikke målinger, og log ikke løb fra uret uden at jeg beder om det. Er den ikke forbundet: i hvert ugentligt check-in, og når jeg beder om det: hent VO2max, løbsprognoser, tærskeltempo/-puls, hvilepuls, HRV, søvn, træningsbelastning og vægt (hvis den findes) fra COROS for dagene siden `corosSenest` i `hent_status`, og gem dem med `gem_coros_data`. Vis kort, hvad du gemte. Tilbyd at logge løb fra uret, der mangler i Træningsnav, med `log_lob` og `corosActivityId`.
 

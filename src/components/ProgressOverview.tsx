@@ -5,7 +5,7 @@ import { getExercise } from '../../shared/resolve';
 import { todayIso } from '../lib/dates';
 import { illustrationFor } from '../logic/illustrations';
 import { formatDecimal } from '../logic/numbers';
-import { bestReps, MEASURE_UNIT, progression, repsAtTop, weeklyProgress, type Progression, type Trend } from '../logic/strength';
+import { bestReps, MEASURE_UNIT, progression, repsAtTop, weeklyProgress, type Progression, type Trend } from '../../shared/strength';
 import { Figure } from '../ui/Figure';
 import { Card, Group, InsetList, InsetRow } from '../ui/InsetList';
 import { LineChart } from '../ui/LineChart';

@@ -17,10 +17,10 @@ export type ChartId = 'km' | 'form' | 'taerskel' | 'styrke' | 'vaegt' | 'belastn
 
 export const CHARTS: { id: ChartId; title: string; empty: string }[] = [
   { id: 'km', title: 'Km pr. uge', empty: 'Ingen løb logget endnu.' },
-  { id: 'form', title: 'Løbsform', empty: 'Ingen VO2max eller løbsprognoser fra COROS endnu. Claude gemmer dem i det ugentlige check-in.' },
+  { id: 'form', title: 'Løbsform', empty: 'Ingen VO2max eller løbsprognoser fra COROS endnu. Forbind uret under Datakilder.' },
   { id: 'taerskel', title: 'Tærskel', empty: 'Intet tærskeltempo eller -puls fra COROS endnu.' },
   { id: 'styrke', title: 'Styrke pr. øvelse', empty: 'Ingen styrkesæt logget endnu.' },
-  { id: 'vaegt', title: 'Vægt', empty: 'Ingen vejninger endnu. Tryk på "Vægt" for at indtaste.' },
+  { id: 'vaegt', title: 'Vægt', empty: 'Ingen vejninger endnu. Tryk på "Indtast vægt" under Mål.' },
   { id: 'belastning', title: 'Belastning vs. smerte', empty: 'Ingen belastning eller smertescorer endnu.' },
   { id: 'restitution', title: 'Restitution', empty: 'Ingen HRV eller hvilepuls fra COROS endnu.' },
 ];
@@ -51,7 +51,7 @@ export function ChartById({ id, charts, compact = false }: { id: ChartId; charts
   if (!hasData(id, charts)) return <p className="text-secondary text-ink-2">{CHARTS.find((c) => c.id === id)!.empty}</p>;
   switch (id) {
     case 'km':
-      return <KmChart weeks={charts.km} today={charts.today} compact={compact} />;
+      return <KmFull charts={charts} compact={compact} />;
     case 'form':
       return <FormChart charts={charts} compact={compact} />;
     case 'taerskel':
@@ -108,13 +108,13 @@ function weekText(w: RampWeek): string {
  * Planlagt (lys søjle bagved) mod faktisk (søjle foran), loftet (forrige uges km + 10 %) som en stiplet streg pr. uge,
  * uger over loftet med ord og mærke, og planens lette uger markeret "let uge".
  */
-export function KmChart({ weeks, today, compact = false, height = compact ? 120 : 210 }: { weeks: RampWeek[]; today: string; compact?: boolean; height?: number }) {
+export function KmChart({ weeks, today, compact = false, height = compact ? 120 : 210, target }: { weeks: RampWeek[]; today: string; compact?: boolean; height?: number; /** Målet for km pr. uge som en vandret linje. */ target?: number }) {
   const { ref, width } = useWidth<HTMLElement>();
   const current = weeks.findIndex((w) => w.monday <= today && today < addDaysIso(w.monday, 7));
   const [picked, setPicked] = useState<number | null>(null);
   if (!weeks.length) return null;
   const sel = picked ?? (current >= 0 ? current : weeks.length - 1);
-  const max = Math.max(1, ...weeks.flatMap((w) => [w.actual ?? 0, w.planned ?? 0, w.ceiling ?? 0]));
+  const max = Math.max(1, target ?? 0, ...weeks.flatMap((w) => [w.actual ?? 0, w.planned ?? 0, w.ceiling ?? 0]));
   const ticks = niceTicks(0, max, compact ? 2 : 3);
   const yMax = ticks.at(-1)!;
   const PAD = { top: 16, right: 6, bottom: compact ? 18 : 34, left: 28 };
@@ -142,6 +142,14 @@ export function KmChart({ weeks, today, compact = false, height = compact ? 120 
             </text>
           </g>
         ))}
+        {target != null && (
+          <>
+            <line x1={PAD.left} x2={W - PAD.right} y1={y(target)} y2={y(target)} stroke="var(--ink)" strokeWidth={1.5} />
+            <text x={PAD.left + 2} y={y(target) - 4} className="num fill-ink text-caption font-semibold">
+              Mål {formatDecimal(target)} km
+            </text>
+          </>
+        )}
         {weeks.map((w, i) => {
           const x0 = cx(i);
           const isSel = i === sel;
@@ -212,6 +220,29 @@ export function KmChart({ weeks, today, compact = false, height = compact ? 120 
 }
 
 const addDaysIso = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Den store km-graf: de seneste 12 uger, eller hele vejen frem gennem planen. */
+function KmFull({ charts, compact }: { charts: ChartsData; compact: boolean }) {
+  const [range, setRange] = useState<'uger' | 'plan'>('uger');
+  const target = charts.progression?.km.goal?.target;
+  const plan = charts.progression?.km.weeks ?? [];
+  if (compact || plan.at(-1)?.monday === charts.km.at(-1)?.monday || !plan.length) return <KmChart weeks={charts.km} today={charts.today} compact={compact} target={target} />;
+  return (
+    <>
+      <Segmented
+        className="mb-3 lg:max-w-md"
+        label="Periode"
+        value={range}
+        onChange={setRange}
+        options={[
+          { value: 'uger', label: 'Seneste 12 uger' },
+          { value: 'plan', label: 'Hele planen' },
+        ]}
+      />
+      <KmChart key={range} weeks={range === 'plan' ? plan : charts.km} today={charts.today} target={target} />
+    </>
+  );
+}
 
 // ─── Løbsform, tærskel, styrke, vægt, belastning, restitution ───────────────
 
@@ -422,7 +453,7 @@ export function GoalMetricChart({
 }) {
   const def = getMetric(series.key);
   const format = def?.format === 'andel' ? pct : (v: number) => formatMetric(series.key, v, series.unit || undefined);
-  const strength = series.key.startsWith('e1rm:') || series.key.startsWith('topsaet_kg:') || series.key.startsWith('max_reps:');
+  const strength = series.key.startsWith('e1rm:') || series.key.startsWith('topsaet_kg:') || series.key.startsWith('max_reps:') || series.key.startsWith('max_sek:');
   const s: ChartSeries[] = trend
     ? [
         { id: 'daily', label: 'Vejning', points: series.points, style: 'dots', faint: true },

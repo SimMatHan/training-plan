@@ -531,6 +531,24 @@ const scenarios: Scenario[] = [
   { name: '50e-dag-loeb-splits', coros: 'forbundet', full: true, run: (p) => p.goto(`/dag/${f.corosActivities[0].date}`).then(() => p.getByRole('columnheader', { name: 'Tempo' }).waitFor()) },
   { name: '50f-desktop-i-dag-coros', desktop: true, coros: 'forbundet', goals: true, full: true, run: (p) => p.goto('/').then(() => p.getByText('Form i dag').waitFor()) },
   { name: '50g-i-dag-tom-uge-login-udloebet', coros: 'udløbet', emptyWeek: true, full: true, run: (p) => p.goto('/').then(() => p.getByRole('button', { name: 'Log ind på COROS' }).waitFor()) },
+  // Fremgang uden mål (kun km, styrke og en tom vægt), valg af øvelser, forudfyldt mål og km gennem hele planen.
+  { name: '60-fremgang-uden-maal', full: true, run: (p) => p.goto('/maal').then(() => p.getByRole('button', { name: 'Vælg øvelser' }).waitFor()) },
+  { name: '60b-fremgang-med-maal', goals: true, coros: 'forbundet', full: true, run: (p) => p.goto('/maal').then(() => p.getByRole('button', { name: 'Vælg øvelser' }).waitFor()) },
+  {
+    name: '60h-loeb-kun-paa-uret',
+    coros: 'forbundet',
+    run: async (p) => {
+      const extra = [{ ...f.corosActivities[0], id: '9', date: '2026-10-31', distanceM: 5400, workoutUuid: null }];
+      await p.route('**/coros/activities', (r) => r.fulfill({ json: [...f.corosActivities, ...extra] }));
+      await p.goto('/maal');
+      await p.getByRole('button', { name: 'Føj til loggen' }).waitFor();
+    },
+  },
+  { name: '60c-vaelg-oevelser', run: (p) => p.goto('/maal').then(() => p.getByRole('button', { name: 'Vælg øvelser' }).click()).then(() => p.getByRole('dialog').waitFor()) },
+  { name: '60d-saet-maal', full: true, run: (p) => p.goto('/maal/ny?metrik=topsaet_kg%3Ahip-thrust').then(() => p.getByText(/^Seneste:/).waitFor()) },
+  { name: '60e-km-hele-planen', run: (p) => p.goto('/maal/graf/km').then(() => p.getByRole('button', { name: 'Hele planen' }).or(p.getByRole('radio', { name: 'Hele planen' })).first().click()) },
+  { name: '60f-desktop-fremgang', desktop: true, goals: true, full: true, run: (p) => p.goto('/maal').then(() => p.getByRole('button', { name: 'Vælg øvelser' }).waitFor()) },
+  { name: '60g-desktop-fremgang-uden-maal', desktop: true, full: true, run: (p) => p.goto('/maal').then(() => p.getByRole('button', { name: 'Vælg øvelser' }).waitFor()) },
   { name: '12-login', loggedOut: true, run: (p) => p.goto('/').then(() => p.getByRole('button', { name: /Face ID/ }).waitFor()) },
   // Computer (1440 × 900): sidemenu og brede layouts.
   { name: '40-desktop-i-dag', desktop: true, goals: true, run: (p) => p.goto('/').then(() => p.getByRole('button', { name: /Start session/ }).waitFor()) },

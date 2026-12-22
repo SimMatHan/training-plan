@@ -118,6 +118,22 @@ describe('appen (/api)', () => {
     expect((await call(w, w.karo, `/api/a/karo/proposals/${id}/approve`, { method: 'POST' })).status).toBe(200);
   });
 
+  it('kun atleten vælger, hvilke øvelser der følges', async () => {
+    await w.db.prepare("INSERT INTO athlete_access (user_id, athlete_id, role, granted_at) VALUES (?, ?, 'traener', '2026-10-01T00:00:00.000Z')").bind(w.simon.userId, w.karo.athleteId).run();
+    const patch = (who: Person, followedExercises: unknown) => call(w, who, '/api/a/karo/profile', { method: 'PATCH', json: { followedExercises } });
+    const followed = async (who: Person) => ((await (await call(w, who, '/api/a/karo/profile')).json()) as { followedExercises: string[] }).followedExercises;
+    expect(await followed(w.karo)).toEqual([]);
+    expect((await patch(w.karo, ['hip-thrust', 'row', 'hip-thrust'])).status).toBe(200);
+    expect(await followed(w.karo)).toEqual(['hip-thrust', 'row']);
+    // Træneren ser valget, men kan ikke ændre det.
+    expect((await patch(w.simon, ['row'])).status).toBe(403);
+    expect(await followed(w.simon)).toEqual(['hip-thrust', 'row']);
+    for (const bad of [["x'; DROP TABLE athletes"], Array.from({ length: 9 }, (_, i) => `ex-${i}`), 'row', [1]]) expect((await patch(w.karo, bad)).status).toBe(400);
+    expect((await call(w, w.karo, '/api/a/simon/profile', { method: 'PATCH', json: { followedExercises: ['row'] } })).status).toBe(404);
+    expect((await patch(w.karo, [])).status).toBe(200);
+    expect(await followed(w.karo)).toEqual([]);
+  });
+
   it('afviser mutationer fra et andet domæne og kald uden session', async () => {
     expect((await call(w, w.simon, '/api/a/simon/sync/push', { method: 'POST', json: { changes: {} }, origin: 'https://evil.example' })).status).toBe(403);
     expect((await call(w, w.simon, '/api/a/simon/sync/push', { method: 'POST', json: { changes: {} }, origin: null })).status).toBe(403);

@@ -4,6 +4,7 @@ import type { Goal } from './goals';
 import { assessPain } from './pain';
 import { addDays, corosAge, kmRamp, metricSeries, mondayOf, type CorosAge, type MetricSeries, type ProgressData, type RampWeek } from './progress';
 import { metricKey } from './metrics';
+import { progressionData, type ProgressionData } from './fremgang';
 
 /** Løbsformens metrikker, i den rækkefølge de vælges. */
 export const FORM_KEYS = ['prognose_halvmaraton_sek', 'prognose_10km_sek', 'prognose_5km_sek', 'prognose_maraton_sek', 'vo2max'] as const;
@@ -42,6 +43,8 @@ export interface ChartsData {
   load: { load: MetricSeries; pain: PainPoint[] };
   /** Restitution: to små grafer med hver sin akse. */
   recovery: { hrv: MetricSeries; restingHr: MetricSeries };
+  /** Fremgang: km mod planen, de fulgte øvelser og vægten. */
+  progression: ProgressionData;
   coros: CorosAge | null;
 }
 
@@ -105,6 +108,7 @@ export function chartsData(data: ProgressData, profileThresholdHr: number | null
       pain,
     },
     recovery: { hrv: since(metricSeries(data, 'hrv_nat')), restingHr: since(metricSeries(data, 'hvilepuls')) },
+    progression: progressionData(data),
     coros: corosAge(data),
   };
 }

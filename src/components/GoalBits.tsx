@@ -73,9 +73,9 @@ export function CorosAgeLine({ coros, className = 'mb-6' }: { coros: CorosAge | 
   return (
     <p className={`px-1 text-footnote ${coros?.stale ? 'font-medium text-ink' : 'text-ink-2'} ${className}`}>
       {!coros
-        ? 'Ingen målinger fra COROS endnu. Claude gemmer dem i det ugentlige check-in.'
+        ? 'Ingen målinger fra COROS endnu. Forbind uret under Datakilder.'
         : coros.stale
-          ? `Nyeste COROS-måling er ${coros.ageDays} dage gammel (${dayLabel(coros.date, false)}), ældre end ${STALE_AFTER_DAYS} dage. Bed Claude hente nye data.`
+          ? `Nyeste COROS-måling er ${coros.ageDays} dage gammel (${dayLabel(coros.date, false)}), ældre end ${STALE_AFTER_DAYS} dage. Se Datakilder.`
           : `Nyeste COROS-måling: ${dayLabel(coros.date, false)} (${ageText(coros.ageDays)})`}
     </p>
   );
@@ -122,7 +122,7 @@ export function WeightButton() {
       <SmallButton onClick={() => setOpen(true)} aria-label="Indtast vægt">
         <span className="inline-flex items-center gap-1.5">
           <Scales size={18} weight="fill" aria-hidden="true" />
-          Vægt
+          Indtast vægt
         </span>
       </SmallButton>
       <WeightSheet open={open} onClose={() => setOpen(false)} />

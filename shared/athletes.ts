@@ -41,6 +41,8 @@ export interface Profile {
   role: Role;
   monitors: Monitor[];
   mobilityTests: MobilityTest[];
+  /** Øvelserne atleten følger i Mål (exerciseId). Tom = ikke valgt. Mangler i en profil cachet før migration 0017. */
+  followedExercises?: string[];
 }
 
 export interface AccessEntry {

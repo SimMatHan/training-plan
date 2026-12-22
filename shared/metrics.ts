@@ -85,6 +85,7 @@ export const METRICS: readonly MetricDef[] = [
   { key: 'e1rm', name: 'Beregnet 1RM', unit: 'kg', better: 'hoejere', format: 'decimal', stored: false, param: 'exercise', from: 'Sæt i Træningsnav (Epley, kun sæt ≤ 10 reps)', goalKinds: ['styrke'] },
   { key: 'topsaet_kg', name: 'Topsæt', unit: 'kg', better: 'hoejere', format: 'decimal', stored: false, param: 'exercise', from: 'Sæt i Træningsnav (tungeste sæt)', goalKinds: ['styrke'] },
   { key: 'max_reps', name: 'Flest reps', unit: 'reps', better: 'hoejere', format: 'heltal', stored: false, param: 'exercise', from: 'Sæt i Træningsnav (flest reps i ét sæt)', goalKinds: ['styrke'] },
+  { key: 'max_sek', name: 'Længste sæt', unit: 'sek', better: 'hoejere', format: 'heltal', stored: false, param: 'exercise', from: 'Sæt i Træningsnav (flest sekunder i ét sæt)', goalKinds: ['styrke'] },
   { key: 'mobilitet_diff', name: 'Forskel højre − venstre', unit: '', better: 'neutral', format: 'decimal', stored: false, param: 'mobilityTest', from: 'Mobilitetsmålinger i Træningsnav (enheden er testens)', goalKinds: ['mobilitet'] },
   { key: 'smerte_groen_andel', name: 'Grønne sessioner', unit: 'andel', better: 'hoejere', format: 'andel', stored: false, param: 'monitor', from: 'Smerte-trafiklys i Træningsnav (rullende 4 uger)', goalKinds: ['proces'] },
   { key: 'gennemfoert_andel', name: 'Gennemførte sessioner', unit: 'andel', better: 'hoejere', format: 'andel', stored: false, from: 'Planen og logs i Træningsnav (rullende 4 uger)', goalKinds: ['proces'] },

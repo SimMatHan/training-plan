@@ -2,6 +2,7 @@
 // Al adgang til en atlets data går gennem resolveAccess (via requireAccess i worker/auth.ts).
 import { z } from 'zod';
 import { ROLE_RANK, type AccessEntry, type AthleteRef, type MobilityTest, type Monitor, type Profile, type Role, type Sharing } from '../../shared/athletes';
+import { MAX_FOLLOWED } from '../../shared/fremgang';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 
 export interface Athlete {
@@ -9,6 +10,8 @@ export interface Athlete {
   slug: string;
   name: string;
   threshold_hr: number | null;
+  /** JSON-liste af exerciseId, eller null. */
+  followed_exercises: string | null;
 }
 
 export interface Access {
@@ -22,11 +25,11 @@ export const AthleteSlug = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, 'Ugyldig a
 
 export async function getAthleteBySlug(db: D1Database, slug: string): Promise<Athlete | null> {
   if (!AthleteSlug.safeParse(slug).success) return null;
-  return db.prepare('SELECT id, slug, name, threshold_hr FROM athletes WHERE slug = ?').bind(slug).first<Athlete>();
+  return db.prepare('SELECT id, slug, name, threshold_hr, followed_exercises FROM athletes WHERE slug = ?').bind(slug).first<Athlete>();
 }
 
 export async function getAthlete(db: D1Database, athleteId: number): Promise<Athlete> {
-  const a = await db.prepare('SELECT id, slug, name, threshold_hr FROM athletes WHERE id = ?').bind(athleteId).first<Athlete>();
+  const a = await db.prepare('SELECT id, slug, name, threshold_hr, followed_exercises FROM athletes WHERE id = ?').bind(athleteId).first<Athlete>();
   if (!a) throw new NotFoundError('Atleten findes ikke');
   return a;
 }
@@ -61,7 +64,7 @@ export async function listAthletesForUser(db: D1Database, userId: number): Promi
 /** Brugerens egen atlet (rollen ejer), hvis der er en. */
 export async function ownAthlete(db: D1Database, userId: number): Promise<Athlete | null> {
   return db
-    .prepare("SELECT a.id, a.slug, a.name, a.threshold_hr FROM athlete_access x JOIN athletes a ON a.id = x.athlete_id WHERE x.user_id = ? AND x.role = 'ejer' ORDER BY a.id LIMIT 1")
+    .prepare("SELECT a.id, a.slug, a.name, a.threshold_hr, a.followed_exercises FROM athlete_access x JOIN athletes a ON a.id = x.athlete_id WHERE x.user_id = ? AND x.role = 'ejer' ORDER BY a.id LIMIT 1")
     .bind(userId)
     .first<Athlete>();
 }
@@ -93,12 +96,26 @@ export async function createAthleteForUser(db: D1Database, userId: number, name:
 export const AthleteUpdate = z.object({
   name: z.string().trim().min(1).max(40).optional(),
   thresholdHr: z.int().min(80).max(230).nullable().optional(),
+  followedExercises: z.array(z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)).max(MAX_FOLLOWED).optional(),
 });
+
+/** De fulgte øvelser. En ulæselig værdi giver en tom liste (= ikke valgt). */
+export function followedExercises(a: Pick<Athlete, 'followed_exercises'>): string[] {
+  try {
+    return z.array(z.string()).parse(JSON.parse(a.followed_exercises ?? '[]'));
+  } catch {
+    return [];
+  }
+}
 
 export async function updateAthlete(db: D1Database, athleteId: number, raw: unknown): Promise<Athlete> {
   const input = AthleteUpdate.parse(raw);
   if (input.name !== undefined) await db.prepare('UPDATE athletes SET name = ? WHERE id = ?').bind(input.name, athleteId).run();
   if (input.thresholdHr !== undefined) await db.prepare('UPDATE athletes SET threshold_hr = ? WHERE id = ?').bind(input.thresholdHr, athleteId).run();
+  if (input.followedExercises !== undefined) {
+    const ids = [...new Set(input.followedExercises)];
+    await db.prepare('UPDATE athletes SET followed_exercises = ? WHERE id = ?').bind(ids.length ? JSON.stringify(ids) : null, athleteId).run();
+  }
   return getAthlete(db, athleteId);
 }
 
@@ -152,6 +169,7 @@ export async function getProfile(db: D1Database, access: Pick<Access, 'athlete' 
     role: access.role,
     monitors,
     mobilityTests,
+    followedExercises: followedExercises(access.athlete),
   };
 }
 

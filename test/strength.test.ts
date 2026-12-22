@@ -1,8 +1,8 @@
-// Fremgang i styrke og reps (src/logic/strength.ts).
+// Fremgang i styrke og reps (shared/strength.ts).
 import { describe, expect, it } from 'vitest';
 import type { ExerciseHistoryEntry } from '../shared/history';
 import type { SetLog } from '../shared/records.schema';
-import { bestE1rm, bestReps, epley, measureFor, progression, repsAtTop, weeklyProgress } from '../src/logic/strength';
+import { bestE1rm, bestReps, epley, measureFor, progression, repsAtTop, weeklyProgress } from '../shared/strength';
 
 let n = 0;
 const set = (weight_kg: number | null, reps: number | null, seconds: number | null = null): SetLog => ({

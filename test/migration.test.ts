@@ -59,7 +59,7 @@ describe('fase 5-migrationen', () => {
     // Med den gældende regel (shared/painRules.ts): 1/2 er grøn, og en manglende morgenscore afventer.
     expect(Object.values(before.lights).map((l) => l.split('/')[2])).toEqual(['grøn', 'gul', 'grøn', 'afventer']);
     // 0006 og de senere migrationer (kun tilføjelser) ændrer ingen eksisterende data.
-    expect(applyPending(db)).toEqual(['0006_atleter.sql', '0008_planformat.sql', '0009_mobilitetsrunder.sql', '0010_traeningslayout.sql', '0011_cast.sql', '0012_oevelsesvalg.sql', '0013_paamindelser.sql', '0014_smertegraenser.sql', '0015_maal.sql', '0016_coros.sql']);
+    expect(applyPending(db)).toEqual(['0006_atleter.sql', '0008_planformat.sql', '0009_mobilitetsrunder.sql', '0010_traeningslayout.sql', '0011_cast.sql', '0012_oevelsesvalg.sql', '0013_paamindelser.sql', '0014_smertegraenser.sql', '0015_maal.sql', '0016_coros.sql', '0017_foelg_oevelser.sql']);
     const after = await snapshotAfter(db, TODAY);
     expect(compareSnapshots(before, after)).toEqual([]);
 

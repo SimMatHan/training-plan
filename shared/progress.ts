@@ -10,7 +10,7 @@ import { countedSets } from './history';
 import { assessPain, type PainLight, type PainMonitor } from './pain';
 import { formatMetric, meetsTarget, parseMetricKey, STALE_AFTER_DAYS, type PointSource } from './metrics';
 import type { Plan, Week } from './plan.schema';
-import type { MobilityMeasurement, PainScore, ScheduleOverride, SetLog, Workout } from './records.schema';
+import type { ExerciseNote, MobilityMeasurement, PainScore, ScheduleOverride, SetLog, Workout } from './records.schema';
 import { dateOfDay } from './resolve';
 import { assignToOccurrences, effectiveSessions, inPlanWeek, occurrenceKey } from './schedule';
 
@@ -49,6 +49,10 @@ export interface ProgressData {
   /** Den aktive plan (planlagte km, gennemførte sessioner, øvelser). */
   plan: Plan | null;
   overrides: ScheduleOverride[];
+  /** Øvelsesnoter: den valgte mulighed for en "X eller Y"-øvelse (fremgangen sammenligner kun ens valg). */
+  notes?: ExerciseNote[];
+  /** Øvelserne atleten følger (Mål → Fremgang), i visningsrækkefølge. */
+  followedExercises?: string[];
 }
 
 // ─── Tidsserier ─────────────────────────────────────────────────────────────
@@ -123,7 +127,7 @@ function weeksFrom(first: string, until: string): string[] {
   return out;
 }
 
-function strengthSeries(data: ProgressData, exerciseId: string, kind: 'e1rm' | 'topsaet_kg' | 'max_reps'): SeriesPoint[] {
+function strengthSeries(data: ProgressData, exerciseId: string, kind: 'e1rm' | 'topsaet_kg' | 'max_reps' | 'max_sek'): SeriesPoint[] {
   const byWorkout = new Map<string, SetLog[]>();
   for (const s of data.sets) if (s.exercise_id === exerciseId) byWorkout.set(s.workout_uuid, [...(byWorkout.get(s.workout_uuid) ?? []), s]);
   const points: SeriesPoint[] = [];
@@ -141,6 +145,9 @@ function strengthSeries(data: ProgressData, exerciseId: string, kind: 'e1rm' | '
     } else if (kind === 'topsaet_kg') {
       const top = counted.filter((s) => s.weight_kg != null).sort((a, b) => b.weight_kg! - a.weight_kg! || (b.reps ?? 0) - (a.reps ?? 0))[0];
       if (top) points.push({ date: w.date, value: top.weight_kg!, source: 'traeningsnav', detail: `${formatMetric(`topsaet_kg:${exerciseId}`, top.weight_kg!)}${top.reps != null ? ` × ${top.reps}` : ''}`, rpe });
+    } else if (kind === 'max_sek') {
+      const seconds = counted.map((s) => s.seconds).filter((v): v is number => v != null && v > 0);
+      if (seconds.length) points.push({ date: w.date, value: Math.max(...seconds), source: 'traeningsnav', rpe });
     } else {
       const reps = counted.map((s) => s.reps).filter((r): r is number => r != null);
       if (reps.length) points.push({ date: w.date, value: Math.max(...reps), source: 'traeningsnav', rpe });
@@ -227,6 +234,7 @@ export function metricSeries(data: ProgressData, key: string, opts: { goal?: str
     case 'e1rm':
     case 'topsaet_kg':
     case 'max_reps':
+    case 'max_sek':
       out.points = strengthSeries(data, param as string, def.key);
       break;
     case 'mobilitet_diff': {
@@ -267,12 +275,17 @@ export function metricSeries(data: ProgressData, key: string, opts: { goal?: str
   return out;
 }
 
+/** Metrikker med ét tal pr. uge, som først er færdigt, når ugen er. */
+const WEEKLY = new Set(['km_uge', 'langtur_km']);
+
 /**
  * Serien fremdriften regnes på: én værdi pr. dag (manuel vinder over COROS), og for kropsvægt det 7-dages snit,
- * ikke enkeltvejninger.
+ * ikke enkeltvejninger. Km pr. uge og længste løb er uden den igangværende uge: en uge, der lige er begyndt, er ikke
+ * et fald.
  */
 export function progressSeries(data: ProgressData, key: string, opts: { goal?: string } = {}): SeriesPoint[] {
   if (key === 'kropsvaegt_kg') return metricSeries(data, 'kropsvaegt_7d_snit').points;
+  if (WEEKLY.has(key)) return metricSeries(data, key, opts).points.filter((p) => p.date < mondayOf(data.today));
   const def = parseMetricKey(key)?.def;
   return def?.stored ? dailyStored(data.snapshots, key) : metricSeries(data, key, opts).points;
 }
@@ -378,10 +391,14 @@ export interface RampWeek {
   detail: string | null;
 }
 
-/** Planlagte km i en planuge: tallet i ugeplanens km (fx "21", "~14", "5 + CT"), ellers summen af løbenes mål. */
+/** Planlagte km i en planuge: tallet i ugeplanens km (fx "21", "~14", "5 + CT", "9 km + 21,1"), ellers summen af løbenes mål. */
 export function plannedKm(week: Week, plan: Plan): number | null {
   const label = week.kmLabel?.match(/\d+(?:[.,]\d+)?/)?.[0];
-  if (label) return Number(label.replace(',', '.'));
+  if (label) {
+    // "9 km + 21,1" (løbsugen): led, der kun er et tal, lægges til. "5 + CT" og "6 + 6 × 20 sek" gør ikke.
+    const extra = week.kmLabel!.split('+').slice(1).map((t) => t.match(/^\s*(\d+(?:[.,]\d+)?)\s*(?:km)?\s*$/)?.[1]);
+    return round([label, ...extra].reduce((sum, t) => sum + (t ? Number(t.replace(',', '.')) : 0), 0), 1);
+  }
   const km = week.sessions
     .filter((s) => plan.sessions.find((x) => x.id === s.sessionId)?.kind === 'løb' && s.targetKm && !s.optional)
     .reduce((sum, s) => sum + (s.targetKm!.min + s.targetKm!.max) / 2, 0);
@@ -503,6 +520,11 @@ export function goalProgress(data: ProgressData, goal: Goal): GoalProgress {
   const unit = goal.unit ?? def?.unit ?? '';
   const c: Criterion = { direction: goal.direction, target: goal.target_value, tolerance: goal.target_tolerance };
   const series = progressSeries(data, goal.metric_key, { goal: goal.uuid });
+  // Er målet allerede nået i den igangværende uge, tæller den med.
+  if (WEEKLY.has(goal.metric_key) && goal.direction === 'max') {
+    const running = metricSeries(data, goal.metric_key).points.find((p) => p.date === mondayOf(data.today));
+    if (running && meetsTarget('max', running.value, goal.target_value)) series.push(running);
+  }
   const last = series.at(-1);
   const ageDays = last ? daysBetween(last.date, data.today) : 0;
   const stale = !!last && !!def?.stored && ageDays > STALE_AFTER_DAYS;

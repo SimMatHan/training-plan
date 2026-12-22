@@ -124,7 +124,7 @@ describe('metrikregistret', () => {
       ].sort(),
     );
     expect(METRICS.filter((m) => !m.stored).map((m) => m.key).sort()).toEqual(
-      ['kropsvaegt_7d_snit', 'loebstid_sek', 'topsaet_kg', 'max_reps', 'km_uge', 'langtur_km', 'e1rm', 'mobilitet_diff', 'smerte_groen_andel', 'gennemfoert_andel'].sort(),
+      ['kropsvaegt_7d_snit', 'loebstid_sek', 'topsaet_kg', 'max_reps', 'max_sek', 'km_uge', 'langtur_km', 'e1rm', 'mobilitet_diff', 'smerte_groen_andel', 'gennemfoert_andel'].sort(),
     );
   });
 

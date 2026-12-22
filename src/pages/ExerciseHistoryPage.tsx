@@ -12,7 +12,7 @@ import { useRemote } from '../data/remote';
 import { formatShort, todayIso } from '../lib/dates';
 import { summarizeSets } from '../logic/lastTime';
 import { formatDecimal } from '../logic/numbers';
-import { bestE1rm, bestReps, repsAtTop, totalSeconds } from '../logic/strength';
+import { bestE1rm, bestReps, repsAtTop, totalSeconds } from '../../shared/strength';
 import { HeroNumber } from '../ui/HeroNumber';
 import { Card, Group, InsetList, InsetRow, RowText, RowValue } from '../ui/InsetList';
 import { LineChart } from '../ui/LineChart';
