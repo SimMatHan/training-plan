@@ -582,6 +582,9 @@ export interface PlanBlock {
 /**
  * Planversioner samlet til blokke: versioner med samme titel og startdato er én blok (en ændring af planen er ikke
  * en ny blok). Blokkens mål er det seneste mål sat på en af dens versioner.
+ *
+ * Blokkene overlapper aldrig: den aktive plan går forud, derefter den nyeste version. En afløst blok slutter dagen før
+ * den nye begynder, og falder helt væk, hvis den først skulle være begyndt inde i den nye.
  */
 export function planBlocks(versions: { version: number; title: string; start: string; end: string; goalUuid: string | null; active: boolean }[]): PlanBlock[] {
   const blocks = new Map<string, PlanBlock>();
@@ -590,7 +593,13 @@ export function planBlocks(versions: { version: number; title: string; start: st
     const prev = blocks.get(key);
     blocks.set(key, { ...v, goalUuid: v.goalUuid ?? prev?.goalUuid ?? null, active: v.active || (prev?.active ?? false) });
   }
-  return [...blocks.values()].sort((a, b) => a.start.localeCompare(b.start));
+  const kept: PlanBlock[] = [];
+  for (const b of [...blocks.values()].sort((a, b) => Number(b.active) - Number(a.active) || b.version - a.version)) {
+    if (kept.some((k) => k.start <= b.start && b.start <= k.end)) continue;
+    const next = kept.filter((k) => k.start > b.start && k.start <= b.end).map((k) => k.start).sort()[0];
+    kept.push(next ? { ...b, end: addDays(next, -1) } : b);
+  }
+  return kept.sort((a, b) => a.start.localeCompare(b.start));
 }
 
 // ─── Oversigt og detalje ────────────────────────────────────────────────────
