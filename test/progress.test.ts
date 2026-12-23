@@ -332,4 +332,26 @@ describe('oversigt', () => {
       { version: 3, title: 'Halvmaraton', start: '2027-01-04', end: '2027-04-04', goalUuid: null, active: false },
     ]);
   });
+
+  it('lader en ny plan afløse den gamle, så blokkene ikke overlapper', () => {
+    const v = (version: number, title: string, start: string, end: string, active = false) => ({ version, title, start, end, goalUuid: null, active });
+    const short = (blocks: ReturnType<typeof planBlocks>) => blocks.map((b) => [b.version, b.start, b.end]);
+    expect(
+      short(
+        planBlocks([
+          v(4, 'Træningsplan', '2026-09-28', '2026-12-31'),
+          v(5, 'Bækken, første udgave', '2026-10-26', '2026-12-20'),
+          v(22, 'Bækken', '2026-10-19', '2026-12-20'),
+          v(23, 'Mod Prag, første udgave', '2026-12-28', '2027-04-03'),
+          v(27, 'Mod Prag', '2026-12-21', '2027-04-03', true),
+        ]),
+      ),
+    ).toEqual([
+      [4, '2026-09-28', '2026-10-18'],
+      [22, '2026-10-19', '2026-12-20'],
+      [27, '2026-12-21', '2027-04-03'],
+    ]);
+    // Den aktive plan går forud for en nyere, der ikke er i brug.
+    expect(short(planBlocks([v(1, 'A', '2026-10-05', '2026-12-20', true), v(2, 'B', '2026-11-02', '2027-01-31')]))).toEqual([[1, '2026-10-05', '2026-12-20']]);
+  });
 });

@@ -1032,4 +1032,4 @@ tabel står på dagssiden. Udvalget ligger i `src/logic/dashboard.ts`, kortene i
 **Skærme.** Mål: Fremgang øverst, så næste A-mål, resten efter prioritet, pausede og afsluttede. Mobil: karrusel med minigrafer og
 tidslinjen som lodret liste pr. uge. Desktop (≥ 1024 px): Fremgang, løbsform og belastning, og tidslinje
 og detalje side om side. Tidslinjen viser mindst 4 uger tilbage og 12 frem med ugenumre og måneder; blokeringer er
-skraverede hen over alle rækker. Kun atleten kan oprette og rette; en træner ser alt og foreslår via Claude.
+skraverede hen over alle rækker. Blokkene overlapper ikke: en afløst plan slutter dagen før den nye begynder. Kun atleten kan oprette og rette; en træner ser alt og foreslår via Claude.

@@ -5,8 +5,8 @@ import type { CSSProperties } from 'react';
 import { Link } from 'wouter';
 import { dayLabel, MILESTONE_EMOJI, MILESTONE_KIND_LABEL, type Goal, type GoalMilestone } from '../../shared/goals';
 import { addDays, daysBetween, isoWeek, mondayOf, type Timeline } from '../../shared/progress';
+import { MONTHS, monthLabels } from '../logic/timeline';
 
-const MONTHS = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
 const HATCH: CSSProperties = {
   backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 16%, transparent) 0 2px, transparent 2px 7px)',
 };
@@ -33,8 +33,7 @@ export function TimelineGrid({ timeline, today, selected, onSelect, query = '' }
   const span = (a: string, b: string) => `${((Math.max(0, Math.min(total, daysBetween(from, b) + 1)) - Math.max(0, daysBetween(from, a))) / total) * 100}%`;
   const weeks: string[] = [];
   for (let m = mondayOf(from); m <= to; m = addDays(m, 7)) weeks.push(m);
-  const months: { start: string; label: string }[] = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) if (d === from || d.endsWith('-01')) months.push({ start: d, label: `${MONTHS[Number(d.slice(5, 7)) - 1]}${d.slice(5, 7) === '01' || d === from ? ` ${d.slice(0, 4)}` : ''}` });
+  const months = monthLabels(from, to);
   const goals = visibleGoals(timeline);
   const milestones = liveMilestones(timeline);
   const blockings = milestones.filter((m) => m.kind === 'blokering');
@@ -74,11 +73,11 @@ export function TimelineGrid({ timeline, today, selected, onSelect, query = '' }
             {timeline.blocks.map((b) => (
               <div
                 key={`${b.start}-${b.version}`}
-                className={`absolute top-1.5 flex h-8 items-center truncate rounded-[8px] px-2 text-footnote ${b.active ? 'bg-ink text-surface' : 'bg-fill text-ink'}`}
+                className={`absolute top-1.5 flex h-8 items-center overflow-hidden rounded-[8px] px-2 text-footnote ${b.active ? 'bg-ink text-surface' : 'bg-fill text-ink'}`}
                 style={{ left: pos(b.start < from ? from : b.start), width: span(b.start < from ? from : b.start, b.end > to ? to : b.end) }}
                 title={`${b.title}, ${dayLabel(b.start)} – ${dayLabel(b.end)}`}
               >
-                {b.title}
+                <span className="truncate">{b.title}</span>
               </div>
             ))}
           </div>
@@ -123,7 +122,7 @@ export function TimelineGrid({ timeline, today, selected, onSelect, query = '' }
                 </div>
               ))}
               <div className="absolute inset-y-0 w-0 border-l-[1.5px] border-brand-red" style={{ left: pos(today) }}>
-                <span className="absolute -bottom-4 -translate-x-1/2 text-caption font-semibold text-brand-ink">i dag</span>
+                <span className="absolute -bottom-4 -translate-x-1/2 whitespace-nowrap text-caption font-semibold text-brand-ink">i dag</span>
               </div>
             </Overlay>
           </div>
