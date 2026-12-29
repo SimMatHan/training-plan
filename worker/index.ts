@@ -59,14 +59,14 @@ export default {
     }
     return env.ASSETS.fetch(request);
   },
-  // Cron (wrangler.jsonc): COROS hver time, og morgenpåmindelsen om mobilitet kl. 6 dansk tid.
+  // Cron (wrangler.jsonc): COROS hver time, og påmindelserne hvert kvarter (klokkeslættene står i shared/reminders.ts).
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (controller.cron === COROS_CRON) {
       const { corosEnv, syncDueConnections } = await import('./services/coros/sync');
       ctx.waitUntil(syncDueConnections(corosEnv(env)).then((r) => console.log('coros', r)));
       return;
     }
-    const { sendMorningReminders } = await import('./services/push');
-    ctx.waitUntil(sendMorningReminders(env.DB, env.APP_ORIGIN ? new URL(env.APP_ORIGIN).origin : undefined).then((r) => console.log('påmindelser', r)));
+    const { sendDueReminders } = await import('./services/push');
+    ctx.waitUntil(sendDueReminders(env.DB, env.APP_ORIGIN ? new URL(env.APP_ORIGIN).origin : undefined).then((r) => console.log('påmindelser', r)));
   },
 } satisfies ExportedHandler<Env>;
