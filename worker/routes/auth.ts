@@ -21,7 +21,7 @@ import { appOrigin, clearSessionCookie, clientIp, requireAdmin, requireSession, 
 import type { AppEnv } from '../env';
 import { assertPositiveId, createAthleteForUser, getSharing, grantCoach, listAthletesForUser, ownAthlete, updateAthlete } from '../services/athletes';
 import { authAttemptStatus, recordAuthAttempt } from '../services/audit';
-import { getVapidKeys, isSubscribed, sendPush, subscribePush, unsubscribePush } from '../services/push';
+import { getVapidKeys, pushSettings, PushSubscribe, sendTestPush, subscribePush, unsubscribePush } from '../services/push';
 import { ConflictError, NotFoundError, ValidationError } from '../services/errors';
 import {
   addPasskey,
@@ -268,14 +268,15 @@ export const meRoutes = new Hono<AppEnv>()
   .get('/push/key', async (c) => c.json({ publicKey: (await getVapidKeys(c.env.DB)).publicKey }))
   .post('/push/status', async (c) => {
     const { endpoint } = PushBody.parse(await c.req.json());
-    return c.json({ subscribed: await isSubscribed(c.env.DB, c.var.user.id, endpoint) });
+    const settings = await pushSettings(c.env.DB, c.var.user.id, endpoint);
+    return c.json({ subscribed: !!settings, settings });
   })
+  // Slår enheden til eller ændrer dens valg: { endpoint, keys?, kinds?, until? }.
   .post('/push', async (c) => {
-    const { endpoint } = PushBody.parse(await c.req.json());
+    const body = PushSubscribe.parse(await c.req.json());
     const athlete = await ownAthlete(c.env.DB, c.var.user.id);
     if (!athlete) throw new ValidationError('Påmindelser kræver din egen atlet');
-    await subscribePush(c.env.DB, c.var.user.id, athlete.id, endpoint);
-    return c.json({ subscribed: true });
+    return c.json({ subscribed: true, settings: await subscribePush(c.env.DB, c.var.user.id, athlete.id, body) });
   })
   .delete('/push', async (c) => {
     const { endpoint } = PushBody.parse(await c.req.json());
@@ -285,9 +286,8 @@ export const meRoutes = new Hono<AppEnv>()
   // En prøvebesked med det samme, så man kan se, at det virker.
   .post('/push/test', async (c) => {
     const { endpoint } = PushBody.parse(await c.req.json());
-    if (!(await isSubscribed(c.env.DB, c.var.user.id, endpoint))) throw new ValidationError('Påmindelser er ikke slået til på denne enhed');
-    const result = await sendPush(endpoint, await getVapidKeys(c.env.DB), appOrigin(c.env, c.req.url));
-    if (result === 'udløbet') await unsubscribePush(c.env.DB, c.var.user.id, endpoint);
+    const result = await sendTestPush(c.env.DB, c.var.user.id, endpoint, appOrigin(c.env, c.req.url));
+    if (!result) throw new ValidationError('Påmindelser er ikke slået til på denne enhed');
     return c.json({ result });
   });
 

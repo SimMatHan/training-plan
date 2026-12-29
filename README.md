@@ -871,6 +871,17 @@ ligger i `shared/yoga.ts`, så appen, TV'et og MCP regner ens.
 Knee-to-wall er en test (`mobility_tests`) med enhed og "pr. side"; målingerne har `test_id` og `value_right`/`value_left`
 (eller `value`). For tests pr. side vises forskellen venstre − højre. Påmindelsen kommer efter planens antal dage (14) pr. test.
 
+### Påmindelser
+
+**Indstillinger → Påmindelser** vælger, hvilke notifikationer enheden får (`shared/reminders.ts`): mobilitet kl. 6 på dage
+uden styrke, vejning man/ons/fre kl. 7.00, mobilitetstest kl. 7.15 når der er gået 14 dage siden seneste måling (og højst
+hver 14. dag), check-in søndag kl. 18.00, og mål og milepæle kl. 9.00 14 og 2 dage før datoen. Vejning, test og check-in
+stopper på datoen **Til og med** (fra start planens sidste dag). På iPhone skal appen ligge på hjemmeskærmen.
+
+Cronen `*/15 * * * *` kalder `sendDueReminders` (`worker/services/push.ts`), som kun sender det, der er tid til i dansk tid.
+`push_sent` sørger for, at intet sendes to gange; en fejlet afsendelse prøves igen i en time. Teksten krypteres til enheden
+(RFC 8291, `worker/services/webpush.ts`) og vises af `public/push-sw.js`.
+
 ### API
 
 Alt under `/api` undtagen `/api/health` og `/api/auth/*` kræver en session. Data om en atlet ligger under

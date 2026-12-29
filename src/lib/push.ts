@@ -1,5 +1,6 @@
 // Påmindelser som push-beskeder på denne enhed (Web Push). På iPhone kræver det, at appen er føjet
 // til hjemmeskærmen (iOS 16.4+); i Safari-fanen findes PushManager ikke.
+import type { ReminderSettings } from '../../shared/reminders';
 import { api } from './api';
 
 export type PushSupport = 'ok' | 'hjemmeskaerm' | 'nej';
@@ -21,16 +22,17 @@ async function registration() {
   return navigator.serviceWorker.ready;
 }
 
-/** Enhedens nuværende abonnement, hvis det også er kendt af serveren. */
-export async function currentPush(): Promise<PushSubscription | null> {
+const b64url = (buffer: ArrayBuffer | null) => (buffer ? btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '');
+
+/** Enhedens valg, hvis den er slået til og kendt af serveren. */
+export async function currentReminders(): Promise<ReminderSettings | null> {
   const sub = await (await registration()).pushManager.getSubscription();
   if (!sub) return null;
-  const { subscribed } = await api<{ subscribed: boolean }>('/me/push/status', { method: 'POST', json: { endpoint: sub.endpoint } });
-  return subscribed ? sub : null;
+  return (await api<{ settings: ReminderSettings | null }>('/me/push/status', { method: 'POST', json: { endpoint: sub.endpoint } })).settings;
 }
 
-/** Beder om lov og slår påmindelser til. Kaldes fra et tryk (iOS kræver det for tilladelsen). */
-export async function enablePush(): Promise<void> {
+/** Gemmer enhedens valg og beder om lov første gang. Kaldes fra et tryk (iOS kræver det for tilladelsen). */
+export async function saveReminders(change: Partial<{ kinds: ReminderSettings['kinds']; until: string }>): Promise<ReminderSettings> {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new Error('Notifikationer er ikke tilladt. Slå dem til for appen under Indstillinger → Notifikationer på telefonen.');
   const { publicKey } = await api<{ publicKey: string }>('/me/push/key');
@@ -43,7 +45,9 @@ export async function enablePush(): Promise<void> {
     sub = null;
   }
   sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64url(publicKey) });
-  await api('/me/push', { method: 'POST', json: { endpoint: sub.endpoint } });
+  // Nøglerne bruges til at kryptere beskederne, så kun denne enhed kan læse dem.
+  const keys = { p256dh: b64url(sub.getKey('p256dh')), auth: b64url(sub.getKey('auth')) };
+  return (await api<{ settings: ReminderSettings }>('/me/push', { method: 'POST', json: { endpoint: sub.endpoint, keys, ...change } })).settings;
 }
 
 export async function disablePush(): Promise<void> {
