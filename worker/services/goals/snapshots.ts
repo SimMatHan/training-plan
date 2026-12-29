@@ -1,4 +1,4 @@
-// Målinger fra COROS, gemt af Claude med gem_coros_data. Kun metrikker der gemmes (shared/metrics.ts); beregnede
+// Målinger fra COROS (direkte eller via Claudes gem_coros_data) og Withings. Kun metrikker der gemmes (shared/metrics.ts); beregnede
 // metrikker (km pr. uge, e1RM, 7-dages snit …) gemmes aldrig. Idempotent: samme måling to gange giver ét punkt, fordi
 // id'et er deterministisk (atlet, dato, metrik, kilde) og (athlete_id, date, metric_key, source) er UNIQUE.
 // Rækkerne tjekkes enkeltvis, så én forkert række ikke afviser resten.
@@ -31,10 +31,13 @@ const byteLength = (s: string) => new TextEncoder().encode(s).length;
 /** D1 tåler store batches, men en grænse holder hver transaktion lille. */
 const BATCH = 100;
 
-export async function saveCorosData(
+export const saveCorosData = (db: D1Database, athlete: { id: number; slug: string }, raw: unknown, today: string, now?: string) => saveMeasurements(db, athlete, raw, 'coros', today, now);
+
+export async function saveMeasurements(
   db: D1Database,
   athlete: { id: number; slug: string },
   raw: unknown,
+  source: 'coros' | 'withings',
   today: string,
   now = new Date().toISOString(),
 ): Promise<CorosSaveResult> {
@@ -71,15 +74,15 @@ export async function saveCorosData(
 
   const dates = valid.map((r) => r.date).sort();
   const { results } = await db
-    .prepare("SELECT date, metric_key, value, meta_json, deleted_at FROM metric_snapshots WHERE athlete_id = ? AND source = 'coros' AND date >= ? AND date <= ?")
-    .bind(athlete.id, dates[0], dates.at(-1))
+    .prepare("SELECT date, metric_key, value, meta_json, deleted_at FROM metric_snapshots WHERE athlete_id = ? AND source = ? AND date >= ? AND date <= ?")
+    .bind(athlete.id, source, dates[0], dates.at(-1))
     .all<Existing>();
   const existing = new Map(results.map((r) => [`${r.date}|${r.metric_key}`, r]));
 
   const statements: D1PreparedStatement[] = [];
   const upsert = db.prepare(
     `INSERT INTO metric_snapshots (uuid, athlete_id, date, metric_key, value, unit, source, meta_json, created_at, updated_at, deleted_at, server_updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, 'coros', ?, ?, ?, NULL, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
      ON CONFLICT (athlete_id, date, metric_key, source) DO UPDATE SET
        value = excluded.value, unit = excluded.unit, meta_json = excluded.meta_json, updated_at = excluded.updated_at,
        deleted_at = NULL, server_updated_at = excluded.server_updated_at`,
@@ -90,8 +93,8 @@ export async function saveCorosData(
     else {
       if (prev) result.opdaterede++;
       else result.nye++;
-      const uuid = await snapshotUuid(athlete.slug, r.date, r.metricKey, 'coros');
-      statements.push(upsert.bind(uuid, athlete.id, r.date, r.metricKey, r.value, r.unit, r.metaJson, now, now, now));
+      const uuid = await snapshotUuid(athlete.slug, r.date, r.metricKey, source);
+      statements.push(upsert.bind(uuid, athlete.id, r.date, r.metricKey, r.value, r.unit, source, r.metaJson, now, now, now));
     }
     if (!result.senest || r.date > result.senest) result.senest = r.date;
   }

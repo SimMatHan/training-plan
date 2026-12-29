@@ -79,7 +79,7 @@ describe('styrke', () => {
 describe('vægt', () => {
   const w = (date: string, value: number) => ({ uuid: date, date, metric_key: 'kropsvaegt_kg', value, unit: 'kg', source: 'manuel', meta_json: null, deleted_at: null });
   it('er tom uden vejninger', () => {
-    expect(progressionData(make()).weight).toEqual({ avg: [], latest: null, change: null, goal: null });
+    expect(progressionData(make()).weight).toEqual({ avg: [], latest: null, body: [], change: null, goal: null });
   });
   it('viser ændringen over ca. fire uger, og kun når der er en vejning så langt tilbage', () => {
     expect(progressionData(make({ snapshots: [w('2029-12-01', 82), w('2030-01-06', 80.5)] })).weight.change).toEqual({ kg: -1.5, since: '2029-12-01' });

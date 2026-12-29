@@ -12,6 +12,12 @@ export interface Env {
    * og Origin-tjekket bruger den. Uden den bruges adressen kaldet kom ind på.
    */
   APP_ORIGIN?: string;
+  /**
+   * Appens klient hos Withings (developer.withings.com). Uden dem kan vægten ikke forbindes, og Datakilder viser
+   * hvordan de oprettes.
+   */
+  WITHINGS_CLIENT_ID?: string;
+  WITHINGS_CLIENT_SECRET?: string;
   /** Kun lokalt (.dev.vars): 'true' tillader http://localhost-callbacks, fx MCP Inspector. */
   OAUTH_ALLOW_LOCALHOST?: string;
 }

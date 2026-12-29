@@ -42,7 +42,7 @@ export async function checkMetricParams(db: D1Database, athleteId: number, keys:
 
 /**
  * Tjekker mål, milepæle og målinger fra appen (sync push) mod atletens øvrige data, før noget gemmes:
- *  - en manuel måling har det deterministiske uuid (shared/uuid.ts), og målinger fra COROS kommer kun fra Claude
+ *  - en manuel måling har det deterministiske uuid (shared/uuid.ts), og målinger fra COROS og Withings gemmes kun af serveren
  *  - et styrkemåls øvelse har atleten brugt (i en planversion eller i loggen)
  *  - parent_uuid og goal_uuid peger på atletens egne mål (i D1 eller i samme push)
  *  - en metrik med monitor eller test som parameter peger på atletens egen
@@ -54,7 +54,7 @@ export async function checkGoalPush(
   rows: { goals: Row[]; goal_milestones: Row[]; metric_snapshots: Row[] },
 ): Promise<void> {
   for (const s of rows.metric_snapshots) {
-    if (s.source !== 'manuel') throw new ValidationError('Målinger fra COROS gemmes af Claude (gem_coros_data), ikke fra appen');
+    if (s.source !== 'manuel') throw new ValidationError('Målinger fra COROS og Withings gemmes af serveren, ikke fra appen');
     const expected = await snapshotUuid(athlete.slug, s.date as string, s.metric_key as string, 'manuel');
     if (s.uuid !== expected) throw new ValidationError(`Målingen ${s.metric_key} ${s.date} har et forkert id`);
   }

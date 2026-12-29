@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { chartsData, type ChartsData } from '../../shared/charts';
 import type { CorosOverview, Goal, GoalMilestone, GoalProposal, MetricSnapshot } from '../../shared/goals';
 import { GoalRecord, MilestoneRecord } from '../../shared/goals.schema';
-import { getMetric } from '../../shared/metrics';
+import { getMetric, sourceRank } from '../../shared/metrics';
 import { goalDetail, goalOverview, metricSeries, type GoalDetail, type GoalOverview, type MetricSeries, type ProgressData, type Timeline } from '../../shared/progress';
 import { snapshotUuid } from '../../shared/uuid';
 import { athleteApi, OfflineError } from '../lib/api';
@@ -280,10 +280,10 @@ export async function saveManualMeasurement(date: string, metricKey: string, val
   return writeRecord('metric_snapshots', uuid, (prev) => ({ uuid, date, metric_key: metricKey, value, unit: def.unit, source: 'manuel' as const, meta_json: null, created_at: prev?.created_at ?? now }));
 }
 
-/** Seneste manuelle vejning (talhjulet starter der). */
+/** Seneste vejning (talhjulet starter der). */
 export function useLastWeight(): number | null | undefined {
   return useLiveQuery(async () => {
-    const rows = (await db.metric_snapshots.where('metric_key').equals('kropsvaegt_kg').toArray()).filter((r) => !r.deleted_at).sort((a, b) => a.date.localeCompare(b.date));
+    const rows = (await db.metric_snapshots.where('metric_key').equals('kropsvaegt_kg').toArray()).filter((r) => !r.deleted_at).sort((a, b) => a.date.localeCompare(b.date) || sourceRank(b.source) - sourceRank(a.source));
     return rows.at(-1)?.value ?? null;
   }, []);
 }

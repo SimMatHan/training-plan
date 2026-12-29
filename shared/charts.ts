@@ -3,7 +3,7 @@
 import type { Goal } from './goals';
 import { assessPain } from './pain';
 import { addDays, corosAge, kmRamp, metricSeries, mondayOf, type CorosAge, type MetricSeries, type ProgressData, type RampWeek } from './progress';
-import { metricKey } from './metrics';
+import { BODY_METRICS, metricKey } from './metrics';
 import { progressionData, type ProgressionData } from './fremgang';
 
 /** Løbsformens metrikker, i den rækkefølge de vælges. */
@@ -38,7 +38,7 @@ export interface ChartsData {
   /** Styrke pr. øvelse (beregnet 1RM): øvelser med et aktivt mål først, så planens øvrige med data. */
   strength: StrengthChart[];
   /** Vægt: enkeltvejninger, 7-dages snit og målet (interval for hold-mål). */
-  weight: { daily: MetricSeries; avg: MetricSeries; goal: Pick<Goal, 'uuid' | 'title' | 'direction' | 'target_value' | 'target_tolerance' | 'target_date'> | null };
+  weight: { daily: MetricSeries; avg: MetricSeries; /** Fedtprocent og muskelmasse, dem der har data. */ body: MetricSeries[]; goal: Pick<Goal, 'uuid' | 'title' | 'direction' | 'target_value' | 'target_tolerance' | 'target_date'> | null };
   /** Belastning vs. smerte: COROS' træningsbelastning (eller km pr. uge uden den) og smertescorerne under træning. */
   load: { load: MetricSeries; pain: PainPoint[] };
   /** Restitution: to små grafer med hver sin akse. */
@@ -80,7 +80,7 @@ export function chartsData(data: ProgressData, profileThresholdHr: number | null
     });
   }
 
-  const weightGoal = active.filter((g) => g.kind === 'vægt' && g.target_value != null).sort((a, b) => a.priority.localeCompare(b.priority) || a.target_date.localeCompare(b.target_date))[0];
+  const weightGoal = active.filter((g) => g.metric_key?.startsWith('kropsvaegt') && g.target_value != null).sort((a, b) => a.priority.localeCompare(b.priority) || a.target_date.localeCompare(b.target_date))[0];
 
   const corosLoad = metricSeries(data, 'traeningsbelastning_7d');
   const pain: PainPoint[] = data.monitors
@@ -101,6 +101,7 @@ export function chartsData(data: ProgressData, profileThresholdHr: number | null
     weight: {
       daily: since(metricSeries(data, 'kropsvaegt_kg')),
       avg: since(metricSeries(data, 'kropsvaegt_7d_snit')),
+      body: BODY_METRICS.map((k) => since(metricSeries(data, k))).filter((s) => s.points.length > 0),
       goal: weightGoal ? { uuid: weightGoal.uuid, title: weightGoal.title, direction: weightGoal.direction, target_value: weightGoal.target_value, target_tolerance: weightGoal.target_tolerance, target_date: weightGoal.target_date } : null,
     },
     load: {

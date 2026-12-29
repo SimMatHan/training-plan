@@ -160,7 +160,7 @@ export const GOAL_TOOLS: ToolDef[] = [
     name: 'hent_metrik',
     title: 'Tidsserie for en metrik',
     description:
-      'Tidsserien for én metrik fra list_metrikker, gemt (COROS eller manuel) eller beregnet af Træningsnav, med kilde pr. punkt. ' +
+      'Tidsserien for én metrik fra list_metrikker, gemt (COROS, Withings eller manuel) eller beregnet af Træningsnav, med kilde pr. punkt. ' +
       'Har to kilder forskellige værdier samme dag, vises begge og står i "uenighed" (for kropsvægt bruges den manuelle). ' +
       'For tærskelpuls kommer profilens tærskelpuls med, så en forskel kan ses. Standard: de seneste 26 uger.',
     input: z.object({

@@ -155,7 +155,7 @@ export function WeightSheet({ open, onClose }: { open: boolean; onClose: () => v
   return (
     <Sheet open={open} onClose={onClose} title="Vægt i dag">
       <p className="mb-3 text-secondary text-ink-2">
-        {dayLabel(today)}. Én vejning pr. dag; en ny i dag erstatter den forrige. Har COROS også en vægt i dag, vises begge, og din bruges.
+        {dayLabel(today)}. Én vejning pr. dag; en ny i dag erstatter den forrige. Har Withings eller COROS også en vægt i dag, bruges din.
       </p>
       <div className="mx-auto flex max-w-[220px] items-center gap-3">
         <Wheel className="flex-1" values={WEIGHTS} value={shown} onChange={(v) => setValue(v)} label="Vægt i kg" decimal format={(v) => (v == null ? '–' : kg1(v))} />

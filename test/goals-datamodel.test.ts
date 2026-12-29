@@ -119,7 +119,7 @@ describe('metrikregistret', () => {
   it('har præcis fasens metrikker, med de rigtige gemt', () => {
     expect(STORED_METRICS.map((m) => m.key).sort()).toEqual(
       [
-        'vo2max', 'prognose_5km_sek', 'prognose_10km_sek', 'prognose_halvmaraton_sek', 'prognose_maraton_sek', 'taerskeltempo_sek_km', 'taerskelpuls',
+        'fedtprocent_pct', 'muskelmasse_kg', 'vo2max', 'prognose_5km_sek', 'prognose_10km_sek', 'prognose_halvmaraton_sek', 'prognose_maraton_sek', 'taerskeltempo_sek_km', 'taerskelpuls',
         'hvilepuls', 'hrv_nat', 'soevn_min', 'kropsvaegt_kg', 'traeningsbelastning_7d', 'belastningsratio', 'soevn_score', 'restitution_pct',
       ].sort(),
     );

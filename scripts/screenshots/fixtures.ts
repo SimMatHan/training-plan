@@ -4,6 +4,7 @@ import planJson from '../../plan/plan.v1.json' with { type: 'json' };
 import type { Me, Profile, Sharing, PasskeyInfo } from '../../shared/athletes';
 import type { CalendarInfo } from '../../shared/calendar';
 import type { CorosActivity, CorosConnection } from '../../shared/coros';
+import type { WithingsState } from '../../shared/withings';
 import type { CorosOverview, Goal, GoalMilestone, GoalProposal, MetricSnapshot } from '../../shared/goals';
 import { DEFAULT_THRESHOLDS } from '../../shared/painRules';
 import { PlanSchema, type Exercise } from '../../shared/plan.schema';
@@ -253,6 +254,15 @@ export const corosNone: CorosConnection = { status: 'ingen', connectedAt: null, 
 export const corosExpired: CorosConnection = { ...corosConnected, status: 'udløbet', lastSuccess: '2026-10-28T07:20:00.000Z', lastError: 'COROS-login er udløbet.' };
 /** Variant: under historikken, med en kilde der fejlede. */
 export const corosPartial: CorosConnection = { ...corosConnected, lastError: 'Kunne ikke hente: søvn.', backfill: { done: 44, total: 90 } };
+
+/** Withings: forbundet, klar til login, og en server der ikke er sat op. */
+export const withingsConnected: WithingsState = { status: 'aktiv', ready: true, callbackUrl: null, connectedAt: '2026-10-01T07:00:00.000Z', lastSuccess: '2026-11-02T06:20:00.000Z', lastAttempt: '2026-11-02T06:59:00.000Z', lastError: null };
+export const withingsReady: WithingsState = { ...withingsConnected, status: 'ingen', connectedAt: null, lastSuccess: null, lastAttempt: null };
+export const withingsSetup: WithingsState = { ...withingsReady, ready: false, callbackUrl: 'https://traeningsnav.example.workers.dev/api/withings/callback' };
+export const bodySnapshots: MetricSnapshot[] = Array.from({ length: 12 }, (_, i) => {
+  const date = weeksBack(11 - i);
+  return [snap(date, 'kropsvaegt_kg', 83.4 - i * 0.22, 'kg', 'withings'), snap(date, 'fedtprocent_pct', Math.round((21.8 - i * 0.12 + (i % 3) * 0.2) * 10) / 10, '%', 'withings'), snap(date, 'muskelmasse_kg', Math.round((61.9 + i * 0.05 - (i % 2) * 0.2) * 10) / 10, 'kg', 'withings')];
+}).flat();
 
 export const goalProposal: GoalProposal = {
   id: '30000000-0000-4000-8000-000000000001',

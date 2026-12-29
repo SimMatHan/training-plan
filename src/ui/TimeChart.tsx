@@ -83,6 +83,8 @@ export function SourceMark({
       return <rect x={x - r * 0.9} y={y - r * 0.9} width={r * 1.8} height={r * 1.8} rx={1.5} {...common} />;
     case 'manuel':
       return <path d={`M${x},${y - r * 1.2} L${x + r * 1.2},${y} L${x},${y + r * 1.2} L${x - r * 1.2},${y} Z`} {...common} />;
+    case 'withings':
+      return <path d={`M${x},${y + r * 1.15} L${x + r * 1.15},${y - r * 0.85} L${x - r * 1.15},${y - r * 0.85} Z`} {...common} />;
     case 'coros_fit':
       return <path d={`M${x},${y - r * 1.15} L${x + r * 1.15},${y + r * 0.85} L${x - r * 1.15},${y + r * 0.85} Z`} {...common} />;
     default:

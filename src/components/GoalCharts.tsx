@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { FORM_KEYS, type ChartsData } from '../../shared/charts';
 import { dayLabel } from '../../shared/goals';
-import { formatMetric, getMetric } from '../../shared/metrics';
+import { formatMetric, getMetric, SOURCE_LABEL } from '../../shared/metrics';
 import type { MetricSeries, RampWeek, SeriesPoint } from '../../shared/progress';
 import { formatShort } from '../lib/dates';
 import { formatDecimal } from '../logic/numbers';
@@ -59,7 +59,12 @@ export function ChartById({ id, charts, compact = false }: { id: ChartId; charts
     case 'styrke':
       return <StrengthChart charts={charts} compact={compact} />;
     case 'vaegt':
-      return <WeightChart charts={charts} compact={compact} />;
+      return (
+        <>
+          <WeightChart charts={charts} compact={compact} />
+          {!compact && <BodyCharts series={charts.weight.body ?? []} />}
+        </>
+      );
     case 'belastning':
       return <LoadPainChart charts={charts} compact={compact} />;
     case 'restitution':
@@ -342,7 +347,7 @@ function StrengthChart({ charts, compact }: { charts: ChartsData; compact: boole
   );
 }
 
-export function WeightChart({ charts, compact }: { charts: Pick<ChartsData, 'weight'>; compact: boolean }) {
+export function WeightChart({ charts, compact }: { charts: { weight: Pick<ChartsData['weight'], 'daily' | 'avg' | 'goal'> }; compact: boolean }) {
   const { daily, avg, goal } = charts.weight;
   const band = goal?.direction === 'hold' && goal.target_value != null ? { lo: goal.target_value - (goal.target_tolerance ?? 0), hi: goal.target_value + (goal.target_tolerance ?? 0) } : null;
   const refs: RefLine[] = goal && goal.direction !== 'hold' && goal.target_value != null ? [{ value: goal.target_value, label: `Mål ${formatDecimal(goal.target_value)} kg` }] : [];
@@ -359,8 +364,24 @@ export function WeightChart({ charts, compact }: { charts: Pick<ChartsData, 'wei
       refs={refs}
       band={band ? { ...band, label: `Mål ${formatDecimal(band.lo)}–${formatDecimal(band.hi)} kg` } : undefined}
       conflicts={daily.conflicts}
-      describe={({ series, point }) => `${formatDecimal(point.value)} kg · ${series.id === 'avg' ? `7-dages snit (${point.detail ?? ''})` : `vejning, ${point.source === 'manuel' ? 'manuel' : 'COROS'}`}`}
+      describe={({ series, point }) => `${formatDecimal(Math.round(point.value * 10) / 10)} kg · ${series.id === 'avg' ? `7-dages snit (${point.detail ?? ''})` : `vejning, ${point.source === 'manuel' ? 'manuel' : SOURCE_LABEL[point.source]}`}`}
     />
+  );
+}
+
+/** Fedtprocent og muskelmasse under vægten, hver med sin egen akse. */
+function BodyCharts({ series }: { series: MetricSeries[] }) {
+  if (!series.length) return null;
+  return (
+    <div className="mt-6 space-y-6">
+      {series.map((s) => (
+        <div key={s.key}>
+          <h4 className="mb-1 text-headline">{s.name}</h4>
+          <TimeChart height={150} label={s.name} format={fmt(s.key)} series={[{ id: s.key, label: s.name, points: s.points, style: 'line' }]} conflicts={s.conflicts} />
+        </div>
+      ))}
+      <p className="text-footnote text-ink-2">Vægten skønner fedt og muskler med svag strøm, så enkelte dage svinger med væske og mad. Se på udviklingen over uger.</p>
+    </div>
   );
 }
 

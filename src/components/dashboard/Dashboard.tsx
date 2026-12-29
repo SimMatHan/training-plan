@@ -10,6 +10,7 @@ import { assessPain, morningTrendFor } from '../../../shared/pain';
 import { ACTION } from '../../../shared/painRules';
 import { daysBetween, type ProgressData } from '../../../shared/progress';
 import { connectCoros, logCorosActivity, type CorosState } from '../../data/coros';
+import type { WithingsData } from '../../data/withings';
 import { formatShort, weekday, WEEKDAYS } from '../../lib/dates';
 import { sessionTitle } from '../../lib/sessions';
 import { latestTraining, upcomingEvents } from '../../logic/dashboard';
@@ -388,20 +389,28 @@ export function CoverageRows({ data, days }: { data: Pick<ProgressData, 'snapsho
   );
 }
 
+/** Det, linjen skal vide om en datakilde (COROS eller Withings). */
+interface SourceState {
+  connection?: { status: 'ingen' | 'aktiv' | 'udløbet'; lastSuccess: string | null; lastError: string | null };
+  loadError?: string;
+  offline: boolean;
+  syncing: boolean;
+}
+
 /** Forbindelsens tilstand i én linje, med prik og tekst. */
-export function ConnectionLine({ coros, today }: { coros: CorosState; today: string }): ReactNode {
-  const c = coros.connection;
+export function ConnectionLine({ name = 'COROS', source, today }: { name?: string; source: SourceState; today: string }): ReactNode {
+  const c = source.connection;
   const [dot, text] = !c
-    ? ['border-2 border-ink-3', coros.loadError ?? (coros.offline ? 'Ingen forbindelse til serveren' : 'Henter …')]
-    : coros.syncing
-      ? ['bg-status-yellow', 'Henter fra COROS …']
+    ? ['border-2 border-ink-3', source.loadError ?? (source.offline ? 'Ingen forbindelse til serveren' : 'Henter …')]
+    : source.syncing
+      ? ['bg-status-yellow', `Henter fra ${name} …`]
       : c.status === 'ingen'
-        ? ['border-2 border-ink-3', 'COROS er ikke forbundet']
+        ? ['border-2 border-ink-3', `${name} er ikke forbundet`]
         : c.status === 'udløbet'
-          ? ['bg-status-red', 'COROS: log ind igen']
+          ? ['bg-status-red', `${name}: log ind igen`]
           : c.lastSuccess
-            ? [c.lastError ? 'bg-status-yellow' : 'bg-status-green', `COROS hentet ${when(c.lastSuccess, today)}`]
-            : [c.lastError ? 'bg-status-red' : 'border-2 border-ink-3', c.lastError ? 'COROS kunne ikke hentes' : 'COROS er forbundet, intet hentet endnu'];
+            ? [c.lastError ? 'bg-status-yellow' : 'bg-status-green', `${name} hentet ${when(c.lastSuccess, today)}`]
+            : [c.lastError ? 'bg-status-red' : 'border-2 border-ink-3', c.lastError ? `${name} kunne ikke hentes` : `${name} er forbundet, intet hentet endnu`];
   return (
     <p className="flex items-center gap-2 text-secondary font-medium" aria-live="polite">
       <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${dot}`} />
@@ -410,14 +419,14 @@ export function ConnectionLine({ coros, today }: { coros: CorosState; today: str
   );
 }
 
-export function SourcesCard({ data, coros, slug, className }: { data: ProgressData; coros: CorosState; slug: string; className?: string }) {
+export function SourcesCard({ data, coros, withings, slug, className }: { data: ProgressData; coros: CorosState; withings: WithingsData; slug: string; className?: string }) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const status = coros.connection?.status;
   const hasAny = data.snapshots.some((s) => s.source === 'coros');
   return (
     <DashCard className={className} title="Datakilder" icon={PlugsConnected} note={hasAny ? `${DAYS} dage` : undefined} href="/datakilder">
-      <ConnectionLine coros={coros} today={data.today} />
+      <ConnectionLine source={coros} today={data.today} />
       {coros.connection?.lastError && status === 'aktiv' && <p className="mt-1 text-footnote text-ink-2">{coros.connection.lastError}</p>}
       {(status === 'ingen' || status === 'udløbet') && (
         <SmallButton
@@ -439,6 +448,11 @@ export function SourcesCard({ data, coros, slug, className }: { data: ProgressDa
         </SmallButton>
       )}
       <ErrorText className="mt-2">{error}</ErrorText>
+      {withings.connection && withings.connection.status !== 'ingen' && (
+        <div className="mt-2">
+          <ConnectionLine name="Withings" source={withings} today={data.today} />
+        </div>
+      )}
       {hasAny && (
         <div className="mt-3">
           <CoverageRows data={data} days={DAYS} />
