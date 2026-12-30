@@ -249,6 +249,8 @@ export const corosActivities: CorosActivity[] = [
     detailed: true, workoutUuid: lastRun.uuid,
   },
 ];
+/** Et løb onsdag i uge 6, der kun er på uret. */
+export const todaysRun: CorosActivity = { ...corosActivities[0], id: '2', date: '2026-11-04', startedAt: '2026-11-04T15:00:00.000Z', endedAt: '2026-11-04T15:34:00.000Z', workoutUuid: null };
 export const corosConnected: CorosConnection = { status: 'aktiv', connectedAt: '2026-08-20T07:00:00.000Z', lastSuccess: '2026-11-02T07:20:00.000Z', lastAttempt: '2026-11-02T07:20:00.000Z', lastError: null, backfill: null };
 export const corosNone: CorosConnection = { status: 'ingen', connectedAt: null, lastSuccess: null, lastAttempt: null, lastError: null, backfill: null };
 export const corosExpired: CorosConnection = { ...corosConnected, status: 'udløbet', lastSuccess: '2026-10-28T07:20:00.000Z', lastError: 'COROS-login er udløbet.' };

@@ -2,12 +2,15 @@
 // tekstformater. Alle tal er opdigtede.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../worker/index';
-import { coverage, matchRuns, zoneTimes, activityFor, type CorosActivity } from '../shared/coros';
+import { coverage, hasWatchValues, matchRuns, watchRunsFor, watchValues, zoneTimes, activityFor, type CorosActivity } from '../shared/coros';
 import { seal, unseal, randomToken } from '../worker/crypto';
 import { corosClient, corosUrl } from '../worker/services/coros/client';
 import { heartRateDuring, parseEvoLab, parseHeartRate, parseHrv, parseLaps, parsePredictions, parseRecords, parseRecovery, parseRestingHr, parseSleep, parseWeight } from '../worker/services/coros/parse';
-import { linkRuns, syncCoros, syncDueConnections } from '../worker/services/coros/sync';
+import { linkRuns, logActivity, syncCoros, syncDueConnections } from '../worker/services/coros/sync';
 import { logRun } from '../worker/services/workouts';
+import { getActivePlan } from '../worker/services/plan';
+import { pushChanges } from '../worker/services/sync';
+import { dateOfDay } from '../shared/resolve';
 import { addDays, todayInCopenhagen } from '../worker/services/clock';
 import { call, createWorld, fetchWorker, type World } from './world';
 
@@ -269,6 +272,43 @@ describe('hentning', () => {
     expect((await log('x')).status).toBe(400);
   });
 
+  describe('kobling til planen', () => {
+    /** Det første planlagte løb i planen, og et løb fra uret på en dato. */
+    async function planned() {
+      const { plan } = await getActivePlan(w.db, w.simon.athleteId);
+      const isRun = (id: string) => plan.sessions.find((s) => s.id === id)!.kind === 'løb';
+      const week = plan.weeks.find((x) => x.sessions.some((s) => isRun(s.sessionId)))!;
+      const session = week.sessions.find((s) => isRun(s.sessionId))!;
+      return { week, session, date: dateOfDay(week, session.day) };
+    }
+    const watchRun = (id: string, date: string) =>
+      w.db.prepare("INSERT INTO coros_activities (athlete_id, label_id, sport_type, name, date, duration_sec, distance_m, avg_hr, updated_at) VALUES (?, ?, 100, 'Outdoor Run', ?, 1764, 5250, 140, ?)").bind(w.simon.athleteId, id, date, `${date}T12:00:00.000Z`).run();
+    const saved = (uuid: string) => w.db.prepare('SELECT * FROM workouts WHERE uuid = ?').bind(uuid).first<any>();
+
+    it('knytter løbet til dagens planlagte løb, og et løb mere samme dag står uden for planen', async () => {
+      const { week, session, date } = await planned();
+      await watchRun('1', date);
+      await watchRun('2', date);
+      const at = new Date(`${date}T20:00:00Z`);
+      const first = await logActivity(w.db, w.simon.athleteId, '1', at);
+      expect(await saved(first.workoutUuid)).toMatchObject({ planned_session_id: session.sessionId, planned_day: session.day, week_no: week.weekNo, activity: null, distance_km: 5.25, duration_sec: 1764, avg_hr: 140, coros_activity_id: '1' });
+      expect(await logActivity(w.db, w.simon.athleteId, '1', at)).toEqual(first);
+      const second = await logActivity(w.db, w.simon.athleteId, '2', at);
+      expect(await saved(second.workoutUuid)).toMatchObject({ planned_session_id: null, activity: 'Løb' });
+    });
+
+    it('opretter intet, når et løb er i gang den dag', async () => {
+      const { date } = await planned();
+      await watchRun('1', date);
+      const at = new Date(`${date}T20:00:00Z`);
+      const { workout } = await logRun(w.db, w.simon.athleteId, { date, distanceKm: 1, durationSec: 600 }, at);
+      const later = new Date(at.getTime() + 1000).toISOString();
+      await pushChanges(w.db, w.simon.athleteId, { workouts: [{ ...workout, finished_at: null, distance_km: null, duration_sec: null, updated_at: later }] }, later);
+      await expect(logActivity(w.db, w.simon.athleteId, '1', at)).rejects.toThrow('allerede et løb i gang');
+      expect(await count('SELECT COUNT(*) AS n FROM workouts WHERE date = ?', date)).toBe(1);
+    });
+  });
+
   it('viser en delvis fejl, beholder resten og henter hullet næste gang', async () => {
     await connect();
     coros.broken.add('querySleepOverview');
@@ -398,6 +438,22 @@ describe('fælles beregninger', () => {
     const [c] = coverage([s('2026-12-22'), s('2026-12-20'), s('2026-12-21', 'manuel'), s('2026-12-01')], '2026-12-22', 3, ['hrv_nat']);
     expect(c).toMatchObject({ count: 2, latest: '2026-12-22' });
     expect(c.days.map((d) => d.has)).toEqual([true, false, true]);
+  });
+  it('urets tal til et løb: det koblede, ellers dagens ledige løb', () => {
+    const a = (id: string, over: Partial<CorosActivity> = {}) => ({ id, sportType: 100, date: today, distanceM: 5254, durationSec: 1764, avgHr: 140, workoutUuid: null, ...over }) as CorosActivity;
+    const run = (over = {}) => ({ uuid: 'u', date: today, distance_km: null, coros_activity_id: null, ...over });
+    const ids = (r: ReturnType<typeof run>, others: ReturnType<typeof run>[], list: CorosActivity[]) => watchRunsFor(r, others, list).map((x) => x.id);
+    expect(watchValues(a('1'))).toEqual({ distance_km: 5.25, duration_sec: 1764, avg_hr: 140 });
+    expect(hasWatchValues({ distance_km: 5.25, duration_sec: 1764, avg_hr: 140 }, a('1'))).toBe(true);
+    expect(hasWatchValues({ distance_km: 5.2, duration_sec: 1764, avg_hr: 140 }, a('1'))).toBe(false);
+    // Kun dagens løb med distance og tid, som ikke er koblet til et andet.
+    expect(ids(run(), [], [a('1'), a('2', { sportType: 400 }), a('3', { date: '2020-01-01' }), a('4', { workoutUuid: 'x' }), a('5', { distanceM: null })])).toEqual(['1']);
+    expect(ids(run(), [], [a('1'), a('2')])).toEqual(['1', '2']);
+    expect(ids(run(), [], [a('1'), a('2', { workoutUuid: 'u' })])).toEqual(['2']);
+    // Et andet løb, der er logget, men ikke koblet endnu, optager det, der passer bedst.
+    expect(ids(run(), [run({ uuid: 'v', distance_km: 5.2 })], [a('1'), a('2', { distanceM: 5000 })])).toEqual(['2']);
+    expect(ids(run(), [run({ uuid: 'v', distance_km: 12 })], [a('1')])).toEqual(['1']);
+    expect(ids(run({ distance_km: 5.2 }), [run({ distance_km: 5.2 })], [a('1')])).toEqual(['1']);
   });
   it('par af løb og aktiviteten til en træning', () => {
     expect(matchRuns([{ uuid: 'u', date: today, distance_km: 5 }], [{ id: '1', date: today, distanceM: 5400 }, { id: '2', date: today, distanceM: 9000 }])).toEqual([{ workoutUuid: 'u', activityId: '1' }]);

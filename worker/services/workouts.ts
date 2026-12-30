@@ -52,6 +52,24 @@ export type RunInput = z.input<typeof RunInput>;
  * Står sessionen flere gange i ugen, bruges forekomsten på løbets ugedag (efter flytninger),
  * ellers den første, der ikke er logget. Gemmes via sync-servicen, så appen henter det ved næste sync.
  */
+/** Dagens planlagte løb (efter flytninger), når det ikke er logget. Null, når der er intet eller flere at vælge imellem. */
+export async function openRunSession(db: D1Database, athleteId: number, date: string): Promise<string | null> {
+  const { plan, startedAt } = await getActivePlan(db, athleteId);
+  const week = weekForDate(plan, date);
+  if (!week) return null;
+  const weekday = ((new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1;
+  const logged = assignToOccurrences(
+    week,
+    await listWorkouts(db, athleteId, { weekNo: week.weekNo, from: week.startDate }),
+    (w) => w.planned_session_id,
+    (w) => w.planned_day,
+  );
+  const open = effectiveSessions(week, await getScheduleOverrides(db, athleteId, week.weekNo, startedAt)).filter(
+    (s) => s.day === weekday && plan.sessions.find((x) => x.id === s.sessionId)?.kind === 'løb' && !logged.has(occurrenceKey(s.sessionId, s.plannedDay)),
+  );
+  return open.length === 1 ? open[0].sessionId : null;
+}
+
 /** Løbet med denne COROS-aktivitet, hvis det allerede er logget. */
 export async function findRunByCorosId(db: D1Database, athleteId: number, corosActivityId: string): Promise<Workout | null> {
   const rows = (await readTable(db, athleteId, 'workouts', 'deleted_at IS NULL AND coros_activity_id = ?', corosActivityId)) as Workout[];

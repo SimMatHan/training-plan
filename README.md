@@ -1078,6 +1078,13 @@ af løb med COROS-aktivitet. Vægt tastes hurtigst i **Mål → Indtast vægt** 
 COROS-måling står altid i Mål, og efter 10 dage siges det tydeligt. FIT-import kan tilføjes senere som kilden
 `coros_fit` uden migration.
 
+**Løb fra uret.** Distance, tid og puls skal ikke tastes. Er dagens løb på uret, står det på **I dag**, og løbet åbner
+udfyldt med splits, puls og zoner; tilbage er smerte, RPE og en note (`useWatchRun` i `src/data/coros.ts`). Mangler det,
+hentes der én gang, når løbet åbnes, og ellers med **Hent fra uret**. Tal, man selv har tastet, overskrives aldrig, og er
+der flere løb på uret samme dag, vælger man selv. **Føj til loggen** (I dag, dagssiden og Mål) knytter løbet til planens
+løb samme dag, hvis det ikke er logget; ellers står det uden for planen. Intet løb logges, uden at man selv gør det, fordi
+smertescoren kun kan komme fra atleten.
+
 **Withings.** Forbundet under **Datakilder** henter Træningsnav selv `kropsvaegt_kg`, `fedtprocent_pct` og `muskelmasse_kg`:
 hver time kl. 5–23, når appen åbnes, og lige før påmindelsen om vejning, som ikke sendes, når dagens vejning er der.
 Dagens første måling bruges. Målinger, som vægten ikke er sikker på hvem ejer, og umulige værdier springes over; bekræfter

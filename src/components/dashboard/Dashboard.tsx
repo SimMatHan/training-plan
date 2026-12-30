@@ -3,13 +3,13 @@
 import { Bed, ClockCounterClockwise, FirstAid, FlagCheckered, Heartbeat, PlugsConnected } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
-import { activityKind, activityName, coverage, DAILY_METRICS, type CorosActivity } from '../../../shared/coros';
+import { activityKind, activityName, coverage, DAILY_METRICS } from '../../../shared/coros';
 import { dayLabel, type MetricSnapshot } from '../../../shared/goals';
 import { formatMetric, getMetric } from '../../../shared/metrics';
 import { assessPain, morningTrendFor } from '../../../shared/pain';
 import { ACTION } from '../../../shared/painRules';
 import { daysBetween, type ProgressData } from '../../../shared/progress';
-import { connectCoros, logCorosActivity, type CorosState } from '../../data/coros';
+import { connectCoros, type CorosState } from '../../data/coros';
 import type { WithingsData } from '../../data/withings';
 import { formatShort, weekday, WEEKDAYS } from '../../lib/dates';
 import { sessionTitle } from '../../lib/sessions';
@@ -22,6 +22,7 @@ import { ErrorText } from '../../ui/Screen';
 import { StatusDot } from '../../ui/StatusLight';
 import { ActivityBreakdown } from './ActivityBreakdown';
 import { DashCard, Empty, Stat } from './DashCard';
+import { LogRunButton } from './LogRunButton';
 
 const DAYS = 14;
 const addDays = (iso: string, n: number) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
@@ -294,36 +295,8 @@ export function LatestCard({ data, coros, thresholdHr, slug, className }: { data
           {coros.connection?.status === 'aktiv' ? 'Ingen måling fra uret passer til denne træning.' : 'Splits, puls og zoner kræver, at COROS er forbundet.'}
         </p>
       )}
-      {!w && a && activityKind(a.sportType) === 'løb' && <LogRunButton slug={slug} activity={a} onLogged={coros.reload} />}
+      {!w && a && activityKind(a.sportType) === 'løb' && <LogRunButton slug={slug} activity={a} />}
     </DashCard>
-  );
-}
-
-function LogRunButton({ slug, activity, onLogged }: { slug: string; activity: CorosActivity; onLogged: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  return (
-    <div className="mt-4">
-      <p className="mb-2 text-footnote text-ink-2">Løbet er kun på uret. Føj det til loggen, så du kan give smertescore og RPE.</p>
-      <SmallButton
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          setError(undefined);
-          try {
-            await logCorosActivity(slug, activity.id);
-            onLogged();
-          } catch (e) {
-            setError((e as Error).message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        {busy ? 'Føjer til …' : 'Føj til loggen'}
-      </SmallButton>
-      <ErrorText className="mt-2">{error}</ErrorText>
-    </div>
   );
 }
 

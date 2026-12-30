@@ -1,19 +1,23 @@
 // COROS i appen: forbindelsens tilstand og aktiviteterne fra API'et (med lokal kopi, så kortene også virker offline).
 // Målingerne selv kommer med synkroniseringen (metric_snapshots). Er der gået noget tid, beder appen serveren hente.
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useCallback, useEffect, useState } from 'react';
-import type { CorosActivity, CorosConnection } from '../../shared/coros';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { hasWatchValues, watchRunsFor, watchValues, type CorosActivity, type CorosConnection } from '../../shared/coros';
+import type { Workout } from '../../shared/records.schema';
 import { athleteApi, OfflineError } from '../lib/api';
+import { todayIso } from '../lib/dates';
 import { db } from './db';
 import { useCorosOverview, useRemote } from './goals';
 import { usePlan } from './plan';
 import { runSync } from './sync';
+import { patchWorkout } from './workouts';
 
 const AUTO_AFTER_MS = 30 * 60_000;
 /** Historikken hentes i bidder; så mange ad gangen, mens appen er åben. */
 const MAX_ROUNDS = 5;
 
-let running = false;
+/** Den igangværende hentning. Skifter man side undervejs, venter den nye side på den i stedet for at starte sin egen. */
+let running: Promise<void> | null = null;
 let lastAuto = 0;
 
 export function useCoros(slug: string) {
@@ -28,21 +32,24 @@ export function useCoros(slug: string) {
   }, [overview.reload, activities.reload]);
 
   const sync = useCallback(async () => {
-    if (running) return;
-    running = true;
     setSyncing(true);
     setError(undefined);
-    try {
+    running ??= (async () => {
       for (let i = 0; i < MAX_ROUNDS; i++) {
         const c = await athleteApi<CorosConnection>(slug, '/coros/sync', { method: 'POST' });
         await runSync();
         reload();
         if (c.status !== 'aktiv' || !c.backfill || c.lastError) break;
       }
+    })().finally(() => {
+      running = null;
+    });
+    try {
+      await running;
     } catch (e) {
       setError(e instanceof OfflineError ? 'Ingen forbindelse.' : (e as Error).message);
     } finally {
-      running = false;
+      reload();
       setSyncing(false);
     }
   }, [slug, reload]);
@@ -58,6 +65,56 @@ export function useCoros(slug: string) {
   return { overview: overview.value, connection, activities: activities.value, offline: overview.offline, loadError: overview.error, syncing, error, sync, reload };
 }
 export type CorosState = ReturnType<typeof useCoros>;
+
+/**
+ * Uret i løbeloggen. Er løbet i gang og tomt, og er der præcis ét løb fra uret den dag, udfyldes distance, tid og puls;
+ * det, man selv har tastet, overskrives aldrig. Mangler dagens løb, hentes der én gang, når siden åbnes.
+ */
+export function useWatchRun(slug: string, workout: Workout) {
+  const isRun = workout.type === 'løb';
+  const coros = useCoros(slug);
+  const day = useRemote<CorosActivity[]>(slug, isRun ? `/coros/activities?date=${workout.date}` : null);
+  const others = useLiveQuery(async () => (await db.workouts.where('date').equals(workout.date).toArray()).filter((w) => !w.deleted_at && !w.skipped_at && w.type === 'løb'), [workout.date]);
+  const runs = isRun && day.value && others ? watchRunsFor(workout, others, day.value) : undefined;
+  const { connection, syncing, sync } = coros;
+
+  // Aktiviteterne for dagen hentes for sig, så de skal med, når en hentning er færdig.
+  const wasSyncing = useRef(false);
+  useEffect(() => {
+    if (wasSyncing.current && !syncing) day.reload();
+    wasSyncing.current = syncing;
+  }, [syncing, day.reload]);
+
+  const open = !workout.finished_at;
+  const asked = useRef(false);
+  const missing = isRun && open && runs?.length === 0 && workout.date === todayIso() && connection?.status === 'aktiv' && !coros.offline;
+  useEffect(() => {
+    if (!missing || asked.current) return;
+    asked.current = true;
+    void sync();
+  }, [missing, sync]);
+
+  const filled = useRef(false);
+  const only = runs?.length === 1 ? runs[0] : undefined;
+  const empty = workout.distance_km == null && workout.duration_sec == null && workout.avg_hr == null;
+  useEffect(() => {
+    if (!only || !open || !empty || filled.current) return;
+    filled.current = true;
+    void patchWorkout(workout.uuid, watchValues(only));
+  }, [only, open, empty, workout.uuid]);
+
+  return {
+    /** Løbet fra uret, hvis tal står i loggen. */
+    used: runs?.find((a) => hasWatchValues(workout, a)),
+    runs: runs ?? [],
+    connection,
+    syncing,
+    // En delvis fejl (fx søvn) er kun relevant her, når det er aktiviteterne, der mangler.
+    error: coros.error ?? (connection?.lastError && (!connection.lastError.startsWith('Kunne ikke hente') || connection.lastError.includes('aktiviteter')) ? connection.lastError : undefined),
+    sync,
+    use: (a: CorosActivity) => patchWorkout(workout.uuid, watchValues(a)),
+  };
+}
 
 /** Aktiviteterne fra uret på én dag (dagssiden). */
 export const useDayActivities = (slug: string, date: string) => useRemote<CorosActivity[]>(slug, `/coros/activities?date=${date}`).value;

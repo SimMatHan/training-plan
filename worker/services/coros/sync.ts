@@ -2,14 +2,14 @@
 // kobler løb til dem, der allerede er logget. Alt er idempotent. Hver kørsel tager de seneste dage og én bid historik
 // og stopper ved et loft for kald; resten kommer næste gang. Fejler én kilde, hentes de andre alligevel.
 import type { CorosActivity, CorosConnection } from '../../../shared/coros';
-import { activityKind, matchRuns } from '../../../shared/coros';
+import { activityKind, matchRuns, watchValues } from '../../../shared/coros';
 import type { CorosRow } from '../../../shared/goals.schema';
 import { daysBetween } from '../../../shared/progress';
 import type { Env } from '../../env';
 import { addDays, todayInCopenhagen } from '../clock';
-import { NotFoundError, ValidationError } from '../errors';
+import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { saveCorosData } from '../goals/snapshots';
-import { logRun } from '../workouts';
+import { findRunByCorosId, listWorkouts, logRun, openRunSession } from '../workouts';
 import { CorosAuthError, CorosBudgetError, corosClient, type CorosClient } from './client';
 import { accessToken, FIRST_DAYS, getConnection, HISTORY_DAYS, type ConnectionRow } from './oauth';
 import { heartRateDuring, parseEvoLab, parseHeartRate, parseHrv, parseLaps, parsePredictions, parseRecords, parseRecovery, parseRestingHr, parseSleep, parseWeight, type SportRecord } from './parse';
@@ -302,12 +302,21 @@ export async function listActivities(db: D1Database, athleteId: number, filter: 
   return (await query.all<ActivityRow>()).results.map(toActivity);
 }
 
-/** "Føj til loggen": et løb fra uret, der ikke er logget. Samme aktivitet giver aldrig to løb. */
+/**
+ * "Føj til loggen": et løb fra uret, der ikke er logget. Har planen et løb samme dag, der ikke er logget, knyttes det til
+ * det. Samme aktivitet giver aldrig to løb, og er et løb i gang den dag, skal urets tal ind i det i stedet.
+ */
 export async function logActivity(db: D1Database, athleteId: number, id: string, now = new Date()): Promise<{ workoutUuid: string }> {
   const row = await db.prepare(`${ACTIVITY_SQL} AND a.label_id = ?`).bind(athleteId, id).first<ActivityRow>();
   if (!row) throw new NotFoundError('Aktiviteten findes ikke');
   if (activityKind(row.sport_type) !== 'løb') throw new ValidationError('Kun løb kan føjes til loggen herfra');
   if (!row.distance_m || !row.duration_sec || row.duration_sec < 60) throw new ValidationError('Løbet mangler distance eller tid');
-  const { workout } = await logRun(db, athleteId, { date: row.date, distanceKm: Math.round(row.distance_m / 10) / 100, durationSec: row.duration_sec, avgHr: row.avg_hr, corosActivityId: row.label_id }, now, 'app');
+  const existing = await findRunByCorosId(db, athleteId, row.label_id);
+  if (existing) return { workoutUuid: existing.uuid };
+  const started = (await listWorkouts(db, athleteId, { from: row.date, to: row.date, type: 'løb' })).some((w) => !w.finished_at && !w.skipped_at);
+  if (started) throw new ConflictError('Du har allerede et løb i gang den dag. Åbn det, så udfylder uret tallene.');
+  const values = watchValues({ distanceM: row.distance_m, durationSec: row.duration_sec, avgHr: row.avg_hr });
+  const sessionId = await openRunSession(db, athleteId, row.date);
+  const { workout } = await logRun(db, athleteId, { date: row.date, distanceKm: values.distance_km!, durationSec: row.duration_sec, avgHr: values.avg_hr, sessionId, corosActivityId: row.label_id }, now, 'app');
   return { workoutUuid: workout.uuid };
 }
