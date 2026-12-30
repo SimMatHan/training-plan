@@ -16,6 +16,7 @@ import { useSessionOpener } from '../components/SessionAction';
 import { SyncBadge } from '../components/SyncBadge';
 import { TodayCard } from '../components/TodayCard';
 import { useCoros, useThresholdHr } from '../data/coros';
+import { useWithings } from '../data/withings';
 import { useProgressData } from '../data/goals';
 import { useWorstLights } from '../data/health';
 import { useExerciseOverview } from '../data/history';
@@ -40,6 +41,7 @@ export function TodayPage() {
   const { active, none, loading, slug } = usePlan();
   const me = useMe();
   const coros = useCoros(slug);
+  const withings = useWithings(slug);
   const data = useProgressData();
   const thresholdHr = useThresholdHr();
   const today = todayIso();
@@ -91,7 +93,7 @@ export function TodayPage() {
       </div>
       <div className="contents min-w-0 lg:flex lg:flex-col lg:gap-3">
         <LatestCard data={data} coros={coros} slug={slug} thresholdHr={thresholdHr} className="order-1 lg:order-none" />
-        <SourcesCard data={data} coros={coros} slug={slug} className="order-3 lg:order-none" />
+        <SourcesCard data={data} coros={coros} withings={withings} slug={slug} className="order-3 lg:order-none" />
       </div>
     </div>
   );

@@ -34,6 +34,8 @@ type Scenario = {
   goals?: boolean;
   /** COROS: forbundet med daglige målinger og et løb fra uret, eller delvist hentet. */
   coros?: 'forbundet' | 'delvist' | 'udløbet';
+  /** Withings: forbundet med vejninger, eller en server der ikke er sat op. Ellers klar til login. */
+  withings?: 'forbundet' | 'opsætning';
   /** Ugen har ingen planlagte pas. */
   emptyWeek?: boolean;
   /** Lysken gul ved seneste session (fixtures.painYellow). */
@@ -527,6 +529,10 @@ const scenarios: Scenario[] = [
   { name: '50-i-dag-coros', coros: 'forbundet', goals: true, full: true, run: (p) => p.goto('/').then(() => p.getByText('Tid i pulszoner').waitFor()) },
   { name: '50b-i-dag-tom', full: true, run: (p) => p.goto('/').then(() => p.getByRole('button', { name: 'Forbind COROS' }).waitFor()) },
   { name: '50c-datakilder', coros: 'delvist', goals: true, full: true, run: (p) => p.goto('/datakilder?coros=ok').then(() => p.getByText(/Dage uden data/).waitFor()) },
+  { name: '50h-datakilder-withings', coros: 'forbundet', withings: 'forbundet', goals: true, full: true, run: (p) => p.goto('/datakilder?withings=ok').then(() => p.getByText(/Withings hentet/).waitFor()) },
+  { name: '50i-datakilder-withings-opsaetning', withings: 'opsætning', full: true, run: (p) => p.goto('/datakilder').then(() => p.getByText('WITHINGS_CLIENT_ID').waitFor()) },
+  { name: '50j-graf-vaegt-withings', withings: 'forbundet', goals: true, full: true, run: (p) => p.goto('/maal/graf/vaegt').then(() => p.getByRole('heading', { name: 'Muskelmasse' }).waitFor()) },
+  { name: '50k-fremgang-withings', withings: 'forbundet', goals: true, full: true, run: (p) => p.goto('/maal').then(() => p.getByText('Muskelmasse').waitFor()) },
   { name: '50d-datakilder-tom', full: true, run: (p) => p.goto('/datakilder').then(() => p.getByRole('button', { name: 'Forbind COROS' }).waitFor()) },
   { name: '50e-dag-loeb-splits', coros: 'forbundet', full: true, run: (p) => p.goto(`/dag/${f.corosActivities[0].date}`).then(() => p.getByRole('columnheader', { name: 'Tempo' }).waitFor()) },
   { name: '50f-desktop-i-dag-coros', desktop: true, coros: 'forbundet', goals: true, full: true, run: (p) => p.goto('/').then(() => p.getByText('Form i dag').waitFor()) },
@@ -580,7 +586,7 @@ const scenarios: Scenario[] = [
   { name: '40k-desktop-login', desktop: true, loggedOut: true, run: (p) => p.goto('/').then(() => p.getByRole('button').first().waitFor()) },
 ];
 
-async function api(route: Route, session: { pulled: boolean }, loggedOut: boolean, yoga: boolean, rounds = false, rising = false, noMobilitySession = false, goals = false, painYellow = false, coros?: Scenario['coros'], emptyWeek = false) {
+async function api(route: Route, session: { pulled: boolean }, loggedOut: boolean, yoga: boolean, rounds = false, rising = false, noMobilitySession = false, goals = false, painYellow = false, coros?: Scenario['coros'], emptyWeek = false, withings?: Scenario['withings']) {
   const url = new URL(route.request().url());
   const p = url.pathname.replace(/^\/api/, '').replace(/^\/a\/simon/, '');
   const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -610,6 +616,7 @@ async function api(route: Route, session: { pulled: boolean }, loggedOut: boolea
         mobility_measurements: f.measurements,
         ...(coros && { metric_snapshots: f.dailySnapshots }),
         ...(goals && { goals: f.goals, goal_milestones: f.milestones, metric_snapshots: coros ? [...f.snapshots.filter((s) => !['hvilepuls', 'hrv_nat', 'traeningsbelastning_7d'].includes(s.metric_key)), ...f.dailySnapshots] : f.snapshots }),
+        ...(withings === 'forbundet' && { metric_snapshots: [...(goals ? f.snapshots : []).filter((s) => s.metric_key !== 'kropsvaegt_kg' || s.source === 'manuel'), ...(coros ? f.dailySnapshots : []), ...f.bodySnapshots] }),
       },
       cursor: '2026-11-02T07:00:00.000Z',
     });
@@ -622,6 +629,7 @@ async function api(route: Route, session: { pulled: boolean }, loggedOut: boolea
   if (p === '/coros')
     return json({ ...(goals ? f.corosOverview : { corosSenest: null, metrikker: [], loebFraUret: { antal: 0, senest: null } }), forbindelse: coros === 'delvist' ? f.corosPartial : coros === 'udløbet' ? f.corosExpired : coros ? f.corosConnected : f.corosNone });
   if (p === '/coros/activities') return json(coros ? f.corosActivities.filter((a) => !url.searchParams.has('date') || a.date === url.searchParams.get('date')) : []);
+  if (p.startsWith('/withings')) return json(withings === 'forbundet' ? f.withingsConnected : withings ? f.withingsSetup : f.withingsReady);
   if (p === '/coros/sync') return json(f.corosPartial);
   if (p === '/calendar/goals') return json({ showGoals: true, showMilestones: true });
   if (p === '/sharing') return json(f.sharing);
@@ -659,7 +667,7 @@ try {
       });
       await context.clock.setFixedTime(new Date(f.NOW));
       const session = { pulled: false };
-      await context.route('**/api/**', (r) => api(r, session, !!s.loggedOut, !!s.yoga, !!s.rounds, !!s.rising, !!s.noMobilitySession, !!s.goals, !!s.painYellow, s.coros, !!s.emptyWeek));
+      await context.route('**/api/**', (r) => api(r, session, !!s.loggedOut, !!s.yoga, !!s.rounds, !!s.rising, !!s.noMobilitySession, !!s.goals, !!s.painYellow, s.coros, !!s.emptyWeek, s.withings));
       // SF Pro findes ikke på Linux: Inter er den nærmeste stedfortræder.
       await context.addInitScript({
         content: `addEventListener('DOMContentLoaded', () => {

@@ -6,6 +6,7 @@
 // hvert svar starter med "atlet", så Claude altid kan se, hvis data det er.
 // Ingen værktøjer sletter, aktiverer planversioner, godkender forslag eller ændrer logs.
 import { corosConnection } from '../services/coros/sync';
+import { withingsConnection } from '../services/withings/sync';
 import { z, ZodError } from 'zod';
 import type { Role } from '../../shared/athletes';
 import { DEFAULT_REMINDER_DAYS, measurementDue } from '../../shared/mobility';
@@ -45,6 +46,8 @@ const weekdayOf = (date: string) => ((new Date(date + 'T00:00:00Z').getUTCDay() 
 const weeksText = (ranges: WeekRange[]) => formatWeekList(ranges.flatMap((r) => Array.from({ length: r.to - r.from + 1 }, (_, i) => r.from + i)));
 
 /** Felter der står med null i svaret i stedet for at blive fjernet: null betyder noget her ("ingen løbsdato"). */
+const directText = (c: { status: string; lastSuccess: string | null }) =>
+  c.status === 'ingen' ? 'ikke forbundet' : c.status === 'udløbet' ? 'login er udløbet' : `forbundet, sidst hentet ${c.lastSuccess ?? 'aldrig'}`;
 const KEEP_NULL = new Set(['løbsdato', 'corosSenest', 'naesteMaal']);
 
 /** Fjerner null, undefined og tomme lister, så svarene er kompakte. */
@@ -215,7 +218,7 @@ export const TOOLS: ToolDef[] = [
     async run(ctx) {
       const { db, now, athlete } = ctx;
       const today = todayInCopenhagen(now);
-      const [active, pain, mobility, proposals, notes, goalData, goalProposals, direct] = await Promise.all([
+      const [active, pain, mobility, proposals, notes, goalData, goalProposals, direct, withings] = await Promise.all([
         findActivePlan(db, athlete.id),
         getPainTrend(db, athlete.id, addDays(today, -6), today),
         getMobilityTrend(db, athlete.id),
@@ -224,6 +227,7 @@ export const TOOLS: ToolDef[] = [
         loadProgressData(db, athlete.id, today),
         listGoalProposals(db, athlete.id, { status: 'afventer' }),
         corosConnection(db, athlete.id),
+        withingsConnection(db, athlete.id),
       ]);
       const goals = goalOverview(goalData);
       const coros = corosAge(goalData);
@@ -254,7 +258,8 @@ export const TOOLS: ToolDef[] = [
           : null,
         milepaeleNaeste14Dage: upcomingMilestones(goalData).map((m) => `${MILESTONE_EMOJI[m.kind]} ${dayLabel(m.date, false)}${m.end_date ? `–${dayLabel(m.end_date, false)}` : ''} ${m.title}`),
         corosSenest: coros?.date ?? null,
-        corosDirekte: direct.status === 'ingen' ? 'ikke forbundet' : direct.status === 'udløbet' ? 'login er udløbet' : `forbundet, sidst hentet ${direct.lastSuccess ?? 'aldrig'}`,
+        corosDirekte: directText(direct),
+        withingsDirekte: directText(withings),
         ...(coros?.stale && {
           corosBesked:
             direct.status === 'aktiv'

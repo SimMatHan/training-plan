@@ -10,6 +10,7 @@ import { adminRoutes, authRoutes, meRoutes } from './routes/auth';
 import { feedRoutes } from './routes/calendar';
 import { publicCastRoutes } from './routes/cast';
 import { corosCallback } from './routes/coros';
+import { withingsCallback } from './routes/withings';
 
 // Valideringsfejl på dansk (API og MCP-værktøjer).
 z.config(z.locales.da());
@@ -25,8 +26,9 @@ app.route('/me', meRoutes);
 app.route('/admin', adminRoutes);
 // TV'et i cast-tilstand: ingen login, kun det hemmelige token (eller koden fra telefonen).
 app.route('/cast', publicCastRoutes);
-// COROS sender brugeren tilbage hertil efter login; kræver sessionen fra den, der startede det.
+// COROS og Withings sender brugeren tilbage hertil efter login; kræver sessionen fra den, der startede det.
 app.route('/coros', corosCallback);
+app.route('/withings', withingsCallback);
 // Al data om en atlet: /api/a/<slug>/… Kun med en app-session; MCP-tokens gælder kun /mcp/<slug>,
 // så Claude aldrig kan godkende sine egne forslag eller aktivere en planversion via /api.
 app.use('/a/:slug/*', requireSession);
@@ -43,7 +45,7 @@ app.onError((err, c) => {
 });
 
 /** Skal være den samme som i wrangler.jsonc. */
-const COROS_CRON = '20 * * * *';
+const SOURCES_CRON = '20 * * * *';
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
@@ -59,14 +61,19 @@ export default {
     }
     return env.ASSETS.fetch(request);
   },
-  // Cron (wrangler.jsonc): COROS hver time, og påmindelserne hvert kvarter (klokkeslættene står i shared/reminders.ts).
+  // Cron (wrangler.jsonc): COROS og Withings hver time, og påmindelserne hvert kvarter (klokkeslættene står i shared/reminders.ts).
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
-    if (controller.cron === COROS_CRON) {
+    const { syncAllWithings, syncBeforeReminder, withingsEnv } = await import('./services/withings/sync');
+    const withings = withingsEnv(env);
+    if (controller.cron === SOURCES_CRON) {
       const { corosEnv, syncDueConnections } = await import('./services/coros/sync');
       ctx.waitUntil(syncDueConnections(corosEnv(env)).then((r) => console.log('coros', r)));
+      if (withings) ctx.waitUntil(syncAllWithings(withings).then((r) => console.log('withings', r)));
       return;
     }
     const { sendDueReminders } = await import('./services/push');
-    ctx.waitUntil(sendDueReminders(env.DB, env.APP_ORIGIN ? new URL(env.APP_ORIGIN).origin : undefined).then((r) => console.log('påmindelser', r)));
+    const origin = env.APP_ORIGIN ? new URL(env.APP_ORIGIN).origin : undefined;
+    const refreshWeight = withings ? (athleteId: number) => syncBeforeReminder(withings, athleteId) : undefined;
+    ctx.waitUntil(sendDueReminders(env.DB, origin, new Date(), fetch, refreshWeight).then((r) => console.log('påmindelser', r)));
   },
 } satisfies ExportedHandler<Env>;

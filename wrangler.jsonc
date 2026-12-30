@@ -10,7 +10,7 @@
 	},
 	"minify": true,
 	// "*/15 * * * *": påmindelser (push). Koden sender kun det, der er tid til i Danmark (shared/reminders.ts).
-	// "20 * * * *": henter fra COROS (worker/index.ts, COROS_CRON).
+	// "20 * * * *": henter fra COROS og Withings (worker/index.ts, SOURCES_CRON).
 	"triggers": {
 		"crons": ["*/15 * * * *", "20 * * * *"]
 	},

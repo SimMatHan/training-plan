@@ -198,7 +198,7 @@ describe('sync af mål, milepæle og målinger', () => {
     });
     await pushChanges(db, w.simon.athleteId, { metric_snapshots: [await manual()] }, ts(1));
     expect((await listSnapshots(db, w.simon.athleteId)).map((s) => s.value)).toEqual([79.6]);
-    await expect(pushChanges(db, w.simon.athleteId, { metric_snapshots: [await manual({ source: 'coros' })] })).rejects.toThrow(/gem_coros_data/);
+    await expect(pushChanges(db, w.simon.athleteId, { metric_snapshots: [await manual({ source: 'coros' })] })).rejects.toThrow(/gemmes af serveren/);
     await expect(pushChanges(db, w.simon.athleteId, { metric_snapshots: [await manual({ uuid: crypto.randomUUID() })] })).rejects.toThrow(/forkert id/);
     // Karos app kan ikke skrive en måling med Simons id.
     await expect(pushChanges(db, w.karo.athleteId, { metric_snapshots: [await manual()] })).rejects.toThrow(/forkert id/);

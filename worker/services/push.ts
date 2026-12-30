@@ -263,9 +263,17 @@ const WEIGH_IN: PushMessage = { title: 'Vej dig', body: 'Før mad og drikke. Log
 const CHECK_IN: PushMessage = { title: 'Ugentligt check-in', body: 'Log det, der mangler fra ugen, og tag check-in med Claude.', url: '/uge', tag: 'checkin' };
 const MOBILITY: PushMessage = { title: 'Husk mobilitet', body: 'God morgen! Tag yoga + core i dag.', url: '/', tag: 'mobilitet' };
 
+/** Henter atletens seneste vejning, før påmindelsen sendes (Withings). */
+type RefreshWeight = (athleteId: number) => Promise<void>;
+
 /** Atletens beskeder for én slags påmindelse på datoen. `everyDays`: mindst så mange dage mellem to af slagsen. */
-async function messagesFor(db: D1Database, athleteId: number, kind: ReminderKind, date: string): Promise<{ messages: PushMessage[]; everyDays?: number }> {
-  if (kind === 'vejning') return { messages: [WEIGH_IN] };
+async function messagesFor(db: D1Database, athleteId: number, kind: ReminderKind, date: string, refreshWeight?: RefreshWeight): Promise<{ messages: PushMessage[]; everyDays?: number }> {
+  if (kind === 'vejning') {
+    // Har atleten allerede vejet sig i dag, er der intet at minde om.
+    await refreshWeight?.(athleteId).catch((e) => console.error('push: vægt', (e as Error).message));
+    const done = await db.prepare("SELECT 1 FROM metric_snapshots WHERE athlete_id = ? AND metric_key = 'kropsvaegt_kg' AND date = ? AND deleted_at IS NULL").bind(athleteId, date).first();
+    return { messages: done ? [] : [WEIGH_IN] };
+  }
   if (kind === 'checkin') return { messages: [CHECK_IN] };
   if (kind === 'maal') return { messages: goalMessages(await listGoals(db, athleteId), await listMilestones(db, athleteId), date) };
   const active = await findActivePlan(db, athleteId);
@@ -281,7 +289,7 @@ async function messagesFor(db: D1Database, athleteId: number, kind: ReminderKind
 }
 
 /** Cron-jobbet (hvert kvarter): sender det, der er tid til, til de enheder, der har slået det til. Aldrig to gange. */
-export async function sendDueReminders(db: D1Database, appOrigin: string | undefined, now = new Date(), fetcher: typeof fetch = fetch) {
+export async function sendDueReminders(db: D1Database, appOrigin: string | undefined, now = new Date(), fetcher: typeof fetch = fetch, refreshWeight?: RefreshWeight) {
   const dueKinds = kindsAt(now);
   if (!dueKinds.length) return { sendt: 0 };
   const date = todayInCopenhagen(now);
@@ -296,7 +304,7 @@ export async function sendDueReminders(db: D1Database, appOrigin: string | undef
       if (gone) break;
       if (REMINDERS[kind].repeats && sub.repeat_until && date > sub.repeat_until) continue;
       const cacheKey = `${sub.athlete_id}|${kind}`;
-      if (!cache.has(cacheKey)) cache.set(cacheKey, messagesFor(db, sub.athlete_id, kind, date));
+      if (!cache.has(cacheKey)) cache.set(cacheKey, messagesFor(db, sub.athlete_id, kind, date, refreshWeight));
       const { messages, everyDays } = await cache.get(cacheKey)!;
       for (const message of messages) {
         if (everyDays) {

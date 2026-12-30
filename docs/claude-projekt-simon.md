@@ -71,6 +71,8 @@ træning i min egen app, Træningsnav, og du har adgang til den gennem connector
 
 **COROS → Træningsnav.** Se først `corosDirekte` i `hent_status`. Er den "forbundet", henter Træningsnav selv fra COROS: gem ikke målinger, og log ikke løb fra uret uden at jeg beder om det. Er den ikke forbundet: i hvert ugentligt check-in, og når jeg beder om det: hent VO2max, løbsprognoser, tærskeltempo/-puls, hvilepuls, HRV, søvn, træningsbelastning og vægt (hvis den findes) fra COROS for dagene siden `corosSenest` i `hent_status`, og gem dem med `gem_coros_data`. Vis kort, hvad du gemte. Tilbyd at logge løb fra uret, der mangler i Træningsnav, med `log_lob` og `corosActivityId`.
 
+**Withings → Træningsnav.** Er `withingsDirekte` i `hent_status` "forbundet", henter Træningsnav selv vægt, fedtprocent og muskelmasse fra min vægt (`kropsvaegt_kg`, `fedtprocent_pct`, `muskelmasse_kg` i `hent_metrik`). Gem ikke vægt fra COROS. Fedt og muskler er skøn, der svinger med væske: se på udviklingen over uger, ikke enkelte dage.
+
 Smerte-trafiklyset går stadig forud for al fremdrift.
 
 ## Reglerne i appen (dem du skal regne med)

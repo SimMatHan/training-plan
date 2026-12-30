@@ -2,8 +2,9 @@
 // for tallet, følger det med. Rene funktioner over ProgressData, så appen (offline) og API'et (træner) viser det samme.
 import type { Goal } from './goals';
 import { exerciseHistory } from './history';
+import { BODY_METRICS } from './metrics';
 import { bestReps, progression, repsAtTop, type Measure, type Trend } from './strength';
-import { addDays, goalProgress, kmRamp, metricSeries, mondayOf, type GoalProgress, type ProgressData, type RampWeek, type SeriesPoint } from './progress';
+import { addDays, goalProgress, kmRamp, metricSeries, mondayOf, progressSeries, type GoalProgress, type ProgressData, type RampWeek, type SeriesPoint } from './progress';
 
 export interface TrackedGoal {
   uuid: string;
@@ -56,6 +57,14 @@ export interface SetText {
   seconds: number | null;
 }
 
+/** Fedtprocent eller muskelmasse, som 7-dages snit ligesom vægten. */
+export interface BodyProgress {
+  key: string;
+  value: number;
+  /** Ændring over ca. 4 uger. Null uden en måling så langt tilbage. */
+  change: number | null;
+}
+
 export interface WeightProgress {
   /** 7-dages snittet, ældste først (højst et år). */
   avg: SeriesPoint[];
@@ -63,6 +72,8 @@ export interface WeightProgress {
   /** Ændring i snittet over ca. 4 uger. Null uden en vejning så langt tilbage. */
   change: { kg: number; since: string } | null;
   goal: TrackedGoal | null;
+  /** Dem der er målt de seneste 60 dage. */
+  body: BodyProgress[];
 }
 
 export interface ProgressionData {
@@ -162,7 +173,18 @@ function weightProgress(data: ProgressData): WeightProgress {
     latest,
     change: latest && before ? { kg: round1(latest.value - before.value), since: before.date } : null,
     goal: trackedGoal(data, (g) => g.metric_key === 'kropsvaegt_kg'),
+    body: BODY_METRICS.flatMap((key) => bodyProgress(data, key) ?? []),
   };
+}
+
+function bodyProgress(data: ProgressData, key: string): BodyProgress | null {
+  const points = progressSeries(data, key);
+  const latest = points.at(-1);
+  if (!latest || latest.date < addDays(data.today, -60)) return null;
+  const average = (end: string) => mean(points.filter((p) => p.date <= end && p.date > addDays(end, -7)).map((p) => p.value));
+  const before = points.filter((p) => p.date <= addDays(latest.date, -28) && p.date >= addDays(latest.date, -42)).at(-1);
+  const value = round1(average(latest.date));
+  return { key, value, change: before ? round1(value - average(before.date)) : null };
 }
 
 export function progressionData(data: ProgressData): ProgressionData {

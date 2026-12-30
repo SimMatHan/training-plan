@@ -1,7 +1,7 @@
 // Mål, milepæle og målforslag: værdier, navne og typer. Uden zod, så frontenden kan importere dem
 // (skemaerne står i goals.schema.ts). Holdes i sync med CHECK-constraints i migrations/0015_maal.sql.
 import type { CorosConnection } from './coros';
-import type { GoalKind } from './metrics';
+import type { GoalKind, SnapshotSource } from './metrics';
 
 export type { GoalKind };
 export const GOAL_KINDS = ['styrke', 'løb', 'vægt', 'mobilitet', 'proces', 'andet'] as const satisfies readonly GoalKind[];
@@ -103,7 +103,7 @@ export interface MetricSnapshot {
   metric_key: string;
   value: number;
   unit: string;
-  source: 'coros' | 'manuel' | 'coros_fit';
+  source: SnapshotSource;
   meta_json: string | null;
   created_at: string;
   updated_at: string;

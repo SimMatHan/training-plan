@@ -8,7 +8,7 @@
 import { dayLabel, type Direction, type Goal, type GoalMilestone, type MetricSnapshot, type ProgressState } from './goals';
 import { countedSets } from './history';
 import { assessPain, type PainLight, type PainMonitor } from './pain';
-import { formatMetric, meetsTarget, parseMetricKey, STALE_AFTER_DAYS, type PointSource } from './metrics';
+import { formatMetric, meetsTarget, parseMetricKey, SOURCE_LABEL, sourceRank, STALE_AFTER_DAYS, type PointSource } from './metrics';
 import type { Plan, Week } from './plan.schema';
 import type { ExerciseNote, MobilityMeasurement, PainScore, ScheduleOverride, SetLog, Workout } from './records.schema';
 import { dateOfDay } from './resolve';
@@ -78,14 +78,21 @@ export interface MetricSeries {
 
 const runs = (data: ProgressData) => data.workouts.filter((w) => alive(w) && w.type === 'løb' && !w.skipped_at && w.distance_km != null);
 
-/** Én værdi pr. dag fra gemte målinger; en manuel værdi vinder over COROS samme dag. */
+/** Én værdi pr. dag fra gemte målinger; samme dag vinder manuel over Withings over COROS. */
 function dailyStored(snapshots: MetricSnapshot[], key: string): SeriesPoint[] {
   const byDate = new Map<string, MetricSnapshot>();
   for (const s of snapshots.filter((x) => alive(x) && x.metric_key === key)) {
     const prev = byDate.get(s.date);
-    if (!prev || (s.source === 'manuel' && prev.source !== 'manuel')) byDate.set(s.date, s);
+    if (!prev || sourceRank(s.source) < sourceRank(prev.source)) byDate.set(s.date, s);
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).map((s) => ({ date: s.date, value: s.value, source: s.source }));
+}
+
+const sourceName = (s: PointSource) => (s === 'manuel' ? 'manuel' : SOURCE_LABEL[s]);
+/** Hvilken af dagens kilder der regnes med. */
+function bestText(list: SeriesPoint[]): string {
+  const best = [...list].sort((a, b) => sourceRank(a.source) - sourceRank(b.source))[0].source;
+  return best === 'manuel' ? 'Den manuelle' : `Den fra ${SOURCE_LABEL[best]}`;
 }
 
 /** Uger (mandag) med løb: km i alt, længste løb og hvor kilometerne kom fra. */
@@ -192,8 +199,9 @@ export function metricSeries(data: ProgressData, key: string, opts: { goal?: str
     const byDate = new Map<string, SeriesPoint[]>();
     for (const p of out.points) byDate.set(p.date, [...(byDate.get(p.date) ?? []), p]);
     for (const [date, list] of byDate)
-      if (new Set(list.map((p) => p.value)).size > 1)
-        out.conflicts.push({ date, text: list.map((p) => `${formatMetric(key, p.value)} (${p.source === 'manuel' ? 'manuel' : 'COROS'})`).join(' og ') + (key === 'kropsvaegt_kg' ? '. Den manuelle bruges i beregningen' : '') });
+      // Kun når tallene også ser forskellige ud: 93,82 og 93,8 er den samme vejning.
+      if (new Set(list.map((p) => formatMetric(key, p.value))).size > 1)
+        out.conflicts.push({ date, text: list.map((p) => `${formatMetric(key, p.value)} (${sourceName(p.source)})`).join(' og ') + (key === 'kropsvaegt_kg' ? `. ${bestText(list)} bruges i beregningen` : '') });
     return out;
   }
 
@@ -279,7 +287,7 @@ export function metricSeries(data: ProgressData, key: string, opts: { goal?: str
 const WEEKLY = new Set(['km_uge', 'langtur_km']);
 
 /**
- * Serien fremdriften regnes på: én værdi pr. dag (manuel vinder over COROS), og for kropsvægt det 7-dages snit,
+ * Serien fremdriften regnes på: én værdi pr. dag (manuel over Withings over COROS), og for kropsvægt det 7-dages snit,
  * ikke enkeltvejninger. Km pr. uge og længste løb er uden den igangværende uge: en uge, der lige er begyndt, er ikke
  * et fald.
  */
@@ -541,7 +549,7 @@ export function goalProgress(data: ProgressData, goal: Goal): GoalProgress {
 
   const weeksLeft = base.daysLeft / 7;
   const requiredPerWeek = last && weeksLeft > 0 && goal.direction !== 'hold' ? round((goal.target_value - last.value) / weeksLeft, 3) : null;
-  if (goal.kind === 'vægt' && requiredPerWeek != null && Math.abs(requiredPerWeek) > FAST_WEIGHT_RATE)
+  if (goal.metric_key.startsWith('kropsvaegt') && requiredPerWeek != null && Math.abs(requiredPerWeek) > FAST_WEIGHT_RATE)
     notes.push('Det er en hurtig takt ved siden af løbetræning');
 
   return {

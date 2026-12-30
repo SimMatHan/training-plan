@@ -239,6 +239,31 @@ seneste 14 dage hentes med det samme, resten af de 90 dage i bidder, mens appen 
 
 **Afbryd** under Datakilder sletter tokens; det, der er hentet, bliver.
 
+### Withings (vægten)
+
+Migrationen `0019_withings.sql` tilføjer kun tabeller (`withings_connections`, `withings_logins`). Withings har ingen
+automatisk registrering, så appen skal oprettes der én gang:
+
+**1. Deploy:** merge til `main`, så callback-adressen findes, før Withings får den.
+
+**2. Opret appen** på <https://developer.withings.com/dashboard/> med typen **Public API** (Europa) og callback-adressen
+`<APP_ORIGIN>/api/withings/callback`. Den præcise adresse står i appen under **Datakilder → Withings**.
+
+**3. Gem nøglerne** som secrets (aldrig i koden eller i en chat):
+
+```bash
+npx wrangler secret put WITHINGS_CLIENT_ID
+npx wrangler secret put WITHINGS_CLIENT_SECRET
+```
+
+eller i Cloudflare: **Workers → traeningsnav → Settings → Variables and Secrets** (type *Secret*).
+
+**4. Forbind:** **Datakilder → Forbind Withings**, og log ind hos Withings. Det seneste års vejninger hentes med det samme.
+
+**Afbryd** sletter tokens i Træningsnav; det, der er hentet, bliver. Selve adgangen kan også fjernes i Withings-appen.
+
+### Fremgang i Mål
+
 Migrationen `0017_foelg_oevelser.sql` (Fremgang i Mål) tilføjer kun kolonnen `athletes.followed_exercises`. Der skal ikke
 gøres andet end at merge.
 
@@ -534,7 +559,7 @@ Projektinstruktionerne ligger i [`docs/claude-projekt-simon.md`](docs/claude-pro
 | `hent_maal` | Mål med kriterium, prioritet, status, procesmål og milepæle; smerte først |
 | `hent_maalfremdrift` | Fremdrift pr. mål: baseline, seneste værdi (kilde og alder), tendens over 6 uger (punkter og periode), krævet takt, km-rampe for løbsmål |
 | `hent_metrik` | Én metriks tidsserie med kilde pr. punkt og uenige kilder (`conflicts`). For `taerskelpuls` også profilens tærskelpuls |
-| `list_metrikker` | Metrikregistret: gemte (COROS/manuel) og beregnede metrikker med enhed, interval og måltyper |
+| `list_metrikker` | Metrikregistret: gemte (COROS/Withings/manuel) og beregnede metrikker med enhed, interval og måltyper |
 | `foreslaa_maal` | Nye eller ændrede mål og milepæle (`opret_maal`, `ret_maal`, `saet_status`, `opret_milepael`, `ret_milepael`, `slet_milepael`, højst 50 / 20 KB) → forslag. Aktiverer aldrig noget |
 | `gem_coros_data` | Målinger fra COROS (højst 500 rækker / 100 KB): kun gemte metrikker, idempotent, svarer med `nye`, `opdaterede`, `uaendrede` og `afviste` med grund. Kun ejer; skriver kun målinger |
 | `skriv_note` | Note til en uge, en session i en uge, eller generel |
@@ -934,6 +959,11 @@ atlet) giver **404**, for lav rolle (træner der vil ændre noget) **403**. Muta
 | POST | `/api/a/:slug/coros/sync` | Hent nu → forbindelsens tilstand (ejer) |
 | POST | `/api/a/:slug/coros/activities/:id/log` | Føj et løb fra uret til loggen (ejer) |
 | DELETE | `/api/a/:slug/coros/connection` | Afbryd og slet tokens (ejer) |
+| GET | `/api/a/:slug/withings` | Forbindelsen til Withings; uden secrets også callback-adressen til opsætningen |
+| POST | `/api/a/:slug/withings/connect` | Start login hos Withings → `{ url }` (ejer) |
+| POST | `/api/a/:slug/withings/sync` | Hent nu → forbindelsens tilstand (ejer) |
+| DELETE | `/api/a/:slug/withings/connection` | Afbryd og slet tokens (ejer) |
+| GET | `/api/withings/callback` | Withings sender browseren hertil efter login; videre til `/datakilder` |
 | GET | `/api/coros/callback` | COROS sender browseren hertil efter login; videre til `/datakilder` |
 | GET | `/api/a/:slug/goal-proposals[/:id]` | Claudes målforslag med læsbar diff |
 | POST | `/api/a/:slug/goal-proposals/:id/approve`, `…/reject` | Godkend eller afvis (ejer). 409 hvis forældet |
@@ -963,9 +993,10 @@ HTTP. Ingen forespørgsel mod en atlet-tabel er uden `WHERE athlete_id = ?`:
 | `createCoachNote`, `listCoachNotes` | `notes.ts` |
 | `getGoalOverview`, `getGoalDetail`, `getMetricSeries`, `getCharts`, `getTimeline` | `goals/index.ts` |
 | `createGoalProposal`, `listGoalProposals`, `approveGoalProposal`, `rejectGoalProposal` | `goals/proposals.ts` |
-| `saveCorosData`, `corosOverview`, `corosLatest` | `goals/snapshots.ts` |
+| `saveCorosData`, `saveMeasurements`, `corosOverview`, `corosLatest` | `goals/snapshots.ts` |
 | `startLogin`, `finishLogin`, `accessToken`, `disconnect` | `coros/oauth.ts` |
 | `syncCoros`, `syncDueConnections`, `listActivities`, `logActivity` | `coros/sync.ts` |
+| `startLogin`, `finishLogin`, `disconnect`, `syncWithings`, `syncAllWithings`, `syncBeforeReminder` | `withings/sync.ts` |
 | `listWorkouts`, `logRun` | `workouts.ts` |
 | `createSession`, `getSessionUser`, `createInvite`, `redeemInvite`, passkeys | `users.ts` |
 | `recordMcpCall`, `listMcpAudit`, `authAttemptStatus`, `recordAuthAttempt` | `audit.ts` |
@@ -995,8 +1026,9 @@ og `shared/charts.ts`, som både appen (offline, fra IndexedDB), API'et og MCP b
   fremdrift kommer efter"), i appen, på hvert mål og i `hent_maal`/`hent_maalfremdrift`.
 - **Gæt aldrig.** Ingen mål seedes i koden. Metrik, målværdi og dato vælges altid af atleten (eller kommer fra et
   forslag, atleten godkender). Grafer viser kun punkter, der findes; huller interpoleres ikke.
-- **Kilde pr. punkt.** Cirkel = Træningsnav, firkant = COROS, rombe = manuel, trekant = COROS (FIT, reserveret).
-  Er to kilder uenige samme dag, vises begge med en markering; for vægt bruges den manuelle.
+- **Kilde pr. punkt.** Cirkel = Træningsnav, firkant = COROS, rombe = manuel, trekant = COROS (FIT, reserveret),
+  trekant på spidsen = Withings. Er to kilder uenige samme dag, vises begge med en markering; der regnes med den
+  manuelle, ellers Withings, ellers COROS.
 
 **Mål.** Type (styrke, løb, vægt, mobilitet, proces, andet), dato, prioritet A/B/C, kriterium (metrik + målværdi +
 retning `min`, `max` eller `hold` med tolerance) og status (aktiv, opnået, ikke nået, droppet, pauset). Et aktivt mål
@@ -1020,7 +1052,8 @@ allerede er nået i den. Planlagt km læses af ugens `kmLabel`; "9 km + 21,1" er
 - **Styrke:** de øvelser atleten følger (højst 8, **Vælg øvelser**), fra første til seneste gang med samme regler som
   **Historik → Fremgang**. Er intet valgt, vises øvelser med et mål og de vægtøvelser i planen, der er logget mest.
   Valget ligger i `athletes.followed_exercises` og følger med på alle enheder; en træner ser det, men kan ikke ændre det.
-- **Vægt:** 7-dages snittet og ændringen over ca. 4 uger. Tom, til der er en vejning.
+- **Vægt:** 7-dages snittet og ændringen over ca. 4 uger, og det samme for fedtprocent og muskelmasse, når vægten måler
+  dem (Withings). Tom, til der er en vejning.
 
 **Sæt mål** på et kort åbner formularen med metrik og øvelse valgt (`/maal/ny?metrik=…`) og viser den seneste måling.
 Målværdi og dato udfyldes aldrig. Øvelser på tid måles med `max_sek` (længste sæt).
@@ -1034,6 +1067,13 @@ ellers står de som ikke koblet. Uden forbindelse kan Claude stadig gemme målin
 af løb med COROS-aktivitet. Vægt tastes hurtigst i **Mål → Indtast vægt** (talhjul, én decimal). Alderen på nyeste
 COROS-måling står altid i Mål, og efter 10 dage siges det tydeligt. FIT-import kan tilføjes senere som kilden
 `coros_fit` uden migration.
+
+**Withings.** Forbundet under **Datakilder** henter Træningsnav selv `kropsvaegt_kg`, `fedtprocent_pct` og `muskelmasse_kg`:
+hver time kl. 5–23, når appen åbnes, og lige før påmindelsen om vejning, som ikke sendes, når dagens vejning er der.
+Dagens første måling bruges. Målinger, som vægten ikke er sikker på hvem ejer, og umulige værdier springes over; bekræfter
+man målingen i Withings-appen, kommer den med. Hver hentning tager den seneste måned igen, så rettelser og sletninger hos
+Withings følger med. Koden ligger i `worker/services/withings/`; tokens gemmes som COROS' (krypteret i D1, nøglen i KV),
+og der bedes kun om adgang til målinger (`user.metrics`).
 
 **Forsiden.** **I dag** viser smerte, dagens pas, form (HRV, hvilepuls og restitution hver for sig, aldrig én samlet
 score), søvn, seneste træning, nedtælling og datakilder. Et kort uden data siger, hvad der mangler. Pulszonerne er et

@@ -6,7 +6,7 @@ import { Link } from 'wouter';
 import type { ChartsData } from '../../shared/charts';
 import { activityKind, type CorosActivity } from '../../shared/coros';
 import { dayLabel } from '../../shared/goals';
-import { formatMetric } from '../../shared/metrics';
+import { formatMetric, getMetric } from '../../shared/metrics';
 import { MAX_FOLLOWED, type ExerciseProgress, type ProgressionData, type SetText, type TrackedGoal } from '../../shared/fremgang';
 import { MEASURE_UNIT } from '../../shared/strength';
 import { logCorosActivity } from '../data/coros';
@@ -251,7 +251,7 @@ function ExercisePickerSheet({ current, chosen, onClose }: { current: string[]; 
 }
 
 function WeightCard({ charts, own, readOnly, query }: Props) {
-  const { latest, change, goal } = charts.progression.weight;
+  const { latest, change, goal, body } = charts.progression.weight;
   return (
     <DashCard title="Vægt" icon={Scales} href={`/maal/graf/vaegt${query}`} note={latest ? dayLabel(latest.date, false) : undefined}>
       {latest ? (
@@ -260,6 +260,13 @@ function WeightCard({ charts, own, readOnly, query }: Props) {
             <Stat label="7-dages snit" value={formatDecimal(Math.round(latest.value * 10) / 10)} unit="kg" />
             {change && <Stat label={`Siden ${dayLabel(change.since, false)}`} value={signed(change.kg)} unit="kg" />}
           </div>
+          {!!body?.length && (
+            <div className="mb-3 flex flex-wrap gap-x-6 gap-y-2">
+              {body.map((b) => (
+                <Stat key={b.key} label={getMetric(b.key)!.name} value={formatDecimal(b.value)} unit={`${getMetric(b.key)!.unit}${b.change != null ? ` (${signed(b.change)})` : ''}`} />
+              ))}
+            </div>
+          )}
           <WeightChart charts={charts} compact />
         </>
       ) : (

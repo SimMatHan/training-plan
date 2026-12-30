@@ -1,23 +1,27 @@
-// Datakilder: forbindelsen til COROS (login, seneste hentning, historik), hvilke dage der mangler data, og egne logs.
+// Datakilder: forbindelsen til COROS (login, seneste hentning, historik) og Withings (vægten), hvilke dage der mangler data, og egne logs.
 import { useEffect, useState } from 'react';
 import { useSearch } from 'wouter';
 import { DEFAULT_REMINDER_DAYS, measurementDue } from '../../shared/mobility';
 import { coverage } from '../../shared/coros';
-import { formatMetric } from '../../shared/metrics';
+import { BODY_METRICS, formatMetric, getMetric, SOURCE_LABEL, sourceRank } from '../../shared/metrics';
+import type { MetricSnapshot } from '../../shared/goals';
 import { assessPain } from '../../shared/pain';
 import type { ProgressData } from '../../shared/progress';
 import { ConnectionLine, CoverageRows, dayName, METRIC_SHORT, when } from '../components/dashboard/Dashboard';
 import { connectCoros, disconnectCoros, useCoros, type CorosState } from '../data/coros';
 import { useProgressData } from '../data/goals';
+import { useWithings } from '../data/withings';
 import { useMobilityTrends } from '../data/health';
 import { useMobilityTests, usePlan } from '../data/plan';
+import { WithingsCard } from '../components/WithingsCard';
 import { PrimaryButton, SecondaryButton, TextButton } from '../ui/Button';
 import { Card, Group, InsetList, InsetRow, RowText, RowValue } from '../ui/InsetList';
 import { ErrorText, Muted, Screen } from '../ui/Screen';
 
 const DAYS = 90;
+/** Beskeden efter et login. Den om afbrudt, fejl og login er ens for COROS og Withings. */
+const OK = { coros: 'COROS er forbundet. Den første hentning tager op til et par minutter.', withings: 'Withings er forbundet. Dine vejninger hentes nu.' };
 const RESULT: Record<string, string> = {
-  ok: 'COROS er forbundet. Den første hentning tager op til et par minutter.',
   afbrudt: 'Login blev afbrudt. Intet er ændret.',
   fejl: 'Login lykkedes ikke. Prøv igen; et login gælder i 10 minutter.',
   login: 'Log ind i Træningsnav i den samme browser, og prøv så igen.',
@@ -26,22 +30,29 @@ const RESULT: Record<string, string> = {
 export function SourcesPage() {
   const { slug } = usePlan();
   const coros = useCoros(slug);
+  const withings = useWithings(slug);
   const data = useProgressData();
   const search = useSearch();
   // Læses én gang og fjernes fra adressen, så beskeden ikke kommer igen ved genindlæsning.
-  const [result] = useState(() => new URLSearchParams(search).get('coros'));
+  const [result] = useState(() => {
+    const q = new URLSearchParams(search);
+    const source = q.has('withings') ? 'withings' : 'coros';
+    const r = q.get(source);
+    return r === 'ok' ? OK[source] : r ? RESULT[r] : undefined;
+  });
   useEffect(() => {
     if (result) history.replaceState(null, '', '/datakilder');
   }, [result]);
 
   return (
     <Screen title="Datakilder" back={{ href: '/', label: 'I dag' }} tabbar>
-      {result && RESULT[result] && (
+      {result && (
         <p role="status" className="mb-4 rounded-card bg-surface px-4 py-3 text-secondary font-medium">
-          {RESULT[result]}
+          {result}
         </p>
       )}
       {data && <ConnectionCard slug={slug} coros={coros} today={data.today} />}
+      {data && <WithingsCard slug={slug} withings={withings} today={data.today} />}
       {data && <CoverageCard data={data} />}
       {data && <OwnLogs data={data} />}
       {!data && <Muted className="px-1">Henter …</Muted>}
@@ -67,7 +78,7 @@ function ConnectionCard({ slug, coros, today }: { slug: string; coros: CorosStat
   return (
     <Group title="COROS">
       <Card>
-        <ConnectionLine coros={coros} today={today} />
+        <ConnectionLine source={coros} today={today} />
         {c?.lastError && c.status === 'aktiv' && <p className="mt-1 text-secondary text-ink-2">{c.lastError}</p>}
         {c?.lastError && c.lastAttempt && c.status === 'aktiv' && <p className="num text-footnote text-ink-2">Seneste forsøg {when(c.lastAttempt, today)}</p>}
         {c?.backfill && c.status === 'aktiv' && (
@@ -121,7 +132,12 @@ function ConnectionCard({ slug, coros, today }: { slug: string; coros: CorosStat
 function CoverageCard({ data }: { data: ProgressData }) {
   const rows = coverage(data.snapshots, data.today, DAYS);
   const any = rows.some((r) => r.latest);
-  const weights = data.snapshots.filter((s) => s.metric_key === 'kropsvaegt_kg').sort((a, b) => b.date.localeCompare(a.date));
+  // Én pr. dag, nyeste først: samme rækkefølge af kilder som i graferne.
+  const body = ['kropsvaegt_kg', ...BODY_METRICS].map((key) => {
+    const byDate = new Map<string, MetricSnapshot>();
+    for (const s of data.snapshots) if (s.metric_key === key && !s.deleted_at && (!byDate.has(s.date) || sourceRank(s.source) < sourceRank(byDate.get(s.date)!.source))) byDate.set(s.date, s);
+    return { key, days: [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date)) };
+  });
   // Et hul er dage uden data efter den første måling; før den fandtes der ingen data at mangle.
   const gaps = rows.flatMap((r) => {
     const first = r.days.findIndex((d) => d.has);
@@ -141,10 +157,14 @@ function CoverageCard({ data }: { data: ProgressData }) {
         )}
       </Card>
       <InsetList className="mt-3">
-        <InsetRow href="/indstillinger#coros">
-          <RowText title="Vægt" detail={weights[0] ? `Senest ${dayName(weights[0].date, data.today)} · ${new Set(weights.map((w) => w.date)).size} vejninger i alt` : 'Ingen vejninger endnu'} />
-          {weights[0] && <RowValue primary={formatMetric('kropsvaegt_kg', weights[0].value)} />}
-        </InsetRow>
+        {body
+          .filter((m) => m.key === 'kropsvaegt_kg' || m.days.length)
+          .map(({ key, days: [latest, ...rest] }) => (
+            <InsetRow key={key} href="/maal/graf/vaegt">
+              <RowText title={key === 'kropsvaegt_kg' ? 'Vægt' : getMetric(key)!.name} detail={latest ? `Senest ${dayName(latest.date, data.today)} (${SOURCE_LABEL[latest.source]}) · ${rest.length + 1} i alt` : 'Ingen vejninger endnu'} />
+              {latest && <RowValue primary={formatMetric(key, latest.value)} />}
+            </InsetRow>
+          ))}
       </InsetList>
     </Group>
   );
