@@ -32,9 +32,11 @@ const GROUP_HINT: Record<Trend, string> = {
 /** Fra første til seneste gang: "50 → 60 kg · 8 → 10 reps", "6 → 8 reps", "30 → 45 sek". */
 export function progressDetail(p: Progression): string {
   const kg = (n: number | null) => (n == null ? '–' : formatDecimal(n));
-  if (p.measure === 'styrke') return `${kg(p.first.topWeight)} → ${kg(p.last.topWeight)} kg · ${repsAtTop(p.first) ?? '–'} → ${repsAtTop(p.last) ?? '–'} reps`;
-  if (p.measure === 'tid') return `${p.first.maxSeconds ?? '–'} → ${p.last.maxSeconds ?? '–'} sek`;
-  return `${bestReps(p.first.sets) ?? '–'} → ${bestReps(p.last.sets) ?? '–'} reps i bedste sæt`;
+  // Uændrede tal står én gang: "25 → 35 kg · 12 reps".
+  const span = (a: string | number | null, b: string | number | null) => (a === b ? `${a ?? '–'}` : `${a ?? '–'} → ${b ?? '–'}`);
+  if (p.measure === 'styrke') return `${span(kg(p.first.topWeight), kg(p.last.topWeight))} kg · ${span(repsAtTop(p.first), repsAtTop(p.last))} reps`;
+  if (p.measure === 'tid') return `${span(p.first.maxSeconds, p.last.maxSeconds)} sek`;
+  return `${span(bestReps(p.first.sets), bestReps(p.last.sets))} reps i bedste sæt`;
 }
 
 /** Lille kurve uden akser (målet over tid). */
@@ -49,7 +51,8 @@ function Sparkline({ values, label }: { values: number[]; label: string }) {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={label} className="shrink-0 overflow-visible">
       <defs>
-        <linearGradient id={uid} x1="0" y1="0" x2="1" y2="0">
+        {/* userSpaceOnUse: en vandret streg har ingen højde, og så tegnes en gradient efter boksen slet ikke. */}
+        <linearGradient id={uid} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={W} y2="0">
           <stop offset="0" style={{ stopColor: 'var(--brand-pink)' }} />
           <stop offset="1" style={{ stopColor: 'var(--brand-red)' }} />
         </linearGradient>
@@ -67,14 +70,14 @@ function ProgressRow({ p, plan, query }: { p: Progression; plan: Plan | undefine
   const abs = p.measure === 'styrke' ? `1RM ${signed(p.change)} kg` : `${signed(p.change, 0)} ${MEASURE_UNIT[p.measure]}`;
   return (
     <InsetRow href={`/historik/oevelse/${p.exerciseId}${query}`} className="gap-3">
-      <span className="w-12 shrink-0 rounded-[9px] bg-bg p-0.5">{ill ? <Figure illustration={ill} label="" className="block h-auto w-full" /> : <span className="block aspect-[5/4]" />}</span>
+      <span className="w-12 shrink-0 rounded-[9px] bg-bg p-0.5 max-[359px]:hidden">{ill ? <Figure illustration={ill} label="" className="block h-auto w-full" /> : <span className="block aspect-[5/4]" />}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-row">
           {name}
           {p.variant && <span className="text-secondary text-ink-2"> · {p.variant}</span>}
         </span>
         <span className="num block text-footnote text-ink-2">
-          {progressDetail(p)} · {p.points.length} gange
+          {progressDetail(p)} <span className="whitespace-nowrap">· {p.points.length} gange</span>
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1">
@@ -120,7 +123,7 @@ export function ProgressOverview({ histories, plan, query = '' }: { histories: M
       ) : (
         <div className="xl:grid xl:grid-cols-2 xl:items-start xl:gap-8">
           <div className="min-w-0 xl:sticky xl:top-16">
-            <Card className="mb-3">
+            <Card className="mb-10">
               <p className="text-secondary text-ink-2">Typisk fremgang siden første gang</p>
               <p className="num mb-3 flex items-baseline gap-1.5">
                 <span className="text-gradient text-[44px] leading-none font-bold tracking-[-0.03em]">{latest ? signed(latest.value, 0) : '±0'}</span>
@@ -137,22 +140,22 @@ export function ProgressOverview({ histories, plan, query = '' }: { histories: M
               <p className="mt-2 text-footnote text-ink-2">
                 Medianen af alle øvelsers fremgang. Vægtøvelser måles på beregnet 1RM, så både mere vægt og flere reps tæller; kropsvægt på reps i bedste sæt og tid på længste sæt.
               </p>
+              <dl className="mt-4 grid grid-cols-3 gap-3 border-t-[0.5px] border-separator pt-3">
+                {groups.map(([t, items]) => (
+                  <div key={t}>
+                    <dt className="text-footnote text-ink-2">{GROUP_TITLE[t]}</dt>
+                    <dd className={`num text-title ${t === 'frem' && items.length ? 'text-brand-red' : ''}`}>{items.length}</dd>
+                  </div>
+                ))}
+              </dl>
             </Card>
-            <dl className="mb-10 grid grid-cols-3 gap-3 px-1">
-              {groups.map(([t, items]) => (
-                <div key={t}>
-                  <dt className="text-footnote text-ink-2">{GROUP_TITLE[t]}</dt>
-                  <dd className={`num text-title ${t === 'frem' && items.length ? 'text-brand-red' : ''}`}>{items.length}</dd>
-                </div>
-              ))}
-            </dl>
           </div>
           <div className="min-w-0">
             {groups.map(
               ([t, items]) =>
                 items.length > 0 && (
                   <Group key={t} title={GROUP_TITLE[t]} description={GROUP_HINT[t]}>
-                    <InsetList inset={76}>
+                    <InsetList inset={76} className="max-[359px]:[--sep-inset:16px]!">
                       {items.map((p) => (
                         <ProgressRow key={p.exerciseId} p={p} plan={plan} query={query} />
                       ))}

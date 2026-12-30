@@ -1,4 +1,4 @@
-import { CaretDown, Check, ListBullets } from '@phosphor-icons/react';
+import { CaretDown, Check } from '@phosphor-icons/react';
 import { useState } from 'react';
 import type { ExerciseHistoryEntry } from '../../shared/history';
 import type { PainAssessment } from '../../shared/pain';
@@ -13,10 +13,10 @@ import { formatDose, formatIntensity, formatRange, resolveStrengthSession } from
 import { sessionDetail, sessionTitle } from '../lib/sessions';
 import { exerciseCategory } from '../logic/category';
 import { formatDecimal } from '../logic/numbers';
-import { PrimaryButton, SecondaryButton, smallButton } from '../ui/Button';
+import { PrimaryButton, SecondaryButton, textLink } from '../ui/Button';
 import { ExerciseRow, TILE_INSET } from '../ui/ExerciseRow';
 import { HeroNumber } from '../ui/HeroNumber';
-import { Card, Group, InsetList } from '../ui/InsetList';
+import { Card, InsetList } from '../ui/InsetList';
 import { StatusLight } from '../ui/StatusLight';
 import { parseLayout } from '../logic/layout';
 import { useSessionOpener } from './SessionAction';
@@ -37,7 +37,7 @@ export function lastResult(entry: ExerciseHistoryEntry | undefined, kind: string
 
 /**
  * Dagens session: titel, varighed, heltetallet (sidste gangs tal på første øvelse, eller
- * løbets mål) og én stor knap. For styrke står øvelserne under med sidste resultat.
+ * løbets mål) og én stor knap. For styrke kan øvelserne med sidste resultat foldes ud nederst i samme kort.
  */
 export function TodayCard({
   plan,
@@ -47,7 +47,6 @@ export function TodayCard({
   workouts,
   groin,
   last,
-  part,
 }: {
   plan: Plan;
   week: Week;
@@ -57,16 +56,12 @@ export function TodayCard({
   groin: Map<string, PainAssessment>;
   /** Seneste gang pr. øvelse. */
   last: Map<string, ExerciseHistoryEntry>;
-  /** Kun kortet eller kun øvelserne, så siden kan vise alle dagens kort øverst og øvelserne under dem. */
-  part?: 'card' | 'exercises';
 }) {
   const { status, workout, open, busy } = useSessionOpener(session, week, workouts, scheduled.plannedDay);
   const [overview, setOverview] = useState(false);
   // Telefon: øvelserne er foldet sammen, så dagens kort står samlet øverst. Computer: der er plads til dem.
   const desktop = useDesktop();
   const [expanded, setExpanded] = useState(desktop);
-  const showCard = part !== 'exercises';
-  const showExercises = part !== 'card';
   const logs = useWorkoutLogs(workout?.uuid);
   // Med en morgenrunde i planen er sessionens mobilitet dagens morgenrunde.
   const warmup = session.kind === 'styrke' && warmupRound(plan);
@@ -97,9 +92,8 @@ export function TodayCard({
         : undefined;
 
   return (
-    <>
-      {showCard && (
-      <Card className="mb-4">
+    <Card flush className="mb-3">
+      <div className="p-4">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-title">{sessionTitle(session)}</h2>
           {!yoga && about(session.durationMin) && <span className="shrink-0 text-secondary text-ink-2">{about(session.durationMin)}</span>}
@@ -118,58 +112,52 @@ export function TodayCard({
                 </span>
                 {light && <StatusLight light={light} label="Lysken" />}
               </p>
-              <SecondaryButton onClick={() => void open()} disabled={busy} className="lg:w-auto lg:min-w-60">
+              <SecondaryButton onClick={() => void open()} disabled={busy} className="md:w-auto md:min-w-60">
                 Vis session
               </SecondaryButton>
             </>
           ) : (
-            <PrimaryButton onClick={() => void open()} disabled={busy || !workouts} className="lg:w-auto lg:min-w-60">
+            <PrimaryButton onClick={() => void open()} disabled={busy || !workouts} className="md:w-auto md:min-w-60">
               {status === 'i-gang' ? (yoga ? 'Fortsæt rutinen' : 'Fortsæt session') : yoga ? 'Start yoga' : 'Start session'}
             </PrimaryButton>
           )}
         </div>
-      </Card>
-      )}
+      </div>
 
-      {showExercises && strength && exercises.length > 0 && (
-        <Group
-          className="mb-8"
-          title={
-            <button type="button" onClick={() => setExpanded((o) => !o)} aria-expanded={expanded} className="-my-2 flex min-h-11 items-center gap-2 text-left">
+      {strength && exercises.length > 0 && (
+        <div className="border-t-[0.5px] border-separator">
+          <div className="flex items-center justify-between gap-3 px-4 py-1.5">
+            <button type="button" onClick={() => setExpanded((o) => !o)} aria-expanded={expanded} className="flex min-h-11 flex-1 items-center gap-2 text-left text-headline">
               Øvelser
               <span className="num text-secondary font-normal text-ink-2">{exercises.length}</span>
-              <CaretDown size={18} weight="bold" className={`text-ink-3 transition-transform duration-200 ease-ios ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+              <CaretDown size={16} weight="bold" className={`text-ink-3 transition-transform duration-200 ease-ios ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
             </button>
-          }
-          action={
-            <button type="button" onClick={() => setOverview(true)} className={smallButton('secondary', 'shrink-0 gap-1.5 px-3')}>
-              <ListBullets size={16} weight="bold" aria-hidden="true" />
-              Se hele træningen
+            <button type="button" onClick={() => setOverview(true)} aria-label="Se hele træningen" className={textLink}>
+              Se hele<span className="hidden min-[360px]:inline">&nbsp;træningen</span>
             </button>
-          }
-        >
+          </div>
           {expanded && (
-          <InsetList inset={TILE_INSET}>
-            {exercises.map((e) => {
-              const r = lastResult(last.get(e.exercise.id), e.exercise.kind);
-              return (
-                <ExerciseRow
-                  key={e.exercise.id}
-                  category={exerciseCategory(plan, e.exercise.id)}
-                  name={e.label}
-                  detail={[formatDose(e.exercise, e.planned.dose), formatIntensity(e.planned.dose)].filter(Boolean).join(', ')}
-                  value={r ? `${r.value} ${r.unit}` : '–'}
-                  sub={r?.sub}
-                  href={`/historik/oevelse/${e.exercise.id}`}
-                />
-              );
-            })}
-          </InsetList>
+            <InsetList inset={TILE_INSET} className="rounded-none border-t-[0.5px] border-separator">
+              {exercises.map((e) => {
+                const r = lastResult(last.get(e.exercise.id), e.exercise.kind);
+                return (
+                  <ExerciseRow
+                    key={e.exercise.id}
+                    category={exerciseCategory(plan, e.exercise.id)}
+                    name={e.label}
+                    detail={[formatDose(e.exercise, e.planned.dose), formatIntensity(e.planned.dose)].filter(Boolean).join(', ')}
+                    value={r ? `${r.value} ${r.unit}` : '–'}
+                    sub={r?.sub}
+                    href={`/historik/oevelse/${e.exercise.id}`}
+                  />
+                );
+              })}
+            </InsetList>
           )}
-        </Group>
+        </div>
       )}
 
-      {showExercises && strength && (
+      {strength && (
         <SessionOverview
           open={overview}
           onClose={() => setOverview(false)}
@@ -182,6 +170,6 @@ export function TodayCard({
           layout={workout && !workout.skipped_at ? parseLayout(workout.layout) : undefined}
         />
       )}
-    </>
+    </Card>
   );
 }

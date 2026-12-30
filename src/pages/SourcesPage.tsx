@@ -7,16 +7,16 @@ import { BODY_METRICS, formatMetric, getMetric, SOURCE_LABEL, sourceRank } from 
 import type { MetricSnapshot } from '../../shared/goals';
 import { assessPain } from '../../shared/pain';
 import type { ProgressData } from '../../shared/progress';
-import { ConnectionLine, CoverageRows, dayName, METRIC_SHORT, when } from '../components/dashboard/Dashboard';
+import { CoverageRows, dayName, METRIC_SHORT } from '../components/dashboard/Dashboard';
 import { connectCoros, disconnectCoros, useCoros, type CorosState } from '../data/coros';
 import { useProgressData } from '../data/goals';
 import { useWithings } from '../data/withings';
 import { useMobilityTrends } from '../data/health';
 import { useMobilityTests, usePlan } from '../data/plan';
+import { SourceCard } from '../components/SourceCard';
 import { WithingsCard } from '../components/WithingsCard';
-import { PrimaryButton, SecondaryButton, TextButton } from '../ui/Button';
 import { Card, Group, InsetList, InsetRow, RowText, RowValue } from '../ui/InsetList';
-import { ErrorText, Muted, Screen } from '../ui/Screen';
+import { Muted, Screen } from '../ui/Screen';
 
 const DAYS = 90;
 /** Beskeden efter et login. Den om afbrudt, fejl og login er ens for COROS og Withings. */
@@ -51,8 +51,15 @@ export function SourcesPage() {
           {result}
         </p>
       )}
-      {data && <ConnectionCard slug={slug} coros={coros} today={data.today} />}
-      {data && <WithingsCard slug={slug} withings={withings} today={data.today} />}
+      {data && (
+        <Group title="Forbindelser">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:items-start">
+            <CorosCard slug={slug} coros={coros} today={data.today} />
+            <WithingsCard slug={slug} withings={withings} today={data.today} />
+          </div>
+        </Group>
+      )}
+      {data && <BodyList data={data} />}
       {data && <CoverageCard data={data} />}
       {data && <OwnLogs data={data} />}
       {!data && <Muted className="px-1">Henter …</Muted>}
@@ -60,103 +67,42 @@ export function SourcesPage() {
   );
 }
 
-function ConnectionCard({ slug, coros, today }: { slug: string; coros: CorosState; today: string }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+function CorosCard({ slug, coros, today }: { slug: string; coros: CorosState; today: string }) {
   const c = coros.connection;
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
-    <Group title="COROS">
-      <Card>
-        <ConnectionLine source={coros} today={today} />
-        {c?.lastError && c.status === 'aktiv' && <p className="mt-1 text-secondary text-ink-2">{c.lastError}</p>}
-        {c?.lastError && c.lastAttempt && c.status === 'aktiv' && <p className="num text-footnote text-ink-2">Seneste forsøg {when(c.lastAttempt, today)}</p>}
-        {c?.backfill && c.status === 'aktiv' && (
-          <div className="mt-4">
-            <p className="num mb-1.5 text-footnote text-ink-2">
-              Historik: {c.backfill.done} af {c.backfill.total} dage hentet
-            </p>
-            <div role="progressbar" aria-label="Historik hentet" aria-valuemin={0} aria-valuemax={c.backfill.total} aria-valuenow={c.backfill.done} className="h-1.5 overflow-hidden rounded-full bg-fill">
-              <span className="block h-full rounded-full bg-brand-red" style={{ width: `${(c.backfill.done / c.backfill.total) * 100}%` }} />
-            </div>
-          </div>
-        )}
-        {c?.status === 'ingen' && (
-          <p className="mt-2 text-secondary text-ink-2">
-            Log ind hos COROS én gang, så henter Træningsnav selv søvn, HRV, hvilepuls, restitution, belastning, vægt og dine træninger flere gange om dagen. Appen læser kun; intet ændres i COROS, og steder gemmes ikke.
+    <SourceCard
+      name="COROS"
+      source={coros}
+      today={today}
+      intro="Log ind hos COROS én gang, så henter Træningsnav selv søvn, HRV, hvilepuls, restitution, belastning, vægt og dine træninger flere gange om dagen. Appen læser kun; intet ændres i COROS, og steder gemmes ikke."
+      connect={() => connectCoros(slug)}
+      disconnect={() => disconnectCoros(slug)}
+    >
+      {c?.backfill && c.status === 'aktiv' && (
+        <div className="mt-4">
+          <p className="num mb-1.5 text-footnote text-ink-2">
+            Historik: {c.backfill.done} af {c.backfill.total} dage hentet
           </p>
-        )}
-        {(c?.status === 'ingen' || c?.status === 'udløbet') && (
-          <PrimaryButton className="mt-4" disabled={busy} onClick={() => void run(() => connectCoros(slug))}>
-            {busy ? 'Åbner COROS …' : c.status === 'ingen' ? 'Forbind COROS' : 'Log ind på COROS igen'}
-          </PrimaryButton>
-        )}
-        {c?.status === 'aktiv' && (
-          <SecondaryButton className="mt-4" disabled={coros.syncing} onClick={() => void coros.sync()}>
-            {coros.syncing ? 'Henter …' : 'Hent nu'}
-          </SecondaryButton>
-        )}
-        <ErrorText className="mt-3">{error ?? coros.error}</ErrorText>
-      </Card>
-      {c && c.status !== 'ingen' && (
-        <div className="mt-1 px-2">
-          <TextButton
-            danger
-            disabled={busy}
-            onClick={() =>
-              confirm('Afbryd forbindelsen til COROS? Træningsnav henter ikke længere selv. Det, der allerede er hentet, bliver.') &&
-              void run(async () => {
-                await disconnectCoros(slug);
-                coros.reload();
-              })
-            }
-          >
-            Afbryd forbindelsen
-          </TextButton>
+          <div role="progressbar" aria-label="Historik hentet" aria-valuemin={0} aria-valuemax={c.backfill.total} aria-valuenow={c.backfill.done} className="h-1.5 overflow-hidden rounded-full bg-fill">
+            <span className="block h-full rounded-full bg-brand-red" style={{ width: `${(c.backfill.done / c.backfill.total) * 100}%` }} />
+          </div>
         </div>
       )}
-    </Group>
+    </SourceCard>
   );
 }
 
-function CoverageCard({ data }: { data: ProgressData }) {
-  const rows = coverage(data.snapshots, data.today, DAYS);
-  const any = rows.some((r) => r.latest);
+/** Vægt og kropssammensætning: seneste måling og hvor den kommer fra. */
+function BodyList({ data }: { data: ProgressData }) {
   // Én pr. dag, nyeste først: samme rækkefølge af kilder som i graferne.
   const body = ['kropsvaegt_kg', ...BODY_METRICS].map((key) => {
     const byDate = new Map<string, MetricSnapshot>();
     for (const s of data.snapshots) if (s.metric_key === key && !s.deleted_at && (!byDate.has(s.date) || sourceRank(s.source) < sourceRank(byDate.get(s.date)!.source))) byDate.set(s.date, s);
     return { key, days: [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date)) };
   });
-  // Et hul er dage uden data efter den første måling; før den fandtes der ingen data at mangle.
-  const gaps = rows.flatMap((r) => {
-    const first = r.days.findIndex((d) => d.has);
-    const missing = first < 0 ? 0 : r.days.slice(first).filter((d) => !d.has).length;
-    return missing ? [`${METRIC_SHORT[r.metricKey]} (${missing})`] : [];
-  });
   return (
-    <Group title={`Dækning, ${DAYS} dage`} footer={any ? 'Ældste dag til venstre. De dæmpede stykker er dage uden måling.' : undefined}>
-      <Card>
-        {any ? (
-          <>
-            <CoverageRows data={data} days={DAYS} />
-            <p className="num mt-4 text-secondary">{gaps.length ? `Dage uden data siden første måling: ${gaps.join(', ')}.` : 'Ingen huller siden første måling.'}</p>
-          </>
-        ) : (
-          <Muted>Ingen målinger fra COROS endnu.</Muted>
-        )}
-      </Card>
-      <InsetList className="mt-3">
+    <Group title="Vægt og krop">
+      <InsetList>
         {body
           .filter((m) => m.key === 'kropsvaegt_kg' || m.days.length)
           .map(({ key, days: [latest, ...rest] }) => (
@@ -166,6 +112,31 @@ function CoverageCard({ data }: { data: ProgressData }) {
             </InsetRow>
           ))}
       </InsetList>
+    </Group>
+  );
+}
+
+function CoverageCard({ data }: { data: ProgressData }) {
+  const rows = coverage(data.snapshots, data.today, DAYS);
+  const any = rows.some((r) => r.latest);
+  // Et hul er dage uden data efter den første måling; før den fandtes der ingen data at mangle.
+  const gaps = rows.flatMap((r) => {
+    const first = r.days.findIndex((d) => d.has);
+    const missing = first < 0 ? 0 : r.days.slice(first).filter((d) => !d.has).length;
+    return missing ? [`${METRIC_SHORT[r.metricKey]} (${missing})`] : [];
+  });
+  return (
+    <Group title="Målinger fra uret" description={`Dage med data de seneste ${DAYS} dage.`} footer={any ? 'Ældste dag til venstre. De lyse stykker er dage uden måling.' : undefined}>
+      <Card>
+        {any ? (
+          <>
+            <CoverageRows data={data} days={DAYS} />
+            <p className="num mt-4 text-footnote text-ink-2">{gaps.length ? `Dage uden data siden første måling: ${gaps.join(', ')}.` : 'Ingen huller siden første måling.'}</p>
+          </>
+        ) : (
+          <Muted>Ingen målinger fra COROS endnu.</Muted>
+        )}
+      </Card>
     </Group>
   );
 }

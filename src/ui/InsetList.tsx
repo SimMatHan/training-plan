@@ -81,10 +81,10 @@ export function RowValue({ primary, secondary }: { primary: ReactNode; secondary
   );
 }
 
-/** Flad hvid flade til indhold der ikke er en liste. */
-/** `flush`: ingen luft langs kanten, når indholdet selv har sine rækker (`p-0` i className taber til kortets `p-5`). */
+/** Flad hvid flade til indhold der ikke er en liste. 16 px luft som listernes rækker, så teksten flugter ned gennem siden.
+    `flush`: ingen luft langs kanten, når indholdet selv har sine rækker. */
 export function Card({ children, className = '', flush = false }: { children: ReactNode; className?: string; flush?: boolean }) {
-  return <div className={`rounded-card bg-surface ${flush ? 'overflow-hidden' : 'p-5'} ${className}`}>{children}</div>;
+  return <div className={`rounded-card bg-surface ${flush ? 'overflow-hidden' : 'p-4'} ${className}`}>{children}</div>;
 }
 
 /** En sektion med overskrift (titel 22/700), evt. ikon og beskrivelse under, og valgfri fodnote. */
@@ -114,7 +114,7 @@ export function Group({
   small?: boolean;
 }) {
   return (
-    <section id={id} className={`scroll-mt-16 ${small ? 'mb-8' : 'mb-12'} ${className}`}>
+    <section id={id} className={`scroll-mt-16 ${small ? 'mb-8' : 'mb-10'} ${className}`}>
       {(title || action) && (
         <div className="mb-3 px-1">
           <div className="flex items-center justify-between gap-3">

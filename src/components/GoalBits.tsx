@@ -68,16 +68,17 @@ export const valueText = (metricKey: string, value: number, unit?: string) => fo
 export const sourceText = (s: PointSource | null) => (s ? SOURCE_LABEL[s] : 'sat ved oprettelsen');
 
 /** Altid synlig: alderen på nyeste COROS-måling, og at den er gammel efter 10 dage. */
-export function CorosAgeLine({ coros, className = 'mb-6' }: { coros: CorosAge | null | undefined; className?: string }) {
+export function CorosAgeLine({ coros, className = 'mb-6', inline = false }: { coros: CorosAge | null | undefined; className?: string; /** Inde i en fodnote (som allerede er et afsnit). */ inline?: boolean }) {
   if (coros === undefined) return null;
+  const Tag = inline ? 'span' : 'p';
   return (
-    <p className={`px-1 text-footnote ${coros?.stale ? 'font-medium text-ink' : 'text-ink-2'} ${className}`}>
+    <Tag className={`px-1 text-footnote ${coros?.stale ? 'font-medium text-ink' : 'text-ink-2'} ${className}`}>
       {!coros
         ? 'Ingen målinger fra COROS endnu. Forbind uret under Datakilder.'
         : coros.stale
           ? `Nyeste COROS-måling er ${coros.ageDays} dage gammel (${dayLabel(coros.date, false)}), ældre end ${STALE_AFTER_DAYS} dage. Se Datakilder.`
           : `Nyeste COROS-måling: ${dayLabel(coros.date, false)} (${ageText(coros.ageDays)})`}
-    </p>
+    </Tag>
   );
 }
 

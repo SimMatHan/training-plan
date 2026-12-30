@@ -733,6 +733,16 @@ og det vigtigste tal (sidste gangs tal) står stort i gradient.
   mørk. `src/styles.css` eksponerer dem for Tailwind og slår Tailwinds egne farver fra, så komponenter kun kan bruge
   tokens. Gradienten bruges kun til logo, heltetal, primærknap, graf, pausetimer og aktiv fane. Lille rød tekst bruger
   `--brand-ink` og grå tekst `--ink-2`; `--brand-red` og `--ink-3` er til flader og ikoner (for svag kontrast til tekst).
+- **Rytme:** kort og lister har 16 px luft i siderne, så teksten flugter ned gennem siden; 12 px mellem kort og 40 px
+  mellem sektioner (`Card` og `Group` i `src/ui/InsetList.tsx`). Sidens bredde står ét sted (`pageWidth` i
+  `src/ui/LargeTitle.tsx`): én spalte på telefon, to kort ved siden af hinanden fra 768 px, sidespalte fra 1280 px.
+  Skærmene skal også kunne bruges på 320 px.
+- **Rækkefølge:** hver side fortæller sit svar oppefra. **I dag:** smerte, dagens pas (øvelserne foldes ud i samme kort),
+  mobilitet, kroppen, resten af ugen, træning og mål, datakilder. **Mål:** næste A-mål (dage igen, nu, mål), hvor du er nu,
+  grafer, alle mål og tidslinjen.
+- **Grafer** (`src/ui/TimeChart.tsx`, `LineChart.tsx`) tegnes i rigtige pixels. Aksens trin (`src/logic/ticks.ts`) er tal, etiketten kan vise
+  uden at runde af (tider i hele sekunder og minutter); tætte punkter bliver til små prikker, og kilderne forklares kun,
+  når der er mere end én.
 - **To rammer, samme sider** (`src/components/AppFrame.tsx`): under 1024 px fanebjælken i bunden, derover en fast
   sidemenu til venstre (`src/desktop/`). Bredden står i `--nav-w`, som faste elementer (topbar, pausetimer) også starter
   efter. Fra 1280 px har I dag, Uge og øvelsens historik en sidespalte (`Columns` i `src/ui/Screen.tsx`), Historik viser
@@ -1076,11 +1086,11 @@ Withings følger med. Koden ligger i `worker/services/withings/`; tokens gemmes 
 og der bedes kun om adgang til målinger (`user.metrics`).
 
 **Forsiden.** **I dag** viser smerte, dagens pas, form (HRV, hvilepuls og restitution hver for sig, aldrig én samlet
-score), søvn, seneste træning, nedtælling og datakilder. Et kort uden data siger, hvad der mangler. Pulszonerne er et
+score), søvn (mod dit snit for de seneste 14 nætter), resten af ugen, seneste træning, nedtælling og datakilder. Et kort uden data siger, hvad der mangler. Pulszonerne er et
 skøn: tid pr. zone regnes ud fra pulsen pr. minut og tærskelpulsen (profilens, ellers den seneste fra COROS). Splits i
 tabel står på dagssiden. Udvalget ligger i `src/logic/dashboard.ts`, kortene i `src/components/dashboard/`.
 
-**Skærme.** Mål: Fremgang øverst, så næste A-mål, resten efter prioritet, pausede og afsluttede. Mobil: karrusel med minigrafer og
-tidslinjen som lodret liste pr. uge. Desktop (≥ 1024 px): Fremgang, løbsform og belastning, og tidslinje
-og detalje side om side. Tidslinjen viser mindst 4 uger tilbage og 12 frem med ugenumre og måneder; blokeringer er
+**Skærme.** Mål: næste A-mål øverst, så Fremgang (**Her er du nu**), grafer, resten efter prioritet, pausede og afsluttede. Mobil: karrusel med minigrafer og
+tidslinjen som lodret liste pr. uge. Desktop (≥ 1024 px): tidslinje og detalje
+side om side, og graferne i to spalter. Tidslinjen viser mindst 4 uger tilbage og 12 frem med ugenumre og måneder; blokeringer er
 skraverede hen over alle rækker. Blokkene overlapper ikke: en afløst plan slutter dagen før den nye begynder. Kun atleten kan oprette og rette; en træner ser alt og foreslår via Claude.

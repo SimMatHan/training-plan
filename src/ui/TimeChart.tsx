@@ -12,6 +12,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SOURCE_LABEL, type PointSource } from '../../shared/metrics';
 import type { SeriesPoint } from '../../shared/progress';
 import { formatShort } from '../lib/dates';
+import { niceTicks, niceTimeStep } from '../logic/ticks';
 
 const DAY = 86_400_000;
 const ms = (d: string) => Date.parse(d + 'T00:00:00Z');
@@ -28,28 +29,6 @@ export function useWidth<T extends HTMLElement>(fallback = 358) {
     return () => ro.disconnect();
   }, []);
   return { ref, width };
-}
-
-export function niceStep(raw: number): number {
-  if (!(raw > 0)) return 1;
-  const pow = 10 ** Math.floor(Math.log10(raw));
-  const n = raw / pow;
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * pow;
-}
-
-/** 3–5 pæne trin der dækker [min, max]. */
-export function niceTicks(min: number, max: number, count = 3, step?: number): number[] {
-  if (min === max) {
-    const d = Math.abs(min) * 0.05 || 1;
-    min -= d;
-    max += d;
-  }
-  const s = step ?? niceStep((max - min) / count);
-  const lo = Math.floor(min / s) * s;
-  const hi = Math.ceil(max / s) * s;
-  const out: number[] = [];
-  for (let v = lo; v <= hi + s * 1e-6; v += s) out.push(Math.round(v * 1e6) / 1e6);
-  return out;
 }
 
 // ─── Kildemærker ────────────────────────────────────────────────────────────
@@ -136,6 +115,8 @@ export interface ChartSeries {
   rpe?: boolean;
   /** Svagere punkter (fx enkeltvejninger under 7-dages snittet). */
   faint?: boolean;
+  /** Et beregnet snit: kun stregen med små prikker, uden kildemærker, så de rigtige målinger kan ses. */
+  plain?: boolean;
 }
 
 export interface RefLine {
@@ -167,6 +148,7 @@ export function TimeChart({
   describe,
   extraLegend = [],
   marks = [],
+  time = false,
 }: {
   series: ChartSeries[];
   /** Værdi → tekst med enhed (akse, tooltip). */
@@ -190,6 +172,8 @@ export function TimeChart({
   extraLegend?: { key: string; swatch: ReactNode; label: string }[];
   /** Lodrette markeringer, fx "i dag" eller "måldato". */
   marks?: { date: string; label: string }[];
+  /** Værdierne er sekunder: aksen får hele sekunder og minutter. */
+  time?: boolean;
 }) {
   const { ref, width } = useWidth<HTMLElement>();
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -198,7 +182,10 @@ export function TimeChart({
   if (all.length === 0) return null;
 
   const values = [...all.map((p) => p.value), ...refs.map((r) => r.value), ...(band ? [band.lo, band.hi] : [])];
-  const ticks = niceTicks(zero ? Math.min(0, ...values) : Math.min(...values), Math.max(...values), compact ? 2 : 3);
+  const lo = zero ? Math.min(0, ...values) : Math.min(...values);
+  const hi = Math.max(...values);
+  const count = compact ? 2 : 3;
+  const ticks = niceTicks(lo, hi, count, time && hi > lo ? niceTimeStep((hi - lo) / count) : undefined);
   const yMin = ticks[0];
   const yMax = ticks.at(-1)!;
   const dates = all.map((p) => ms(p.date));
@@ -211,7 +198,7 @@ export function TimeChart({
   }
 
   const labelW = Math.max(...ticks.map((v) => format(v).length)) * 6.4 + 8;
-  const PAD = { top: compact ? 8 : 14, right: 10, bottom: compact ? 18 : 24, left: Math.max(26, labelW) };
+  const PAD = { top: compact ? 8 : 14, right: 12, bottom: compact ? 18 : 24, left: Math.max(26, labelW) };
   const W = width;
   const H = height;
   const x = (t: number) => PAD.left + ((t - t0) / (t1 - t0 || 1)) * (W - PAD.left - PAD.right);
@@ -227,6 +214,9 @@ export function TimeChart({
     : [format(selPoint.value), series.length > 1 ? selSeries.label.toLowerCase() : null, SOURCE_LABEL[selPoint.source], selPoint.detail, selPoint.rpe != null ? `RPE ${String(selPoint.rpe).replace('.', ',')}` : null].filter(Boolean).join(' · ');
   const conflictOn = conflicts.find((c) => c.date === selPoint.date);
 
+  // Ligger punkterne tættere end 14 px, bliver mærkerne til små prikker, så kurven stadig kan læses.
+  const dense = (W - PAD.left - PAD.right) / Math.max(...series.map((s) => s.points.length)) < 14;
+
   const xLabels = compact ? [t0, t1] : [t0, t0 + (t1 - t0) / 3, t0 + ((t1 - t0) * 2) / 3, t1];
   const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 
@@ -239,11 +229,13 @@ export function TimeChart({
     return d.trim();
   };
 
+  const sources = new Set(series.flatMap((s) => (s.plain ? [] : s.points.map((p) => p.source))));
   const legend = compact
     ? []
     : [
         ...(series.length > 1 ? series.map((s) => ({ key: s.id, swatch: s.style === 'line' ? lineSwatch(s.color ?? 'var(--brand-red)') : <circle cx={9} cy={6} r={4} fill={s.color ?? 'var(--brand-red)'} fillOpacity={s.faint ? 0.45 : 1} />, label: s.label })) : []),
-        ...sourceLegend(all.map((p) => p.source)),
+        // Kun én kilde: den står allerede i linjen under grafen.
+        ...(sources.size > 1 ? sourceLegend(sources) : []),
         ...(series.some((s) => s.rpe) ? [{ key: 'rpe', swatch: <RpeSwatch />, label: 'RPE: lys ≤ 6 · mellem 7–8 · mørk ≥ 9 · hul uden' }] : []),
         ...refs.map((r) => ({ key: `ref-${r.label}`, swatch: refSwatch(), label: r.label })),
         ...(band ? [{ key: 'band', swatch: bandSwatch(), label: band.label }] : []),
@@ -256,20 +248,20 @@ export function TimeChart({
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full overflow-visible" role="img" aria-label={`${label}: ${all.length} punkter, seneste ${format(selPoint.value)}`}>
         <defs>
           <clipPath id={`${uid}c`}>
-            <rect x={PAD.left - 6} y={0} width={W - PAD.left - PAD.right + 12} height={H} />
+            <rect x={PAD.left - 12} y={0} width={W - PAD.left - PAD.right + 24} height={H} />
           </clipPath>
         </defs>
         {/* Svage vandrette linjer og aksetal. */}
         {ticks.map((v) => (
           <g key={v}>
             <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--separator)" strokeWidth={1} />
-            <text x={PAD.left - 6} y={y(v)} dy="0.32em" textAnchor="end" className="num fill-ink-3 text-caption">
+            <text x={PAD.left - 6} y={y(v)} dy="0.32em" textAnchor="end" className="num fill-ink-2 text-caption">
               {format(v)}
             </text>
           </g>
         ))}
         {xLabels.map((t, i) => (
-          <text key={i} x={x(t)} y={H - 6} textAnchor={i === 0 ? 'start' : i === xLabels.length - 1 ? 'end' : 'middle'} className="num fill-ink-3 text-caption">
+          <text key={i} x={x(t)} y={H - 6} textAnchor={i === 0 ? 'start' : i === xLabels.length - 1 ? 'end' : 'middle'} className="num fill-ink-2 text-caption">
             {formatShort(iso(t))}
           </text>
         ))}
@@ -277,7 +269,8 @@ export function TimeChart({
           <g>
             <rect x={PAD.left} width={W - PAD.left - PAD.right} y={y(band.hi)} height={Math.max(1, y(band.lo) - y(band.hi))} fill="var(--ink)" fillOpacity={0.07} />
             {!compact && (
-              <text x={W - PAD.right - 4} y={y(band.hi) + 12} textAnchor="end" className="num fill-ink-2 text-caption">
+              // Til venstre: de nyeste punkter ligger til højre og skal ikke dækkes.
+              <text x={PAD.left + 6} y={y(band.lo) - 5} className="num fill-ink-2 text-caption">
                 {band.label}
               </text>
             )}
@@ -295,7 +288,7 @@ export function TimeChart({
           <g key={m.date + m.label}>
             <line x1={x(ms(m.date))} x2={x(ms(m.date))} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--ink-3)" strokeWidth={1} strokeDasharray="2 3" />
             {!compact && (
-              <text x={x(ms(m.date)) + (x(ms(m.date)) > W - 70 ? -4 : 4)} y={PAD.top + 8} textAnchor={x(ms(m.date)) > W - 70 ? 'end' : 'start'} className="fill-ink-3 text-caption">
+              <text x={x(ms(m.date)) + (x(ms(m.date)) > W - 70 ? -4 : 4)} y={PAD.top + 8} textAnchor={x(ms(m.date)) > W - 70 ? 'end' : 'start'} className="fill-ink-2 text-caption">
                 {m.label}
               </text>
             )}
@@ -318,13 +311,15 @@ export function TimeChart({
               const isSel = si === sel.s && i === sel.i;
               const color = s.color ?? 'var(--brand-red)';
               const op = s.rpe ? RPE_OPACITY(p.rpe) : s.faint ? 0.45 : 1;
-              const r = compact ? 3.5 : isSel ? 5.5 : 4.5;
+              const r = isSel && !compact ? 5.5 : dense ? 2 : compact ? 3.5 : 4.5;
               return (
                 <g key={`${s.id}-${p.date}-${p.source}-${i}`}>
-                  {s.rpe ? (
+                  {s.plain ? (
+                    <circle cx={x(ms(p.date))} cy={y(p.value)} r={isSel && !compact ? 4 : 2} fill={color} />
+                  ) : s.rpe ? (
                     <SourceMark source={p.source} x={x(ms(p.date))} y={y(p.value)} r={r} fill={p.rpe == null ? 'var(--surface)' : color} opacity={p.rpe == null ? 1 : op} outline={color} />
                   ) : (
-                    <SourceMark source={p.source} x={x(ms(p.date))} y={y(p.value)} r={r} fill={color} opacity={op} />
+                    <SourceMark source={p.source} x={x(ms(p.date))} y={y(p.value)} r={r} fill={color} opacity={op} ring={!dense || isSel} />
                   )}
                   {isSel && !compact && <circle cx={x(ms(p.date))} cy={y(p.value)} r={r + 3} fill="none" stroke="var(--ink)" strokeWidth={1.5} />}
                 </g>

@@ -6,11 +6,13 @@ import { formatMetric, getMetric, SOURCE_LABEL } from '../../shared/metrics';
 import type { MetricSeries, RampWeek, SeriesPoint } from '../../shared/progress';
 import { formatShort } from '../lib/dates';
 import { formatDecimal } from '../logic/numbers';
+import { niceTicks } from '../logic/ticks';
 import { Card } from '../ui/InsetList';
 import { Segmented } from '../ui/Segmented';
-import { Legend, niceTicks, refSwatch, TimeChart, useWidth, type ChartSeries, type RefLine } from '../ui/TimeChart';
+import { Legend, refSwatch, TimeChart, useWidth, type ChartSeries, type RefLine } from '../ui/TimeChart';
 
 const fmt = (key: string) => (v: number) => formatMetric(key, v);
+const isTime = (key: string) => ['tid', 'tempo'].includes(getMetric(key)?.format ?? '');
 const pct = (v: number) => `${Math.round(v * 100)} %`;
 
 export type ChartId = 'km' | 'form' | 'taerskel' | 'styrke' | 'vaegt' | 'belastning' | 'restitution';
@@ -75,7 +77,7 @@ export function ChartById({ id, charts, compact = false }: { id: ChartId; charts
 /** Kort med titel, evt. undertitel og grafen. */
 export function ChartCard({ title, subtitle, children, action, className = '' }: { title: ReactNode; subtitle?: ReactNode; children: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <Card className={`p-4 ${className}`}>
+    <Card className={className}>
       <div className="mb-2 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-headline">{title}</h3>
@@ -265,7 +267,7 @@ function FormChart({ charts, compact }: { charts: ChartsData; compact: boolean }
           options={FORM_KEYS.filter((k) => charts.form.some((s) => s.key === k)).map((k) => ({ value: k, label: shortName(k) }))}
         />
       )}
-      <TimeChart compact={compact} height={compact ? 120 : 200} label={series.name} format={fmt(series.key)} series={[{ id: series.key, label: series.name, points: series.points, style: 'line' }]} conflicts={series.conflicts} />
+      <TimeChart compact={compact} height={compact ? 120 : 200} label={series.name} time={isTime(series.key)} format={fmt(series.key)} series={[{ id: series.key, label: series.name, points: series.points, style: 'line' }]} conflicts={series.conflicts} />
       {!compact && <p className="mt-2 text-footnote text-ink-2">{series.name}. Lavere tid er bedre; prognoserne er COROS' egne.</p>}
     </>
   );
@@ -282,7 +284,7 @@ function ThresholdChart({ charts, compact }: { charts: ChartsData; compact: bool
       {pace.points.length > 0 && (
         <div>
           {!compact && <p className="mb-1 text-footnote text-ink-2">Tærskeltempo (lavere er hurtigere)</p>}
-          <TimeChart compact={compact} height={compact ? 110 : 170} label="Tærskeltempo" format={fmt('taerskeltempo_sek_km')} series={[{ id: 'pace', label: 'Tærskeltempo', points: pace.points, style: 'line' }]} />
+          <TimeChart compact={compact} height={compact ? 110 : 170} label="Tærskeltempo" time format={fmt('taerskeltempo_sek_km')} series={[{ id: 'pace', label: 'Tærskeltempo', points: pace.points, style: 'line' }]} />
         </div>
       )}
       {hr.points.length > 0 && !(compact && pace.points.length > 0) && (
@@ -359,7 +361,7 @@ export function WeightChart({ charts, compact }: { charts: { weight: Pick<Charts
       format={(v) => `${formatDecimal(Math.round(v * 10) / 10)}`}
       series={[
         { id: 'daily', label: 'Vejning', points: daily.points, style: 'dots', faint: true },
-        { id: 'avg', label: '7-dages snit', points: avg.points, style: 'line', color: 'var(--ink)' },
+        { id: 'avg', label: '7-dages snit', points: avg.points, style: 'line', color: 'var(--ink)', plain: true },
       ]}
       refs={refs}
       band={band ? { ...band, label: `Mål ${formatDecimal(band.lo)}–${formatDecimal(band.hi)} kg` } : undefined}
@@ -478,7 +480,7 @@ export function GoalMetricChart({
   const s: ChartSeries[] = trend
     ? [
         { id: 'daily', label: 'Vejning', points: series.points, style: 'dots', faint: true },
-        { id: 'avg', label: '7-dages snit', points: trend.points, style: 'line', color: 'var(--ink)' },
+        { id: 'avg', label: '7-dages snit', points: trend.points, style: 'line', color: 'var(--ink)', plain: true },
       ]
     : [{ id: series.key, label: series.name, points: series.points, style: series.key === 'loebstid_sek' ? 'dots' : 'line', rpe: strength }];
   if (!series.points.length) return <p className="text-secondary text-ink-2">Ingen målinger endnu. Intet tal vises, før der er data.</p>;
@@ -486,6 +488,7 @@ export function GoalMetricChart({
   return (
     <TimeChart
       label={series.name}
+      time={isTime(series.key)}
       format={format}
       series={s}
       refs={hold ? [] : [{ value: target, label: `Mål ${format(target)}` }]}

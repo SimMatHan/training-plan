@@ -14,9 +14,9 @@ export function useReminderDays(): number {
   return usePlan().active?.plan.mobility?.measurement?.reminderDays ?? DEFAULT_REMINDER_DAYS;
 }
 
-/** Seneste resultat som kort tekst: "Forskel 2 cm" (pr. side) eller "12,5 cm". */
+/** Seneste resultat som kort tekst: forskellen mellem siderne ("2 cm") eller værdien ("12,5 cm"). */
 export function latestText(test: MobilityTest, last: MobilityPoint) {
-  return test.per_side ? `Forskel ${formatDecimal(last.diff)} ${test.unit}` : `${formatDecimal(last.value)} ${test.unit}`;
+  return `${formatDecimal(test.per_side ? last.diff : last.value)} ${test.unit}`;
 }
 
 /** Mobilitetstests på I dag: seneste resultat og påmindelse, når der skal måles. */
@@ -26,7 +26,7 @@ export function MobilityCards() {
   const reminderDays = useReminderDays();
   if (!trends?.length) return null;
   return (
-    <InsetList inset={TILE_INSET} className="mb-8">
+    <InsetList inset={TILE_INSET} className="mb-8 xl:mb-10">
       {trends.map(({ test, points }) => {
         const { due, days, last } = measurementDue(points, todayIso(), reminderDays);
         return (
@@ -36,7 +36,7 @@ export function MobilityCards() {
               title={due ? `Tid til ${test.name.toLowerCase()}-måling` : test.name}
               detail={last ? days === 0 ? 'Målt i dag' : days === 1 ? 'Målt i går' : days != null ? `Målt for ${days} dage siden` : `Målt ${formatShort(last.date)}` : 'Ingen målinger endnu'}
             />
-            {last && <RowValue primary={latestText(test, last)} />}
+            {last && <RowValue primary={latestText(test, last)} secondary={test.per_side ? 'forskel' : undefined} />}
           </InsetRow>
         );
       })}

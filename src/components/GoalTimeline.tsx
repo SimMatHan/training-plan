@@ -43,7 +43,7 @@ export function TimelineGrid({ timeline, today, selected, onSelect, query = '' }
   return (
     <div className="overflow-x-auto rounded-card bg-surface p-4" role="region" aria-label="Tidslinje">
       <div className="min-w-[640px]">
-        <div className="grid grid-cols-[148px_1fr] gap-x-3">
+        <div className="grid grid-cols-[176px_1fr] gap-x-3">
           <div />
           {/* Måneder og ugenumre. */}
           <div className="relative h-5 text-footnote font-semibold text-ink-2">
@@ -150,7 +150,7 @@ function GoalRow({ goal, selected, onSelect, href, children }: { goal: Goal; sel
   const label = (
     <>
       <span className={`grid size-6 shrink-0 place-items-center rounded-full text-caption font-bold ${goal.priority === 'A' ? 'bg-brand-red text-on-brand' : 'bg-fill text-ink'}`}>{goal.priority}</span>
-      <span className="truncate">{goal.title}</span>
+      <span className="truncate" title={goal.title}>{goal.title}</span>
     </>
   );
   return (

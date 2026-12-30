@@ -25,13 +25,13 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function Day({ date, today, href }: { date: string; today: boolean; href?: string }) {
   const content = (
     <>
-      <span className={`block text-secondary ${today ? 'font-semibold text-ink' : 'text-ink-2'}`}>{today ? 'I dag' : cap(WEEKDAYS_SHORT[weekday(date)])}</span>
-      <span className={`num block text-footnote text-ink-2 ${href ? 'underline decoration-separator underline-offset-2' : ''}`}>{formatShort(date)}</span>
+      <span className={`text-secondary min-[360px]:block ${today ? 'font-semibold text-ink' : 'text-ink-2'}`}>{today ? 'I dag' : cap(WEEKDAYS_SHORT[weekday(date)])}</span>
+      <span className={`num text-footnote text-ink-2 min-[360px]:block ${href ? 'underline decoration-separator underline-offset-2' : ''}`}>{formatShort(date)}</span>
     </>
   );
-  if (!href) return <span className="w-12 shrink-0 whitespace-nowrap">{content}</span>;
+  if (!href) return <span className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap min-[360px]:block min-[360px]:w-12">{content}</span>;
   return (
-    <Link href={href} aria-label={`Se dagen ${formatShort(date)}`} className="-my-2 w-12 shrink-0 py-2 whitespace-nowrap">
+    <Link href={href} aria-label={`Se dagen ${formatShort(date)}`} className="-my-2 flex shrink-0 items-baseline gap-1.5 py-2 whitespace-nowrap min-[360px]:block min-[360px]:w-12">
       {content}
     </Link>
   );
@@ -69,21 +69,24 @@ export function WeekSessions({ plan, week, today = todayIso() }: { plan: Plan; w
           ].filter(Boolean);
           return (
             <InsetRow key={`${s.sessionId}-${s.plannedDay}`} current={state === 'today'} chevron={false} className="gap-2.5">
-              <Day date={date} today={state === 'today'} href={`/dag/${date}?tilbage=${encodeURIComponent(`/uge?uge=${week.weekNo}`)}`} />
-              <RowText
-                muted={missed || skipped}
-                title={sessionTitle(session)}
-                detail={
-                  <>
-                    {notes.join(' · ')}
-                    {light && (
-                      <span className="mt-0.5 block">
-                        <StatusLight light={light} label="Lysken" />
-                      </span>
-                    )}
-                  </>
-                }
-              />
+              {/* Under 360 px (lille iPhone) står dagen over titlen, så navnet får plads. */}
+              <span className="flex min-w-0 flex-1 flex-col min-[360px]:flex-row min-[360px]:items-center min-[360px]:gap-2.5">
+                <Day date={date} today={state === 'today'} href={`/dag/${date}?tilbage=${encodeURIComponent(`/uge?uge=${week.weekNo}`)}`} />
+                <RowText
+                  muted={missed || skipped}
+                  title={sessionTitle(session)}
+                  detail={
+                    <>
+                      {notes.join(' · ')}
+                      {light && (
+                        <span className="mt-0.5 block">
+                          <StatusLight light={light} label="Lysken" />
+                        </span>
+                      )}
+                    </>
+                  }
+                />
+              </span>
               {(status === 'ikke-lavet' || skipped) && (
                 <button
                   type="button"

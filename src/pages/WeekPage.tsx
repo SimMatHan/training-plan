@@ -72,40 +72,48 @@ function WeekProgress({ week }: { week: Week }) {
   const counts = (['grøn', 'gul', 'rød'] as const).map((l) => [l, lights.filter((x) => x === l).length] as const).filter(([, n]) => n > 0);
 
   return (
-    <Card className="mb-8 flex items-center gap-5">
-      <Ring progress={planned.length ? done / planned.length : 0} size={112} stroke={11} label={`${done} af ${planned.length} sessioner lavet`}>
-        <span>
-          <span className="num block text-title">
-            {done}/{planned.length}
+    <Card className="mb-8">
+      <div className="flex items-center gap-5">
+        <Ring progress={planned.length ? done / planned.length : 0} size={112} stroke={11} label={`${done} af ${planned.length} sessioner lavet`}>
+          <span>
+            <span className="num block text-title">
+              {done}/{planned.length}
+            </span>
+            <span className="block text-footnote text-ink-2">sessioner</span>
           </span>
-          <span className="block text-footnote text-ink-2">sessioner</span>
-        </span>
-      </Ring>
-      <dl className="min-w-0 flex-1 space-y-3">
-        <div>
-          <dt className="text-footnote text-ink-2">Løb</dt>
-          <dd className="num text-headline">
-            {formatDecimal(Math.round(km * 10) / 10)} km{week.kmLabel && <span className="font-normal text-ink-2"> af {week.kmLabel}</span>}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-footnote text-ink-2">{monitors.length === 1 ? monitors[0].label : 'Smerte'}</dt>
-          <dd className="text-secondary">
-            {counts.length === 0 ? (
-              <span className="text-ink-2">Ingen målinger endnu</span>
-            ) : (
-              counts.map(([l, n]) => (
-                <span key={l} className="mr-3 inline-flex items-center gap-1.5">
-                  <StatusDot light={l} />
-                  <span className="num">
-                    {n} {LIGHT_TEXT[l].toLowerCase()}
+        </Ring>
+        <dl className="min-w-0 flex-1 space-y-3">
+          <div>
+            <dt className="text-footnote text-ink-2">Løb</dt>
+            <dd className="num text-headline">
+              {formatDecimal(Math.round(km * 10) / 10)} km{week.kmLabel && <span className="font-normal text-ink-2"> af {week.kmLabel}</span>}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-footnote text-ink-2">{monitors.length === 1 ? monitors[0].label : 'Smerte'}</dt>
+            <dd className="text-secondary">
+              {counts.length === 0 ? (
+                <span className="text-ink-2">Ingen målinger endnu</span>
+              ) : (
+                counts.map(([l, n]) => (
+                  <span key={l} className="mr-3 inline-flex items-center gap-1.5">
+                    <StatusDot light={l} />
+                    <span className="num">
+                      {n} {LIGHT_TEXT[l].toLowerCase()}
+                    </span>
                   </span>
-                </span>
-              ))
-            )}
-          </dd>
+                ))
+              )}
+            </dd>
+          </div>
+        </dl>
+      </div>
+      {week.focus && (
+        <div className="mt-4 border-t-[0.5px] border-separator pt-3">
+          <p className="text-footnote text-ink-2">Ugens fokus</p>
+          <p className="text-secondary">{week.focus}</p>
         </div>
-      </dl>
+      )}
     </Card>
   );
 }
@@ -157,7 +165,6 @@ function OwnWeek({ linked }: { linked: number | undefined }) {
         <div className="min-w-0 xl:col-start-2 xl:row-start-1">
           <WeekProgress week={week} />
           {week.weekNo === current && <PainTrendWarning />}
-          {week.focus && <Muted className="mb-3 px-1">{week.focus}</Muted>}
         </div>
         <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">
           <CoachNotes notes={notes} plan={plan} />

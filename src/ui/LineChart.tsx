@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import { formatShort } from '../lib/dates';
 import { formatDecimal } from '../logic/numbers';
+import { niceStep } from '../logic/ticks';
+import { useWidth } from './TimeChart';
 
 export interface ChartPoint {
   key: string;
@@ -10,7 +12,6 @@ export interface ChartPoint {
   detail?: string;
 }
 
-const W = 358;
 const H = 190;
 const PAD = { top: 30, right: 14, bottom: 22, left: 30 };
 
@@ -20,6 +21,8 @@ const PAD = { top: 30, right: 14, bottom: 22, left: 30 };
  * Tryk på et punkt viser det i figurteksten (tooltip på touch).
  */
 export function LineChart({ points, unit, goal, label }: { points: ChartPoint[]; unit: string; goal?: number; label: string }) {
+  // Rigtige pixels: teksten har samme størrelse på telefon og i en bred spalte.
+  const { ref, width: W } = useWidth<HTMLElement>();
   const [picked, setPicked] = useState<number | null>(null);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   if (points.length === 0) return null;
@@ -51,8 +54,8 @@ export function LineChart({ points, unit, goal, label }: { points: ChartPoint[];
   const sel = points[selected];
 
   return (
-    <figure>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible" role="img" aria-label={`${label}, seneste ${pillText}`}>
+    <figure ref={ref}>
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full overflow-visible" role="img" aria-label={`${label}, seneste ${pillText}`}>
         <defs>
           <linearGradient id={`${uid}l`} gradientUnits="userSpaceOnUse" x1={PAD.left} y1="0" x2={W - PAD.right} y2="0">
             <stop offset="0" style={{ stopColor: 'var(--brand-pink)' }} />
@@ -114,10 +117,4 @@ export function LineChart({ points, unit, goal, label }: { points: ChartPoint[];
       </figcaption>
     </figure>
   );
-}
-
-function niceStep(raw: number): number {
-  const pow = 10 ** Math.floor(Math.log10(raw));
-  const n = raw / pow;
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * pow;
 }
