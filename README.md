@@ -1097,6 +1097,10 @@ score), søvn (mod dit snit for de seneste 14 nætter), resten af ugen, seneste 
 skøn: tid pr. zone regnes ud fra pulsen pr. minut og tærskelpulsen (profilens, ellers den seneste fra COROS). Splits i
 tabel står på dagssiden. Udvalget ligger i `src/logic/dashboard.ts`, kortene i `src/components/dashboard/`.
 
+**Uge.** Hvert løb viser sine kilometer: planens før løbet ("5 km"), og bagefter det løbede mod planen ("5,25 km af 5 km").
+Planens tal er `targetKm`, ellers tallet i ugens tekst ("Rolig 5 km"; `plannedKm` i `src/lib/sessions.ts`). Siger planen
+det ikke, vises der ikke et tal.
+
 **Skærme.** Mål: næste A-mål øverst, så Fremgang (**Her er du nu**), grafer, resten efter prioritet, pausede og afsluttede. Mobil: karrusel med minigrafer og
 tidslinjen som lodret liste pr. uge. Desktop (≥ 1024 px): tidslinje og detalje
 side om side, og graferne i to spalter. Tidslinjen viser mindst 4 uger tilbage og 12 frem med ugenumre og måneder; blokeringer er

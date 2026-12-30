@@ -86,7 +86,7 @@ function WeekProgress({ week }: { week: Week }) {
           <div>
             <dt className="text-footnote text-ink-2">Løb</dt>
             <dd className="num text-headline">
-              {formatDecimal(Math.round(km * 10) / 10)} km{week.kmLabel && <span className="font-normal text-ink-2"> af {week.kmLabel}</span>}
+              {formatDecimal(Math.round(km * 100) / 100)} km{week.kmLabel && <span className="font-normal text-ink-2"> af {week.kmLabel}</span>}
             </dd>
           </div>
           <div>
