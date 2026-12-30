@@ -1,5 +1,6 @@
 // Fanen Mål: oversigt (næste A-mål, resten efter prioritet, afsluttede), tidslinje, grafer og detalje.
-// Fremgangen (km, styrke, vægt) står øverst og vises også uden mål. Desktop: dashboard med grafer og tidslinje og detalje side om side. Mobil: karrusel med de øvrige minigrafer.
+// Siden svarer på tre spørgsmål i rækkefølge: hvor skal jeg hen (næste A-mål), hvor er jeg (km, styrke og vægt, også uden mål),
+// og hvad fører derhen (grafer, alle mål, tidslinje). Desktop: tidslinje og detalje side om side. Mobil: karrusel med de øvrige minigrafer.
 // Smerte står altid øverst: en gul eller rød monitor går forud for al fremdrift.
 import { CalendarDots, Plus } from '@phosphor-icons/react';
 import { useState } from 'react';
@@ -7,11 +8,12 @@ import { Link, useLocation, useRoute, useSearch } from 'wouter';
 import { dayLabel, GOAL_KIND_LABEL, PRIORITIES } from '../../shared/goals';
 import type { GoalSummary } from '../../shared/progress';
 import { AthletePicker, useViewedAthlete } from '../components/AthletePicker';
-import { CorosAgeLine, daysLeftText, GoalProposalBanner, PainFirst, SavedAtLine, StateLabel, valueText } from '../components/GoalBits';
+import { CorosAgeLine, GoalProposalBanner, PainFirst, SavedAtLine, StateLabel, valueText } from '../components/GoalBits';
 import { CHARTS, ChartById, ChartCard, chartTitle, hasData, type ChartId } from '../components/GoalCharts';
 import { GoalDetailView } from '../components/GoalDetailView';
 import { TimelineGrid, TimelineList, timelineRange } from '../components/GoalTimeline';
 import { MilestoneSheet } from '../components/MilestoneSheet';
+import { Stat } from '../components/dashboard/DashCard';
 import { ProgressionCards } from '../components/Progression';
 import { useCharts, useGoalDetail, useGoalOverview, useTimeline } from '../data/goals';
 import { useMe } from '../lib/auth';
@@ -45,6 +47,7 @@ export function GoalsPage() {
   const sel = selected ?? overview?.next?.goal.uuid ?? overview?.active[0]?.goal.uuid;
   const { detail } = useGoalDetail(who.slug, who.own, desktop ? sel : undefined);
   const empty = overview && !overview.active.length && !overview.closed.length && !overview.paused.length;
+  const fresh = !!overview?.coros && !overview.coros.stale;
   const rest = overview?.active.filter((s) => s.goal.uuid !== overview.next?.goal.uuid) ?? [];
 
   return (
@@ -54,10 +57,16 @@ export function GoalsPage() {
       <SavedAtLine savedAt={savedAt} offline={offline} />
       {overview && <PainFirst pain={overview.pain} />}
       {who.own && <GoalProposalBanner className="mb-6" />}
-      <CorosAgeLine coros={overview ? overview.coros : undefined} />
+      {/* En gammel eller manglende måling står øverst; er den frisk, er den en fodnote under tallene. */}
+      {overview && !fresh && <CorosAgeLine coros={overview.coros} className="mb-4" />}
       {!overview && <Muted>{offline ? 'Ingen forbindelse og ingen gemt kopi endnu.' : 'Henter …'}</Muted>}
 
-      {overview && charts?.progression && <ProgressionCards charts={charts} slug={who.slug} own={who.own} readOnly={who.readOnly} query={who.query} />}
+      {overview?.next && <Hero summary={overview.next} href={`/maal/${overview.next.goal.uuid}${who.query}`} />}
+      {overview && charts?.progression && (
+        <Group title="Her er du nu" footer={fresh ? <CorosAgeLine coros={overview.coros} className="-mx-1" inline /> : undefined}>
+          <ProgressionCards charts={charts} slug={who.slug} own={who.own} readOnly={who.readOnly} query={who.query} />
+        </Group>
+      )}
 
       {empty && (
         <Card className="mb-10">
@@ -77,7 +86,6 @@ export function GoalsPage() {
 
       {overview && !empty && !desktop && (
         <>
-          {overview.next && <Hero summary={overview.next} href={`/maal/${overview.next.goal.uuid}${who.query}`} />}
           {charts && <ChartCarousel charts={charts} query={who.query} />}
           <GoalGroups active={rest} paused={overview.paused} closed={overview.closed} hrefOf={(s) => `/maal/${s.goal.uuid}${who.query}`} />
           <InsetList className="mb-10">
@@ -104,29 +112,7 @@ export function GoalsPage() {
 
       {overview && !empty && desktop && (
         <>
-          <div className="mb-10 grid grid-cols-12 gap-6">
-            <div className="col-span-4">
-              {overview.next ? (
-                <Hero summary={overview.next} onClick={() => setSelected(overview.next!.goal.uuid)} />
-              ) : (
-                <Card>
-                  <Muted>Intet aktivt A-mål fremover.</Muted>
-                </Card>
-              )}
-            </div>
-            <div className="col-span-8 grid grid-cols-2 gap-4">
-              {charts &&
-                (['form', 'belastning'] as ChartId[]).map((id) => (
-                  <Link key={id} href={`/maal/graf/${id}${who.query}`} className="block rounded-card transition-opacity hover:opacity-90">
-                    <ChartCard title={chartTitle(id)}>
-                      <ChartById id={id} charts={charts} compact />
-                    </ChartCard>
-                  </Link>
-                ))}
-            </div>
-          </div>
-
-          <div className="mb-10 grid grid-cols-12 gap-6">
+          <div className="mb-10 grid grid-cols-12 gap-8">
             <div className="col-span-7 min-w-0">
               <Group
                 title="Tidslinje"
@@ -158,9 +144,9 @@ export function GoalsPage() {
 
           {charts && (
             <Group title="Flere grafer">
-              <div className="grid grid-cols-2 gap-4">
-                {(['taerskel', 'restitution'] as ChartId[]).map((id) => (
-                  <ChartCard key={id} title={chartTitle(id)} action={<Link href={`/maal/graf/${id}${who.query}`} className={textLink}>Stor</Link>}>
+              <div className="grid grid-cols-2 items-start gap-3">
+                {(['form', 'taerskel', 'belastning', 'restitution'] as ChartId[]).filter((id) => hasData(id, charts)).map((id) => (
+                  <ChartCard key={id} title={chartTitle(id)} action={<Link href={`/maal/graf/${id}${who.query}`} className={textLink}>Åbn</Link>}>
                     <ChartById id={id} charts={charts} />
                   </ChartCard>
                 ))}
@@ -202,38 +188,37 @@ function TimelineActions({ readOnly, goals, query, full = false }: { readOnly: b
   );
 }
 
-/** Det næste A-mål øverst. */
-function Hero({ summary, href, onClick }: { summary: GoalSummary; href?: string; onClick?: () => void }) {
+/** Det næste A-mål øverst: hvor længe der er til, hvor du er nu, og hvor du skal hen. */
+function Hero({ summary, href }: { summary: GoalSummary; href: string }) {
   const { goal, progress } = summary;
   const c = progress.criterion;
-  const body = (
-    <>
-      <p className="text-footnote font-semibold text-brand-ink">Næste A-mål</p>
-      <h2 className="mt-0.5 text-title">{goal.title}</h2>
-      <p className="num mt-0.5 text-secondary text-ink-2">
-        {dayLabel(goal.target_date)} · {daysLeftText(progress.daysLeft)}
-      </p>
-      {c && <p className="num mt-3 text-body">{c.text}</p>}
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <span className="num text-secondary text-ink-2">
-          {progress.latest && c ? `Seneste ${valueText(c.metricKey, progress.latest.value, c.unit)} · ${dayLabel(progress.latest.date, false)}` : c ? 'Ingen målinger endnu' : 'Fremdriften vises af procesmålene'}
-        </span>
+  const days = progress.daysLeft;
+  return (
+    <Link href={href} className="mb-10 block rounded-card bg-surface p-4 transition-colors duration-150 hover:bg-hover active:bg-surface-2">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-footnote font-semibold text-brand-ink">Næste A-mål</p>
         <StateLabel progress={progress} />
       </div>
-    </>
-  );
-  return (
-    <div className="mb-8">
-      {href ? (
-        <Link href={href} className="block rounded-card bg-surface p-5 transition-colors active:bg-surface-2">
-          {body}
-        </Link>
-      ) : (
-        <button type="button" onClick={onClick} className="block w-full rounded-card bg-surface p-5 text-left">
-          {body}
-        </button>
-      )}
-    </div>
+      {/* Telefon: navnet, så tallene under. Tablet og computer: side om side. */}
+      <div className="md:flex md:items-end md:justify-between md:gap-8">
+        <div className="min-w-0">
+          <h2 className="mt-0.5 text-title">{goal.title}</h2>
+          <p className="num text-secondary text-ink-2">{dayLabel(goal.target_date)}</p>
+        </div>
+        <div className="mt-4 grid shrink-0 grid-cols-3 gap-3 md:mt-0 md:gap-10">
+          <Stat label={days === 1 ? 'Dag igen' : 'Dage igen'} value={Math.max(0, days)} />
+          {c && (
+            <>
+              <Stat label="Nu" value={progress.latest ? valueText(c.metricKey, progress.latest.value, c.unit) : '–'} />
+              <Stat label="Mål" value={valueText(c.metricKey, c.target, c.unit)} />
+            </>
+          )}
+        </div>
+      </div>
+      <p className="num mt-3 text-footnote text-ink-2">
+        {c ? `${c.text} · ${progress.latest ? `senest målt ${dayLabel(progress.latest.date, false)}` : 'ingen målinger endnu'}` : 'Fremdriften vises af procesmålene.'}
+      </p>
+    </Link>
   );
 }
 
@@ -243,10 +228,11 @@ function ChartCarousel({ charts, query }: { charts: NonNullable<ReturnType<typeo
   const list = CHARTS.filter((c) => !['km', 'styrke', 'vaegt'].includes(c.id) && hasData(c.id, charts));
   if (!list.length) return null;
   return (
-    <section className="-mx-4 mb-10" aria-label="Grafer">
-      <ul className="flex snap-x snap-mandatory items-start gap-3 scroll-px-4 overflow-x-auto scroll-smooth px-4 pb-1 [scrollbar-width:none] motion-reduce:scroll-auto">
+    <Group title="Flere grafer">
+      {/* Telefon: stryg til siden. Tablet: to ved siden af hinanden. */}
+      <ul className="-mx-4 flex snap-x snap-mandatory items-start gap-3 scroll-px-4 overflow-x-auto scroll-smooth px-4 pb-1 [scrollbar-width:none] motion-reduce:scroll-auto md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:p-0">
         {list.map((c) => (
-          <li key={c.id} className="w-[80%] max-w-[320px] shrink-0 snap-start">
+          <li key={c.id} className="w-[80%] max-w-[320px] shrink-0 snap-start md:w-auto md:max-w-none">
             <Link href={`/maal/graf/${c.id}${query}`} className="block" aria-label={`${c.title}: åbn graf`}>
               <ChartCard title={c.title}>
                 <ChartById id={c.id} charts={charts} compact />
@@ -255,7 +241,7 @@ function ChartCarousel({ charts, query }: { charts: NonNullable<ReturnType<typeo
           </li>
         ))}
       </ul>
-    </section>
+    </Group>
   );
 }
 
@@ -279,8 +265,11 @@ function GoalGroups({
       <span className={`grid size-7 shrink-0 place-items-center rounded-full text-footnote font-bold ${s.goal.priority === 'A' ? 'bg-brand-red text-on-brand' : 'bg-fill text-ink'}`} aria-label={`Prioritet ${s.goal.priority}`}>
         {s.goal.priority}
       </span>
-      <RowText title={s.goal.title} detail={`${GOAL_KIND_LABEL[s.goal.kind]} · ${dayLabel(s.goal.target_date)}${s.progress.criterion ? ` · ${s.progress.criterion.text}` : ''}`} />
-      {s.goal.status === 'aktiv' ? <StateLabel progress={s.progress} /> : <span className="shrink-0 text-footnote text-ink-2">{s.goal.status}</span>}
+      {/* På en smal skærm rykker tilstanden ned under teksten. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
+        <span className="flex min-w-0 flex-1 basis-56"><RowText title={s.goal.title} detail={`${GOAL_KIND_LABEL[s.goal.kind]} · ${dayLabel(s.goal.target_date)}${s.progress.criterion ? ` · ${s.progress.criterion.text}` : ''}`} /></span>
+        {s.goal.status === 'aktiv' ? <StateLabel progress={s.progress} /> : <span className="shrink-0 text-footnote text-ink-2">{s.goal.status}</span>}
+      </span>
     </InsetRow>
   );
   return (
@@ -356,7 +345,7 @@ export function GoalChartPage() {
       {!charts && <Muted>Henter …</Muted>}
       {charts && (
         <>
-          <Card className="mb-4 p-4">
+          <Card className="mb-4">
             <ChartById id={id} charts={charts} />
           </Card>
           <CorosAgeLine coros={charts.coros} />

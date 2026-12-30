@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { LargeTitle, type Back } from './LargeTitle';
+import { LargeTitle, pageWidth, type Back } from './LargeTitle';
 
 /** Fælles skærmlayout: stor titel øverst, plads til fanebjælken nederst. */
 export function Screen({
@@ -17,12 +17,12 @@ export function Screen({
   back?: Back;
   /** Fanebjælken vises (plads i bunden). */
   tabbar?: boolean;
-  /** Bred på computer: sider med to spalter, kalender og dashboard. Ellers en læsebredde på 672 px. */
+  /** Bred på tablet og computer: sider med flere spalter, kalender og dashboard. Ellers en læsebredde på 672 px. */
   wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <main className={`pt-safe mx-auto px-4 max-w-xl lg:px-8 lg:pt-4 lg:pb-16 ${wide ? 'lg:max-w-[1240px]' : 'lg:max-w-[736px]'} ${tabbar ? 'pb-tabbar' : 'pb-12'}`}>
+    <main className={`pt-safe lg:pt-4 lg:pb-16 ${pageWidth(wide)} ${tabbar ? 'pb-tabbar' : 'pb-12'}`}>
       <LargeTitle title={title} subtitle={subtitle} accessory={accessory} back={back} wide={wide} />
       {children}
     </main>

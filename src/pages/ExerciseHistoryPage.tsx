@@ -143,22 +143,22 @@ export function ExerciseHistoryView({ exerciseId, panel = false }: { exerciseId:
         </div>
       )}
 
-      <Card className="mb-3">
+      <Card className="mb-10">
         {points.length > 0 ? (
           <LineChart key={`${chosen.value}-${months}`} label={series.label} unit={series.unit} points={points} />
         ) : (
           <Muted>{all.length ? 'Ingen logninger i perioden.' : kind === 'weight_reps' ? 'Ingen vægt logget endnu.' : 'Intet logget endnu.'}</Muted>
         )}
         {series.note && points.length > 0 && <p className="mt-2 text-footnote text-ink-2">{series.note}</p>}
+        {points.length > 0 && (
+          <dl className="mt-4 grid grid-cols-3 gap-3 border-t-[0.5px] border-separator pt-3">
+            <Stat label="Start" value={formatDecimal(points[0].value)} unit={series.unit} />
+            <Stat label="Stigning" value={`${change! > 0 ? '+' : change! < 0 ? '−' : ''}${formatDecimal(Math.abs(change!))}`} unit={series.unit} accent={change! > 0} />
+            <Stat label="Pas" value={String(inPeriod.length)} />
+          </dl>
+        )}
       </Card>
 
-      {points.length > 0 && (
-        <dl className="mb-10 grid grid-cols-3 gap-3 px-1">
-          <Stat label="Start" value={formatDecimal(points[0].value)} unit={series.unit} />
-          <Stat label="Stigning" value={`${change! > 0 ? '+' : change! < 0 ? '−' : ''}${formatDecimal(Math.abs(change!))}`} unit={series.unit} accent={change! > 0} />
-          <Stat label="Pas" value={String(inPeriod.length)} />
-        </dl>
-      )}
     </>
   );
   const sessions = (

@@ -60,7 +60,7 @@ function KmCard({ charts, own, readOnly, query, slug }: Props) {
   const any = km.weeks.some((x) => (x.actual ?? 0) > 0 || x.planned != null);
   const ran = w?.actual ?? 0;
   return (
-    <DashCard title="Km pr. uge" icon={Path} href={`/maal/graf/km${query}`} className="lg:col-span-2">
+    <DashCard title="Km pr. uge" icon={Path} href={`/maal/graf/km${query}`} className="md:col-span-2">
       {any ? (
         <>
           <div className="mb-3 flex flex-wrap gap-x-6 gap-y-2">
@@ -256,17 +256,13 @@ function WeightCard({ charts, own, readOnly, query }: Props) {
     <DashCard title="Vægt" icon={Scales} href={`/maal/graf/vaegt${query}`} note={latest ? dayLabel(latest.date, false) : undefined}>
       {latest ? (
         <>
-          <div className="mb-3 flex flex-wrap gap-x-6 gap-y-2">
+          <div className="mb-3 grid grid-cols-2 gap-x-4 gap-y-3">
             <Stat label="7-dages snit" value={formatDecimal(Math.round(latest.value * 10) / 10)} unit="kg" />
             {change && <Stat label={`Siden ${dayLabel(change.since, false)}`} value={signed(change.kg)} unit="kg" />}
-          </div>
-          {!!body?.length && (
-            <div className="mb-3 flex flex-wrap gap-x-6 gap-y-2">
-              {body.map((b) => (
+              {body?.map((b) => (
                 <Stat key={b.key} label={getMetric(b.key)!.name} value={formatDecimal(b.value)} unit={`${getMetric(b.key)!.unit}${b.change != null ? ` (${signed(b.change)})` : ''}`} />
               ))}
-            </div>
-          )}
+          </div>
           <WeightChart charts={charts} compact />
         </>
       ) : (
@@ -294,7 +290,7 @@ interface Props {
 
 export function ProgressionCards(props: Props): ReactNode {
   return (
-    <section aria-label="Fremgang" className="mb-10 grid grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-4">
+    <section aria-label="Fremgang" className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
       <KmCard {...props} />
       <StrengthCard {...props} />
       <WeightCard {...props} />

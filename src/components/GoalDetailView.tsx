@@ -104,7 +104,7 @@ export function GoalDetailView({
       </InsetList>
 
       {p && (
-        <Card className="mb-6 p-4">
+        <Card className="mb-6">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-headline">Tendens</h3>
             <StateLabel progress={progress} />
@@ -141,7 +141,7 @@ export function GoalDetailView({
 
       {goal.metric_key && detail.series && c && (
         <Group title="Graf" small>
-          <Card className="p-4">
+          <Card>
             {goal.metric_key === 'kropsvaegt_kg' && detail.trend ? (
               <WeightChart
                 compact={false}
@@ -157,7 +157,7 @@ export function GoalDetailView({
 
       {detail.ramp && detail.ramp.length > 0 && (
         <Group title="Km-rampe" description="Planlagt mod løbet pr. uge. Loftet er forrige uges km + 10 %." small>
-          <Card className="p-4">
+          <Card>
             <KmChart weeks={detail.ramp} today={todayIsoDate} />
           </Card>
         </Group>
@@ -234,7 +234,7 @@ function ProcessGoalCard({ summary, slug, own, data, readOnly, query }: { summar
   const series = useMetricSeries(slug, own, goal.metric_key, data);
   const andel = goal.metric_key?.includes('andel');
   return (
-    <Card className="p-4">
+    <Card>
       <div className="mb-2 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h4 className="text-headline">{goal.title}</h4>

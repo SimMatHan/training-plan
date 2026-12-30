@@ -7,6 +7,12 @@ export interface Back {
   label: string;
 }
 
+/**
+ * Sidens bredde og luft i siden, ens for indholdet og topbaren. Telefon: én spalte. Tablet: bredere luft, og `wide` fylder
+ * skærmen. Computer: læsebredde (672 px), eller 1176 px for sider med flere spalter.
+ */
+export const pageWidth = (wide: boolean) => `mx-auto px-4 md:px-6 lg:px-8 ${wide ? 'max-w-xl md:max-w-[1000px] lg:max-w-[1240px]' : 'max-w-xl md:max-w-[720px] lg:max-w-[736px]'}`;
+
 function BackLink({ back }: { back: Back }) {
   return (
     <Link href={back.href} className="-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-lg pr-2 text-body text-ink transition-colors duration-150 hover:bg-fill">
@@ -41,7 +47,7 @@ export function LargeTitle({ title, subtitle, accessory, back, wide = false }: {
         // opacity 0 og sløre det, der ligger under den usynlige bjælke.
         className={`pt-safe fixed top-0 right-0 left-[var(--nav-w)] z-30 border-b-[0.5px] border-separator transition-[opacity,visibility] duration-200 ease-ios ${compact ? 'blur-chrome visible opacity-100' : 'pointer-events-none invisible opacity-0'}`}
       >
-        <div className={`relative mx-auto flex h-11 max-w-xl items-center px-4 lg:h-13 lg:px-8 ${wide ? 'lg:max-w-[1240px]' : 'lg:max-w-[736px]'}`}>
+        <div className={`relative flex h-11 items-center lg:h-13 ${pageWidth(wide)}`}>
           {back && compact && <BackLink back={back} />}
           <p className="pointer-events-none absolute inset-x-16 truncate text-center text-headline">{title}</p>
         </div>

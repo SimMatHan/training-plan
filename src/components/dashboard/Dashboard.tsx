@@ -148,7 +148,7 @@ function Reading({ label, metricKey, data, note, color, band }: { label: string;
 export function ReadinessCard({ data, coros }: { data: ProgressData; coros: CorosState }) {
   const any = ['hrv_nat', 'hvilepuls', 'restitution_pct'].some((k) => recent(data.snapshots, k, data.today).last);
   return (
-    <DashCard title="Form i dag" icon={Heartbeat} note={any ? `${DAYS} dage` : undefined}>
+    <DashCard title="Form" icon={Heartbeat} note={any ? `${DAYS} dage` : undefined}>
       {any ? (
         <div className="grid grid-cols-3 gap-4">
           <Reading
@@ -196,6 +196,10 @@ export function SleepCard({ data, coros }: { data: ProgressData; coros: CorosSta
   const score = last && data.snapshots.find((s) => s.metric_key === 'soevn_score' && s.date === last.date);
   const m = meta(last);
   const stages = STAGES.filter(([k]) => m[k] != null);
+  // Nattens søvn mod de øvrige nætter i perioden, når der er nok at sammenligne med.
+  const others = points.filter((p) => p.value != null && p.date !== last?.date).map((p) => p.value!);
+  const diff = last && others.length >= 5 ? Math.round(last.value - others.reduce((a, b) => a + b, 0) / others.length) : null;
+  const versus = diff == null ? null : Math.abs(diff) < 5 ? 'Som dit snit' : `${formatMetric('soevn_min', Math.abs(diff))} ${diff > 0 ? 'over' : 'under'} dit snit`;
   return (
     <DashCard title="Søvn" icon={Bed} note={last ? (last.date === data.today ? 'i nat' : dayName(last.date, data.today)) : undefined}>
       {last ? (
@@ -204,6 +208,7 @@ export function SleepCard({ data, coros }: { data: ProgressData; coros: CorosSta
             <Stat value={formatMetric('soevn_min', last.value)} />
             {score && <Stat value={Math.round(score.value)} unit="i score" />}
           </div>
+          {versus && <p className="num text-footnote text-ink-2">{versus}</p>}
           {stages.length > 0 && (
             <div className="mt-3">
               <ShareBar
@@ -228,7 +233,7 @@ export function SleepCard({ data, coros }: { data: ProgressData; coros: CorosSta
           )}
           <div className="mt-3">
             <MiniBars points={points} color="var(--cat-calf)" format={(v) => formatMetric('soevn_min', v)} label={`Søvn pr. nat de seneste ${DAYS} nætter; ${points.filter((p) => p.value != null).length} med data`} />
-            <p className="mt-1 text-footnote text-ink-2">Pr. nat, {DAYS} nætter</p>
+            <p className="mt-1 text-footnote text-ink-2">De seneste {DAYS} nætter</p>
           </div>
         </>
       ) : (
@@ -329,7 +334,7 @@ export function CountdownCard({ data, className }: { data: ProgressData; classNa
   const { plan, today } = data;
   if (!next)
     return (
-      <DashCard className={className} title="Næste løb eller mål" icon={FlagCheckered} href="/maal">
+      <DashCard className={className} title="Næste mål" icon={FlagCheckered} href="/maal">
         <Empty>Intet kommende løb eller mål. Opret et under Mål.</Empty>
       </DashCard>
     );
@@ -338,7 +343,7 @@ export function CountdownCard({ data, className }: { data: ProgressData; classNa
   const inPlan = !!plan && weeks.length > 0 && next.date <= addDays(plan.weeks.at(-1)!.startDate, 6);
   const current = weeks.findLastIndex((w) => w.startDate <= today);
   return (
-    <DashCard className={className} title="Næste løb eller mål" icon={FlagCheckered} note={dayLabel(next.date)} href={next.href}>
+    <DashCard className={className} title="Næste mål" icon={FlagCheckered} note={dayLabel(next.date)} href={next.href}>
       <div className="flex items-baseline gap-3">
         <p className="num shrink-0">
           <span className="text-large-title">{next.daysLeft}</span> <span className="text-secondary text-ink-2">{next.daysLeft === 1 ? 'dag' : 'dage'}</span>
@@ -390,15 +395,15 @@ export function CoverageRows({ data, days }: { data: Pick<ProgressData, 'snapsho
 }
 
 /** Det, linjen skal vide om en datakilde (COROS eller Withings). */
-interface SourceState {
-  connection?: { status: 'ingen' | 'aktiv' | 'udløbet'; lastSuccess: string | null; lastError: string | null };
+export interface SourceState {
+  connection?: { status: 'ingen' | 'aktiv' | 'udløbet'; lastSuccess: string | null; lastError: string | null; lastAttempt?: string | null };
   loadError?: string;
   offline: boolean;
   syncing: boolean;
 }
 
 /** Forbindelsens tilstand i én linje, med prik og tekst. */
-export function ConnectionLine({ name = 'COROS', source, today }: { name?: string; source: SourceState; today: string }): ReactNode {
+export function ConnectionLine({ name = 'COROS', source, today, bare = false }: { name?: string; source: SourceState; today: string; /** Navnet står allerede over linjen. */ bare?: boolean }): ReactNode {
   const c = source.connection;
   const [dot, text] = !c
     ? ['border-2 border-ink-3', source.loadError ?? (source.offline ? 'Ingen forbindelse til serveren' : 'Henter …')]
@@ -411,10 +416,11 @@ export function ConnectionLine({ name = 'COROS', source, today }: { name?: strin
           : c.lastSuccess
             ? [c.lastError ? 'bg-status-yellow' : 'bg-status-green', `${name} hentet ${when(c.lastSuccess, today)}`]
             : [c.lastError ? 'bg-status-red' : 'border-2 border-ink-3', c.lastError ? `${name} kunne ikke hentes` : `${name} er forbundet, intet hentet endnu`];
+  const shown = bare && text.startsWith(name) ? text.slice(name.length).replace(/^:? (er )?/, '').replace(/^./, (l) => l.toUpperCase()) : text;
   return (
     <p className="flex items-center gap-2 text-secondary font-medium" aria-live="polite">
       <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${dot}`} />
-      {text}
+      {shown}
     </p>
   );
 }
@@ -424,8 +430,10 @@ export function SourcesCard({ data, coros, withings, slug, className }: { data: 
   const [busy, setBusy] = useState(false);
   const status = coros.connection?.status;
   const hasAny = data.snapshots.some((s) => s.source === 'coros');
+  // Hvad der mangler, i ord; alle dagene står på Datakilder.
+  const gaps = coverage(data.snapshots, data.today, DAYS, DAILY_METRICS).flatMap((c) => (c.count < DAYS ? [`${METRIC_SHORT[c.metricKey]} ${DAYS - c.count}`] : []));
   return (
-    <DashCard className={className} title="Datakilder" icon={PlugsConnected} note={hasAny ? `${DAYS} dage` : undefined} href="/datakilder">
+    <DashCard className={className} title="Datakilder" icon={PlugsConnected} href="/datakilder">
       <ConnectionLine source={coros} today={data.today} />
       {coros.connection?.lastError && status === 'aktiv' && <p className="mt-1 text-footnote text-ink-2">{coros.connection.lastError}</p>}
       {(status === 'ingen' || status === 'udløbet') && (
@@ -453,11 +461,7 @@ export function SourcesCard({ data, coros, withings, slug, className }: { data: 
           <ConnectionLine name="Withings" source={withings} today={data.today} />
         </div>
       )}
-      {hasAny && (
-        <div className="mt-3">
-          <CoverageRows data={data} days={DAYS} />
-        </div>
-      )}
+      {hasAny && <p className="num mt-3 text-footnote text-ink-2">{gaps.length ? `Dage uden data de seneste ${DAYS}: ${gaps.join(', ')}` : `Ingen huller de seneste ${DAYS} dage`}</p>}
     </DashCard>
   );
 }
