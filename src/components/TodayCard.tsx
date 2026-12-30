@@ -1,5 +1,6 @@
 import { CaretDown, Check } from '@phosphor-icons/react';
 import { useState } from 'react';
+import type { CorosActivity } from '../../shared/coros';
 import type { ExerciseHistoryEntry } from '../../shared/history';
 import type { PainAssessment } from '../../shared/pain';
 import type { Plan, Session, Week } from '../../shared/plan.schema';
@@ -19,6 +20,7 @@ import { HeroNumber } from '../ui/HeroNumber';
 import { Card, InsetList } from '../ui/InsetList';
 import { StatusLight } from '../ui/StatusLight';
 import { parseLayout } from '../logic/layout';
+import { watchLine } from './RunLog';
 import { useSessionOpener } from './SessionAction';
 import { aboutMinutes, SessionOverview } from './SessionOverview';
 import { AREA_SHORT, routineSeconds } from '../../shared/yoga';
@@ -47,6 +49,7 @@ export function TodayCard({
   workouts,
   groin,
   last,
+  watchRun,
 }: {
   plan: Plan;
   week: Week;
@@ -56,6 +59,8 @@ export function TodayCard({
   groin: Map<string, PainAssessment>;
   /** Seneste gang pr. øvelse. */
   last: Map<string, ExerciseHistoryEntry>;
+  /** Dagens løb fra uret, når det ikke er logget. */
+  watchRun?: CorosActivity;
 }) {
   const { status, workout, open, busy } = useSessionOpener(session, week, workouts, scheduled.plannedDay);
   const [overview, setOverview] = useState(false);
@@ -76,6 +81,8 @@ export function TodayCard({
     : yoga
       ? [`${yoga.poses.length} stillinger`, yoga.areas.length && `fokus på ${yoga.areas.map((a) => AREA_SHORT[a]).join(', ')}`, sessionDetail(scheduled, session)].filter(Boolean).join(' · ')
       : sessionDetail(scheduled, session);
+
+  const fromWatch = session.kind === 'løb' && (status === 'ikke-lavet' || status === 'i-gang') ? watchRun : undefined;
 
   const first = exercises[0];
   const firstLast = first && lastResult(last.get(first.exercise.id), first.exercise.kind);
@@ -101,6 +108,12 @@ export function TodayCard({
         {detail && <p className="num text-secondary text-ink-2">{detail}</p>}
         {hero && <HeroNumber className="mt-4" label={hero.label} value={hero.value} unit={hero.unit} />}
         {(session.kind === 'løb' || session.kind === 'cardio') && !scheduled.targetKm && <p className="num mt-3 text-body">{session.mainSet}</p>}
+        {fromWatch && (
+          <div className="mt-4 rounded-[10px] bg-surface-2 p-3">
+            <p className="text-footnote text-ink-2">Hentet fra uret</p>
+            <p className="num text-secondary font-semibold">{watchLine(fromWatch)}</p>
+          </div>
+        )}
         <div className="mt-5">
           {status === 'sprunget-over' ? (
             <p className="text-secondary text-ink-2">Sprunget over{workout?.skip_reason && ` · ${workout.skip_reason}`}</p>
@@ -118,7 +131,7 @@ export function TodayCard({
             </>
           ) : (
             <PrimaryButton onClick={() => void open()} disabled={busy || !workouts} className="md:w-auto md:min-w-60">
-              {status === 'i-gang' ? (yoga ? 'Fortsæt rutinen' : 'Fortsæt session') : yoga ? 'Start yoga' : 'Start session'}
+              {fromWatch ? 'Giv smerte og RPE' : status === 'i-gang' ? (yoga ? 'Fortsæt rutinen' : 'Fortsæt session') : yoga ? 'Start yoga' : 'Start session'}
             </PrimaryButton>
           )}
         </div>

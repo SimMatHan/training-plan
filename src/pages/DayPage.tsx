@@ -1,15 +1,18 @@
 import { CaretLeft, CaretRight, Check, Circle } from '@phosphor-icons/react';
 import { Link, useRoute, useSearch } from 'wouter';
-import { activityFor, activityName, type CorosActivity } from '../../shared/coros';
+import { activityFor, activityKind, activityName, type CorosActivity } from '../../shared/coros';
 import { countedSets } from '../../shared/history';
 import { duringScore, morningScore, type PainLight } from '../../shared/pain';
 import type { MobilityRound, Plan } from '../../shared/plan.schema';
 import type { ExerciseNote, SetLog, Workout } from '../../shared/records.schema';
 import { formatDose, formatIntensity, getExercise, resolveStrengthSession, weekForDate } from '../../shared/resolve';
 import { ActivityBreakdown } from '../components/dashboard/ActivityBreakdown';
+import { LogRunButton } from '../components/dashboard/LogRunButton';
 import { SessionAction } from '../components/SessionAction';
 import { useDay, type DayData } from '../data/calendar';
 import { useDayActivities, useThresholdHr } from '../data/coros';
+import { useRunDays } from '../data/runDays';
+import { useSyncState } from '../data/sync';
 import { useWorstLights } from '../data/health';
 import { useMonitors, usePlan } from '../data/plan';
 import { useWeekWorkouts } from '../data/workouts';
@@ -177,7 +180,12 @@ function DayContent({
     seconds > 0 && { label: 'Tid', value: formatDuration(seconds) },
   ].filter((s): s is { label: string; value: string; unit?: string } => !!s);
 
-  const activities = useDayActivities(usePlan().slug, date) ?? [];
+  const { slug } = usePlan();
+  const activities = useDayActivities(slug, date) ?? [];
+  // Kun når loggen er hentet og ikke har et løb den dag; ellers kunne det samme løb komme med to gange.
+  const runDays = useRunDays();
+  const synced = useSyncState().lastSyncAt != null;
+  const canLog = synced && !!runDays && !runDays.has(date);
   const thresholdHr = useThresholdHr();
   const watch = new Map(day.entries.flatMap((e) => (e.workout && e.state === 'lavet' ? [[e.key, activityFor(e.workout, activities)] as const] : [])));
   const unlogged = activities.filter((a) => ![...watch.values()].some((x) => x?.id === a.id));
@@ -223,6 +231,7 @@ function DayContent({
             {['Fra uret, ikke koblet til en træning i loggen', a.durationSec && formatDuration(a.durationSec), a.distanceM && a.distanceM >= 1000 && `${formatDecimal(a.distanceM / 1000)} km`].filter(Boolean).join(' · ')}
           </p>
           <ActivityBreakdown activity={a} thresholdHr={thresholdHr} table />
+          {canLog && activityKind(a.sportType) === 'løb' && a.distanceM && a.durationSec && <LogRunButton slug={slug} activity={a} />}
         </Card>
       ))}
 

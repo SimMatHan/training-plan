@@ -70,6 +70,17 @@ async function startSession(page: Page) {
   await page.waitForURL(/\/session\//);
 }
 
+/** I dag på en løbedag (onsdag i uge 6), med eller uden dagens løb fra uret. */
+async function runDay(page: Page, measured = true) {
+  await page.clock.setFixedTime(new Date(Date.parse(f.NOW) + 2 * 86_400_000 + 9 * 3_600_000));
+  const all = measured ? [f.todaysRun, ...f.corosActivities] : f.corosActivities;
+  await page.route('**/coros/activities*', (r) => {
+    const date = new URL(r.request().url()).searchParams.get('date');
+    return r.fulfill({ json: all.filter((a) => !date || a.date === date) });
+  });
+  await page.goto('/');
+}
+
 async function toFirstExercise(page: Page) {
   await startSession(page);
   await page.getByRole('heading', { name: /Rumænsk dødløft/ }).waitFor();
@@ -537,6 +548,28 @@ const scenarios: Scenario[] = [
   { name: '50e-dag-loeb-splits', coros: 'forbundet', full: true, run: (p) => p.goto(`/dag/${f.corosActivities[0].date}`).then(() => p.getByRole('columnheader', { name: 'Tempo' }).waitFor()) },
   { name: '50f-desktop-i-dag-coros', desktop: true, coros: 'forbundet', goals: true, full: true, run: (p) => p.goto('/').then(() => p.getByText('Hvilepuls').first().waitFor()) },
   { name: '50g-i-dag-tom-uge-login-udloebet', coros: 'udløbet', emptyWeek: true, full: true, run: (p) => p.goto('/').then(() => p.getByRole('button', { name: 'Log ind på COROS' }).waitFor()) },
+  // Dagens løb hentet fra uret (onsdag): på I dag, udfyldt i løbet, og når COROS ikke har det endnu.
+  { name: '50l-i-dag-loeb-fra-uret', coros: 'forbundet', goals: true, run: (p) => runDay(p).then(() => p.getByRole('button', { name: 'Giv smerte og RPE' }).waitFor()) },
+  {
+    name: '50m-loeb-fra-uret',
+    coros: 'forbundet',
+    full: true,
+    run: async (p) => {
+      await runDay(p);
+      await p.getByRole('button', { name: 'Giv smerte og RPE' }).click();
+      await p.getByRole('heading', { name: 'Fra uret' }).waitFor();
+    },
+  },
+  {
+    name: '50n-loeb-mangler-paa-uret',
+    coros: 'forbundet',
+    full: true,
+    run: async (p) => {
+      await runDay(p, false);
+      await p.getByRole('button', { name: 'Start session' }).click();
+      await p.getByRole('button', { name: 'Hent fra uret' }).waitFor();
+    },
+  },
   // Fremgang uden mål (kun km, styrke og en tom vægt), valg af øvelser, forudfyldt mål og km gennem hele planen.
   { name: '60-fremgang-uden-maal', full: true, run: (p) => p.goto('/maal').then(() => p.getByRole('button', { name: 'Vælg øvelser' }).waitFor()) },
   { name: '60b-fremgang-med-maal', goals: true, coros: 'forbundet', full: true, run: (p) => p.goto('/maal').then(() => p.getByRole('button', { name: 'Vælg øvelser' }).waitFor()) },

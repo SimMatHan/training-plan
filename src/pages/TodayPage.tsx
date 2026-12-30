@@ -1,4 +1,5 @@
 import { Check, Circle, CircleHalf, MinusCircle } from '@phosphor-icons/react';
+import { watchRunsFor } from '../../shared/coros';
 import type { ExerciseHistoryEntry } from '../../shared/history';
 import type { Plan, Week } from '../../shared/plan.schema';
 import { getSession, planEndDate, weekForDate } from '../../shared/resolve';
@@ -63,6 +64,8 @@ export function TodayPage() {
   // Med runder (morgen/aften) tages mobiliteten i rundekortene, ikke som en session på hviledage.
   const rounds = !!plan.mobility?.schedule;
   const last = new Map<string, ExerciseHistoryEntry>((overview ?? []).map((o) => [o.exerciseId, o.last]));
+  // Et løb fra uret i dag, der ikke er logget: dagens løb er lavet og mangler kun smerte og RPE.
+  const watchRuns = data ? watchRunsFor({ uuid: '', date: today, distance_km: null, coros_activity_id: null }, data.workouts.filter((w) => w.type === 'løb' && w.finished_at && !w.skipped_at), coros.activities ?? []) : [];
   const accessory = (
     <>
       <SyncBadge quiet />
@@ -146,6 +149,7 @@ export function TodayPage() {
                       workouts={workouts}
                       groin={groin}
                       last={last}
+                      watchRun={watchRuns.length === 1 ? watchRuns[0] : undefined}
                     />
                   ))
                 )}

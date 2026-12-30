@@ -95,6 +95,40 @@ export function matchRuns(
   });
 }
 
+/** Det, uret udfylder i et løb: distance (km med to decimaler), tid og gennemsnitspuls. */
+export type WatchValues = Pick<Workout, 'distance_km' | 'duration_sec' | 'avg_hr'>;
+export const watchValues = (a: Pick<CorosActivity, 'distanceM' | 'durationSec' | 'avgHr'>): WatchValues => ({
+  distance_km: a.distanceM == null ? null : Math.round(a.distanceM / 10) / 100,
+  duration_sec: a.durationSec,
+  avg_hr: a.avgHr,
+});
+
+export const hasWatchValues = (w: WatchValues, a: CorosActivity) => {
+  const v = watchValues(a);
+  return w.distance_km === v.distance_km && w.duration_sec === v.duration_sec && w.avg_hr === v.avg_hr;
+};
+
+type RunRef = Pick<Workout, 'uuid' | 'date' | 'distance_km' | 'coros_activity_id'>;
+
+/**
+ * Løbene fra uret, der kan udfylde et løb i loggen: det koblede, ellers dagens løb, som ikke hører til et andet.
+ * `others` er de øvrige løb i loggen; et af dem kan være logget uden at være koblet endnu og optager da det løb fra uret,
+ * der passer bedst på distancen.
+ */
+export function watchRunsFor(run: RunRef, others: readonly RunRef[], activities: readonly CorosActivity[]): CorosActivity[] {
+  const linked = activities.find((a) => a.workoutUuid === run.uuid || (run.coros_activity_id != null && a.id === run.coros_activity_id));
+  const measured = (a: CorosActivity) => !!a.distanceM && !!a.durationSec;
+  if (linked) return measured(linked) ? [linked] : [];
+  let free = activities.filter((a) => a.date === run.date && activityKind(a.sportType) === 'løb' && measured(a) && !a.workoutUuid);
+  for (const o of others) {
+    if (o.uuid === run.uuid || o.date !== run.date || o.distance_km == null) continue;
+    const off = (a: CorosActivity) => Math.abs(o.distance_km! - a.distanceM! / 1000);
+    const taken = free.filter((a) => (o.coros_activity_id ? a.id === o.coros_activity_id : sameRun(o.distance_km, a.distanceM))).sort((a, b) => off(a) - off(b))[0];
+    free = free.filter((a) => a !== taken);
+  }
+  return free;
+}
+
 // ─── Pulszoner (skøn) ───────────────────────────────────────────────────────
 
 /** Fem zoner i procent af tærskelpulsen (Friels grænser for løb). `from` er zonens nederste grænse. */
