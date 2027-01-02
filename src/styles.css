@@ -33,7 +33,7 @@
   --text-hero--font-weight: 700;
   --text-unit: 20px;
   --text-unit--line-height: 1;
-  --text-unit--font-weight: 600;
+  --text-unit--font-weight: 700;
   --text-headline: 17px;
   --text-headline--line-height: 22px;
   --text-headline--font-weight: 600;
@@ -69,6 +69,7 @@
   --color-ink-3: var(--ink-3);
   --color-separator: var(--separator);
   --color-fill: var(--fill);
+  --color-field: var(--field);
   --color-segment: var(--segment);
   --color-hover: color-mix(in srgb, var(--ink) 3.5%, transparent);
   --color-fill-strong: var(--fill-strong);
@@ -333,6 +334,40 @@
   60% {
     transform: scale(1.08);
   }
+}
+
+/* Fra kort til detalje (src/lib/transition.ts). Et nyt tryk går igennem, mens skiftet kører. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+::view-transition-group(titel) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Titlen skifter størrelse, men strækkes ikke. */
+::view-transition-old(titel),
+::view-transition-new(titel) {
+  width: auto;
+  height: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation-duration: 1ms;
+  }
+}
+
+/* Felter er hvide direkte på siden; på en flade eller et ark er de grå. */
+:root {
+  --field: var(--surface);
+}
+.bg-surface,
+.glass-sheet,
+.glass-hero {
+  --field: var(--fill);
 }
 
 @keyframes sheen {

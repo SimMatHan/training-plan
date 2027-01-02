@@ -12,10 +12,9 @@ export function PlanStatus({ title, picker = false, accessory }: { title: string
     <Screen title={title} accessory={accessory}>
       {picker && <AthletePicker value={slug} />}
       {none && !loading ? (
-        <>
-          <Muted className="mb-4">Ingen plan endnu. Den første plan kommer som et forslag fra Claude, som du godkender på I dag. Indtil da kan du logge løb og anden træning.</Muted>
-          <PlanlessLog />
-        </>
+        <PlanlessLog title="Ingen plan endnu">
+          <p>Den første plan kommer som et forslag fra Claude, som du godkender på I dag. Indtil da kan du logge løb og anden træning.</p>
+        </PlanlessLog>
       ) : loading ? (
         <Muted>Henter planen …</Muted>
       ) : (

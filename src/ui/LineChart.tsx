@@ -77,7 +77,8 @@ export function LineChart({ points, unit, goal, label, selected, onSelect }: { p
           {goal !== undefined && (
             <>
               <line x1={0} x2={W} y1={y(goal)} y2={y(goal)} stroke="var(--ink-2)" strokeWidth={1.5} strokeDasharray="5 4" />
-              <text x={W} y={y(goal) - 6} textAnchor="end" className="num fill-ink-2 text-[12px]">
+              {/* I den side, hvor kurven er længst fra målet. */}
+              <text x={Math.abs(values[0] - goal) >= Math.abs(values.at(-1)! - goal) ? 0 : W} y={y(goal) - 6} textAnchor={Math.abs(values[0] - goal) >= Math.abs(values.at(-1)! - goal) ? 'start' : 'end'} className="num fill-ink-2 text-[12px]">
                 Mål {formatDecimal(goal)}
               </text>
             </>

@@ -171,7 +171,7 @@ function TimelineActions({ readOnly, goals, query, full = false }: { readOnly: b
       )}
       {!readOnly && (
         <>
-          <SmallButton onClick={() => setOpen(true)}>Milepæl</SmallButton>
+          <SmallButton variant={full ? 'glass' : 'secondary'} onClick={() => setOpen(true)}>Milepæl</SmallButton>
           {open && <MilestoneSheet open onClose={() => setOpen(false)} milestone={null} goalUuid={null} defaultDate={todayIso()} goals={goals} />}
         </>
       )}

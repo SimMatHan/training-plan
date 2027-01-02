@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Link } from 'wouter';
 
-type Variant = 'primary' | 'secondary';
+type Variant = 'primary' | 'secondary' | 'glass';
 
 const base =
   'inline-flex items-center justify-center gap-2 select-none transition-[transform,opacity,background-color,filter] duration-100 ease-ios active:scale-[.97] active:opacity-90 disabled:pointer-events-none disabled:opacity-40';
@@ -11,6 +11,8 @@ const look: Record<Variant, string> = {
   primary: 'bg-brand-button text-on-brand hover:brightness-[1.06]',
   // --fill i stedet for --surface-2: ellers forsvinder knappen på den grå baggrund.
   secondary: 'bg-fill text-ink hover:bg-fill-strong',
+  // Direkte på baggrunden ved en titel; aldrig på et kort.
+  glass: 'glass-float text-ink',
 };
 
 /** Stor knap: fuld bredde, 54 px, fuldt rund, tekst 17/600. */
@@ -21,6 +23,9 @@ export const smallButton = (variant: Variant, className = '') => `${base} ${look
 
 /** Rund ikonknap, 44 px: forrige/næste ved en titel. */
 export const roundButton = `${base} ${look.secondary} size-11 shrink-0 rounded-full`;
+
+/** Den samme i glas, direkte på baggrunden. */
+export const glassRound = `${base} ${look.glass} size-11 shrink-0 rounded-full`;
 
 /** Lille rødt tekstlink ("Åbn", "Hele skærmen"). Trykfladen er 44 px høj, uden at linket fylder mere i linjen. */
 export const textLink = 'relative inline-flex shrink-0 items-center text-footnote font-semibold text-brand-ink underline-offset-4 before:absolute before:-inset-x-2 before:-inset-y-3.25 hover:underline';

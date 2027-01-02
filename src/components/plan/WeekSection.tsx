@@ -57,7 +57,7 @@ function PassRow({ entry: e, week, today, light, showDay, onOptions }: { entry: 
         >
           <span aria-hidden="true" className={`h-8 w-[5px] shrink-0 rounded-full ${quiet ? 'opacity-35' : ''}`} style={{ background: color }} />
           <span className="min-w-0 flex-1">
-            <span className={`block text-[17px] hyphens-auto [overflow-wrap:anywhere] leading-[21px] font-medium ${quiet ? 'text-ink-2' : ''}`}>{e.title}</span>
+            <span data-title className={`block text-[17px] hyphens-auto [overflow-wrap:anywhere] leading-[21px] font-medium ${quiet ? 'text-ink-2' : ''}`}>{e.title}</span>
             {(detail || light) && (
               <span className="num flex min-w-0 items-center gap-2 text-[13px] leading-[17px] text-ink-2">
                 {light && <StatusLight light={light} small />}

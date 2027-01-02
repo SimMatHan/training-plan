@@ -250,17 +250,13 @@ function NoPlanYet() {
       <MorningPainCards />
       <ProposalBanner />
       <GoalProposalBanner />
-      <Card className="mb-3">
-        <h2 className="mb-2 text-title">Din første plan</h2>
-        <p className="mb-3 text-body text-ink-2">
-          Appen venter på din første træningsplan. Bed Claude om at lave den i dit claude.ai-projekt. Planen dukker op her som et forslag, som du selv godkender. Indtil da kan du logge løb og anden træning.
-        </p>
-        <p className="text-footnote text-ink-2">
+      <PlanlessLog title="Din første plan">
+        <p>Bed Claude om at lave den i dit claude.ai-projekt. Planen dukker op her som et forslag, som du selv godkender. Indtil da kan du logge løb og anden træning.</p>
+        <p className="text-footnote">
           Forbindelsen til Claude: <span className="num break-all text-ink">{`${location.origin}/mcp/${slug}`}</span> (se Indstillinger → Claude).
         </p>
-        <p className="mt-3 text-footnote text-ink-2">Vil du følge smerte eller bevægelighed? Tilføj det under Indstillinger → Overvågning.</p>
-      </Card>
-      <PlanlessLog />
+        <p className="text-footnote">Vil du følge smerte eller bevægelighed? Tilføj det under Indstillinger → Overvågning.</p>
+      </PlanlessLog>
       <MobilityCards />
     </Screen>
   );

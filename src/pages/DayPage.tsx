@@ -24,7 +24,7 @@ import { parseLayout, orderSlots } from '../logic/layout';
 import { summarizeSets } from '../logic/lastTime';
 import { formatDecimal } from '../logic/numbers';
 import { formatDuration, formatPace } from '../logic/pace';
-import { ButtonLink, roundButton } from '../ui/Button';
+import { ButtonLink, glassRound } from '../ui/Button';
 import { Figure } from '../ui/Figure';
 import { IconTile } from '../ui/IconTile';
 import { backFrom } from '../lib/back';
@@ -119,7 +119,7 @@ export function DayPage() {
   const nav = (
     <div className="flex gap-2">
       {[-1, 1].map((d) => (
-        <Link key={d} href={`/dag/${addDays(date, d)}${query}`} replace aria-label={d < 0 ? 'Dagen før' : 'Dagen efter'} className={roundButton}>
+        <Link key={d} href={`/dag/${addDays(date, d)}${query}`} replace aria-label={d < 0 ? 'Dagen før' : 'Dagen efter'} className={glassRound}>
           {d < 0 ? <CaretLeft size={18} weight="bold" aria-hidden="true" /> : <CaretRight size={18} weight="bold" aria-hidden="true" />}
         </Link>
       ))}

@@ -73,7 +73,7 @@ export function GoalHero({ summary, milestones, today, href }: { summary: GoalSu
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="sr-only">Næste A-mål</p>
-          <h2 className="text-card-title hyphens-auto [overflow-wrap:anywhere]">{goal.title}</h2>
+          <h2 data-title className="text-card-title hyphens-auto [overflow-wrap:anywhere]">{goal.title}</h2>
           <p className="num text-secondary text-ink-2">{formatWithYear(goal.target_date)}</p>
         </div>
         <p className="shrink-0 text-right">

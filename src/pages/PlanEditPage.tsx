@@ -154,14 +154,14 @@ function Editor({
   return (
     <Screen title={`Ret ${session.name}`} subtitle="Ændringerne bliver en ny planversion. Du kan altid rulle tilbage under Indstillinger → Plan." back={back}>
       <div className="mb-4 flex items-center justify-between gap-2 px-1">
-        <SmallButton onClick={() => goWeek(weeks[weekIndex - 1])} disabled={weekIndex <= 0} aria-label="Forrige uge" className="px-3">
+        <SmallButton variant="glass" onClick={() => goWeek(weeks[weekIndex - 1])} disabled={weekIndex <= 0} aria-label="Forrige uge" className="w-11 px-0">
           <CaretLeft size={18} weight="bold" aria-hidden="true" />
         </SmallButton>
         <p className="num text-center text-headline">
           Uge {week}
           {weekStart && <span className="block text-footnote font-normal text-ink-2">fra {formatShort(weekStart)}</span>}
         </p>
-        <SmallButton onClick={() => goWeek(weeks[weekIndex + 1])} disabled={weekIndex >= weeks.length - 1} aria-label="Næste uge" className="px-3">
+        <SmallButton variant="glass" onClick={() => goWeek(weeks[weekIndex + 1])} disabled={weekIndex >= weeks.length - 1} aria-label="Næste uge" className="w-11 px-0">
           <CaretRight size={18} weight="bold" aria-hidden="true" />
         </SmallButton>
       </div>

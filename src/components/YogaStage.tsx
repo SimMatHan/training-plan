@@ -72,9 +72,9 @@ export function YogaStage({ routine, steps, pos, wide, paused }: { routine: Yoga
       <div className="grid h-full grid-cols-[1.1fr_1fr] items-center gap-[4vw] px-[4vw]">
         <div className="flex flex-col items-center">{figure}</div>
         <div className="flex min-w-0 flex-col gap-[2.2vh]">
-          <p className={`font-semibold tracking-wide uppercase ${accent}`} style={{ fontSize: '3.4vh' }}>
+          <p className={`font-semibold ${accent}`} style={{ fontSize: '3.4vh' }}>
             {kicker}
-            {sideNote && <span className="text-ink-2 normal-case">{sideNote}</span>}
+            {sideNote && <span className="text-ink-2">{sideNote}</span>}
           </p>
           <h2 className="leading-[1.05] font-bold" style={{ fontSize: 'min(9vh, 6.5vw)' }}>
             {name}
@@ -115,9 +115,9 @@ export function YogaStage({ routine, steps, pos, wide, paused }: { routine: Yoga
   return (
     <div className="flex flex-col items-center gap-2 text-center">
       {figure}
-      <p className={`text-footnote font-semibold tracking-wide uppercase ${accent}`}>
+      <p className={`text-footnote font-semibold ${accent}`}>
         {kicker}
-        {sideNote && <span className="text-ink-2 normal-case">{sideNote}</span>}
+        {sideNote && <span className="text-ink-2">{sideNote}</span>}
       </p>
       <h2 className="text-[28px] leading-[32px] font-bold">{name}</h2>
       {alias && <p className="-mt-1.5 text-secondary text-ink-2">{alias}</p>}

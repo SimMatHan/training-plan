@@ -1,7 +1,7 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
-/** Fælles udseende for felter: --fill, radius 10, 44 px. */
-export const fieldClass = 'num min-h-11 w-full min-w-0 rounded-field bg-fill px-3 text-body text-ink disabled:opacity-50';
+/** Fælles udseende for felter, 44 px: hvide direkte på siden, grå på et kort eller i et ark (--field i tokens.css). */
+export const fieldClass = 'num min-h-11 w-full min-w-0 rounded-field bg-field px-3 text-body text-ink disabled:opacity-50';
 
 export function TextField({ label, hint, className = '', ...rest }: InputHTMLAttributes<HTMLInputElement> & { label?: ReactNode; hint?: ReactNode }) {
   const id = useId();

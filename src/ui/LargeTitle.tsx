@@ -14,6 +14,7 @@ function BackLink({ back, bare = false }: { back: Back; bare?: boolean }) {
   return (
     <Link
       href={back.href}
+      data-back
       aria-label={`Tilbage til ${back.label}`}
       className={`grid size-11 shrink-0 place-items-center rounded-full text-ink transition-transform duration-100 ease-ios active:scale-[.97] ${bare ? '-ml-2' : 'glass-float'}`}
     >

@@ -7,16 +7,18 @@ import { signedIn } from '../data/session';
 import { api, athleteApi } from '../lib/api';
 import { ownAthlete, setMe, useAuth } from '../lib/auth';
 import { fetchInvite, loginWithPasskey, passkeyError, registerWithInvite } from '../lib/passkeys';
+import { Ambient } from '../ui/Ambient';
 import { PrimaryButton } from '../ui/Button';
 import { TextField } from '../ui/Field';
 import { LargeTitle } from '../ui/LargeTitle';
 import { ErrorText } from '../ui/Screen';
 import { Segmented } from '../ui/Segmented';
 
-/** Login, invitation og splash: hvid flade, appikonet i midten med en blød rød glød, knappen nederst (på computer lige under). */
+/** Login, invitation og splash: appikonet i midten med en blød rød glød, knappen nederst (på computer lige under). */
 function Shell({ title = 'Træningsnav', line, children }: { title?: string; line?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="min-h-dvh bg-surface dark:bg-bg">
+    <div className="min-h-dvh">
+      <Ambient tone="strength" />
       <main className="pt-safe pb-safe mx-auto flex min-h-dvh max-w-sm flex-col px-6 lg:justify-center lg:gap-8">
         <div className="flex flex-1 flex-col items-center lg:flex-none justify-center text-center">
           <img src="/apple-touch-icon.png" width={96} height={96} alt="" className="size-24 rounded-[22px] shadow-glow" />
@@ -167,6 +169,7 @@ export function OnboardingPage({ me }: { me: Me }) {
 
   return (
     <main className="pt-safe mx-auto max-w-sm px-4 pb-12">
+      <Ambient tone="rest" />
       <LargeTitle title="Velkommen" subtitle="Et par ting, før du går i gang." />
       <form onSubmit={submit} className="flex flex-col gap-4">
         <TextField label="Navn" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />

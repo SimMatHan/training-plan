@@ -23,7 +23,7 @@
   /* Den valgte pille i en segmenteret kontrol: skal stå lysere end sit spor i begge temaer. */
   --segment: #ffffff;
   --ink: #1d1d1f;
-  --ink-2: #5c5c62;
+  --ink-2: #55555b;
   --ink-3: #aeaeb2;
   --separator: rgba(60, 60, 67, 0.12);
   /* Fyld til kontroller (felter, sekundære knapper, valg): halvgennemsigtig som iOS' systemFill,

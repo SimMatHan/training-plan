@@ -144,21 +144,21 @@ export function CalendarPage() {
                     href={`/dag/${date}`}
                     aria-label={label}
                     aria-current={isToday ? 'date' : undefined}
-                    className={`flex min-h-[54px] flex-col items-center gap-1 rounded-[10px] pt-1 pb-1.5 transition-colors duration-150 hover:bg-hover active:bg-surface-2 lg:min-h-[104px] lg:items-stretch lg:rounded-none lg:border-t-[0.5px] lg:border-separator lg:p-1.5 ${outside ? 'opacity-40' : ''}`}
+                    className={`flex min-h-[54px] flex-col items-center gap-1 rounded-[10px] pt-1 pb-1.5 transition-colors duration-150 hover:bg-hover active:bg-surface-2 lg:min-h-[104px] lg:items-stretch lg:rounded-none lg:border-t-[0.5px] lg:border-separator lg:p-1.5`}
                   >
                     <span
-                      className={`num grid size-8 place-items-center rounded-full text-body ${isToday ? 'bg-brand font-semibold text-on-brand' : 'text-ink'}`}
+                      className={`num grid size-8 place-items-center rounded-full ${isToday ? 'bg-brand-button text-body font-semibold text-on-brand' : outside ? 'text-secondary text-ink-2' : 'text-body text-ink'}`}
                     >
                       {Number(date.slice(8))}
                     </span>
-                    <span className="flex h-[7px] items-center gap-[3px] lg:hidden">
+                    <span className={`flex h-[7px] items-center gap-[3px] lg:hidden ${outside ? 'opacity-40' : ''}`}>
                       {entries.slice(0, 3).map((e) => (
                         <Dot key={e.key} entry={{ tone: toneOfEntry(e), state: e.state }} />
                       ))}
                       {mobility && entries.length < 3 && <Dot entry={{ tone: 'mobility', state: 'lavet' }} />}
                     </span>
                     {/* Computer: sessionernes navne i stedet for kun prikker. */}
-                    <span className="hidden min-w-0 flex-col gap-0.5 lg:flex">
+                    <span className={`hidden min-w-0 flex-col gap-0.5 lg:flex ${outside ? '**:text-ink-2' : ''}`}>
                       {entries.slice(0, 3).map((e) => (
                         <CellLine key={e.key} entry={{ tone: toneOfEntry(e), state: e.state }} title={e.title} />
                       ))}

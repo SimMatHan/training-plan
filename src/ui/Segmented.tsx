@@ -26,7 +26,7 @@ export function Segmented<T extends string>({
             aria-pressed={selected}
             onClick={() => onChange(o.value)}
             className={`relative min-h-10 flex-1 before:absolute before:-inset-0.5 rounded-full px-3 text-secondary font-semibold whitespace-nowrap transition-[background-color,box-shadow] duration-200 ease-ios ${
-              selected ? 'bg-segment text-ink shadow-pill' : 'text-ink-2 hover:text-ink'
+              selected ? 'bg-segment text-ink shadow-pill' : 'text-ink/75 hover:text-ink'
             }`}
           >
             {o.label}

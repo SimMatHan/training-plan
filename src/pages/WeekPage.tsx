@@ -24,7 +24,7 @@ import { addDays } from '../logic/calendar';
 import { formatDecimal } from '../logic/numbers';
 import { currentWeekNo, planWeeks } from '../logic/weeks';
 import { MeAvatar } from '../ui/Avatar';
-import { ButtonLink, roundButton } from '../ui/Button';
+import { ButtonLink, glassRound } from '../ui/Button';
 import { Card } from '../ui/InsetList';
 import { ErrorText, Muted, Screen } from '../ui/Screen';
 import { WeekCard } from './HistoryPage';
@@ -43,10 +43,10 @@ export function WeekPage() {
 function WeekNav({ plan, index, onStep }: { plan: Plan; index: number; onStep: (d: number) => void }) {
   return (
     <div className="flex gap-2">
-      <button type="button" onClick={() => onStep(-1)} disabled={index === 0} aria-label="Forrige uge" className={roundButton}>
+      <button type="button" onClick={() => onStep(-1)} disabled={index === 0} aria-label="Forrige uge" className={glassRound}>
         <CaretLeft size={18} weight="bold" aria-hidden="true" />
       </button>
-      <button type="button" onClick={() => onStep(1)} disabled={index === plan.weeks.length - 1} aria-label="Næste uge" className={roundButton}>
+      <button type="button" onClick={() => onStep(1)} disabled={index === plan.weeks.length - 1} aria-label="Næste uge" className={glassRound}>
         <CaretRight size={18} weight="bold" aria-hidden="true" />
       </button>
     </div>

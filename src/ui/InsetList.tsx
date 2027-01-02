@@ -65,7 +65,7 @@ export function InsetRow({
 export function RowText({ title, detail, muted = false }: { title: ReactNode; detail?: ReactNode; muted?: boolean }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className={`block text-row ${muted ? 'text-ink-2' : ''}`}>{title}</span>
+      <span data-title className={`block text-row ${muted ? 'text-ink-2' : ''}`}>{title}</span>
       {detail && <span className="num block text-secondary text-ink-2">{detail}</span>}
     </span>
   );
