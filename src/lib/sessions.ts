@@ -8,6 +8,12 @@ export function sessionTitle(session: Session): string {
   return session.name;
 }
 
+/**
+ * Passets side: hvad det går ud på, uden at noget startes. Er det allerede i gang eller lavet, åbner den træningen.
+ * `plannedDay` er planens dag og skelner, når sessionen står flere gange i ugen.
+ */
+export const sessionHref = (sessionId: string, weekNo: number, plannedDay: number) => `/session/${sessionId}?uge=${weekNo}&dag=${plannedDay}`;
+
 const KM = /(×\s*)?(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*(\d+(?:[.,]\d+)?))?\s*km\b(?!\s*\/)/g;
 const toNumber = (s: string) => Number(s.replace(',', '.'));
 

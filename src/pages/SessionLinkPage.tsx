@@ -4,6 +4,7 @@ import { usePlan } from '../data/plan';
 import { statusOf, useWeekWorkouts } from '../data/workouts';
 import { backFrom, withBack } from '../lib/back';
 import { sessionOfWeek } from '../logic/weeks';
+import { MobilitySessionPage } from './MobilitySessionPage';
 import { PlannedSession } from './PlannedSession';
 import { SessionPage } from './SessionPage';
 
@@ -30,13 +31,16 @@ function SessionLink({ sessionId }: { sessionId: string | undefined }) {
   const { status, workout } = pass && workouts ? statusOf(workouts, { week: pass.week, sessionId: pass.session.id, plannedDay: pass.scheduled.day }) : {};
   const started = workout && status !== 'sprunget-over' ? workout.uuid : undefined;
   const back = search.get('tilbage');
+  // Mobiliteten tages pr. dag og har sin egen side, også når den ikke står i ugen.
+  const mobility = !pass && sessionId === 'mobilitet' && !!active?.plan.mobility;
 
   useEffect(() => {
     if (loading && !active) return;
     if (started) navigate(back ? withBack(`/session/${started}`, back) : `/session/${started}`, { replace: true });
-    else if (!pass) navigate(weekNo ? `/uge?uge=${weekNo}` : '/uge', { replace: true });
-  }, [started, pass, weekNo, loading, active, navigate, back]);
+    else if (!pass && !mobility) navigate(weekNo ? `/uge?uge=${weekNo}` : '/uge', { replace: true });
+  }, [started, pass, mobility, weekNo, loading, active, navigate, back]);
 
+  if (active && mobility) return <MobilitySessionPage plan={active.plan} back={backFrom(search, { href: '/', label: 'I dag' })} />;
   if (!active || !pass || !workouts || started) return null;
   return <PlannedSession plan={active.plan} {...pass} workouts={workouts} back={backFrom(search, { href: `/uge?uge=${pass.week.weekNo}`, label: 'Plan' })} />;
 }

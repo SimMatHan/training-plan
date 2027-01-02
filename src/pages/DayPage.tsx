@@ -1,5 +1,5 @@
 import { CaretLeft, CaretRight, Check, Circle } from '@phosphor-icons/react';
-import { Link, useRoute, useSearch } from 'wouter';
+import { Link, useLocation, useRoute, useSearch } from 'wouter';
 import { activityFor, activityKind, activityName, type CorosActivity } from '../../shared/coros';
 import { countedSets } from '../../shared/history';
 import { duringScore, morningScore, type PainLight } from '../../shared/pain';
@@ -17,7 +17,7 @@ import { useWorstLights } from '../data/health';
 import { useMonitors, usePlan, useShownPlan } from '../data/plan';
 import { useWeekWorkouts } from '../data/workouts';
 import { formatShort, todayIso, weekday, WEEKDAYS } from '../lib/dates';
-import { sessionDetail } from '../lib/sessions';
+import { sessionDetail, sessionHref } from '../lib/sessions';
 import { addDays, type DayEntry } from '../logic/calendar';
 import { illustrationFor } from '../logic/illustrations';
 import { parseLayout, orderSlots } from '../logic/layout';
@@ -27,7 +27,7 @@ import { formatDuration, formatPace } from '../logic/pace';
 import { ButtonLink, glassRound } from '../ui/Button';
 import { Figure } from '../ui/Figure';
 import { IconTile } from '../ui/IconTile';
-import { backFrom } from '../lib/back';
+import { backFrom, withBack } from '../lib/back';
 import { Card, InsetList, InsetRow } from '../ui/InsetList';
 import { Muted, Screen } from '../ui/Screen';
 import { StatusLight } from '../ui/StatusLight';
@@ -352,6 +352,10 @@ function EntryCard({
   const mobilityDone = w ? day.mobilityChecks.filter((c) => c.workout_uuid === w.uuid && c.done).length : 0;
   const isRun = w ? w.type === 'løb' || w.type === 'cardio' : session?.kind === 'løb' || session?.kind === 'cardio';
   const pace = w && formatPace(w.duration_sec, w.distance_km);
+  const [path] = useLocation();
+  const search = useSearch();
+  // Passets side viser, hvad der er planlagt, uden at starte noget. En lavet træning åbnes med "Åbn".
+  const pass = (!w || entry.state === 'sprunget-over') && session && entry.weekNo && entry.plannedDay ? withBack(sessionHref(session.id, entry.weekNo, entry.plannedDay), search ? `${path}?${search}` : path) : undefined;
   const canStart = !w && session && week && entry.weekNo === week.weekNo && entry.plannedDay && session.kind !== 'mobilitet';
 
   return (
@@ -359,7 +363,16 @@ function EntryCard({
       <div className="flex items-start gap-3 px-4 pt-4 pb-3">
         <IconTile category={entry.category} />
         <div className="min-w-0 flex-1">
-          <h2 className={`text-headline ${entry.state === 'misset' || entry.state === 'sprunget-over' ? 'text-ink-2' : ''}`}>{entry.title}</h2>
+          <h2 className={`text-headline ${entry.state === 'misset' || entry.state === 'sprunget-over' ? 'text-ink-2' : ''}`}>
+            {pass ? (
+              <Link href={pass} className="relative inline-flex items-center gap-1 before:absolute before:-inset-x-2 before:-inset-y-3">
+                <span data-title>{entry.title}</span>
+                <CaretRight size={14} weight="bold" className="shrink-0 text-ink-3" aria-hidden="true" />
+              </Link>
+            ) : (
+              entry.title
+            )}
+          </h2>
           <p className="num mt-0.5 text-secondary text-ink-2">
             {entry.state === 'lavet' && <Check size={14} weight="bold" className="mr-1 inline align-[-1px] text-status-green" aria-hidden="true" />}
             {status.join(' · ')}

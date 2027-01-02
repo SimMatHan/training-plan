@@ -1,4 +1,4 @@
-import { FlowerLotus, PersonSimpleRun, PersonSimpleTaiChi, Racquet, SoccerBall, TennisBall, Watch, type Icon } from '@phosphor-icons/react';
+import { Bicycle, FlowerLotus, PersonSimpleRun, PersonSimpleTaiChi, Racquet, SoccerBall, TennisBall, Watch, type Icon } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import type { CorosActivity } from '../../shared/coros';
@@ -11,11 +11,9 @@ import { AddActivitySheet } from '../components/AddActivitySheet';
 import { dayName, PainCard } from '../components/dashboard/Dashboard';
 import { WeightSheet } from '../components/GoalBits';
 import { useReminderDays } from '../components/MobilityCards';
-import { MobilityRounds } from '../components/MobilityRounds';
 import { MorningPainCards } from '../components/MorningPainCard';
-import { useSessionOpener } from '../components/SessionAction';
 import { SyncBadge } from '../components/SyncBadge';
-import { mobilityMinutes } from '../components/today/Mobility';
+import { MOBILITY_HREF, mobilityText, useMobility } from '../components/today/Mobility';
 import { logCorosActivity, useCoros } from '../data/coros';
 import { useProgressData } from '../data/goals';
 import { useMobilityTrends } from '../data/health';
@@ -23,25 +21,27 @@ import { useMobilityTests, usePlan } from '../data/plan';
 import { useWeekOverrides } from '../data/schedule';
 import { statusOf, useRecentActivities, useWeekWorkouts } from '../data/workouts';
 import { withBack } from '../lib/back';
-import { todayIso, weekday } from '../lib/dates';
-import { preferPlayer } from '../lib/mobilityView';
-import { sessionTitle } from '../lib/sessions';
+import { todayIso, weekday, WEEKDAYS } from '../lib/dates';
+import { sessionHref, sessionTitle } from '../lib/sessions';
 import { agoText, dayText, lastPain, unloggedRuns } from '../logic/log';
 import { formatDecimal } from '../logic/numbers';
 import { formatDuration } from '../logic/pace';
 import { InsetList, InsetRow } from '../ui/InsetList';
 import { ErrorText, Screen } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
-import type { Plan, Session, Week } from '../../shared/plan.schema';
-import type { Workout } from '../../shared/records.schema';
+import type { Plan, Week } from '../../shared/plan.schema';
 
 const YOGA = 'Yoga';
+const SPINNING = 'Spinning';
+const MOBILITY = 'Mobilitet';
+/** Har deres egen flise. */
+const OWN_TILE = ['Løb', YOGA, SPINNING, MOBILITY];
 const ACTIVITY_ICON: Record<string, Icon> = { Padel: Racquet, Tennis: TennisBall, Fodbold: SoccerBall };
 
 const press = 'transition-transform duration-100 ease-ios active:scale-[.97]';
 
 /**
- * Alt, der kan logges, ét sted: et løb fra uret, der mangler, de fire slags træning og kroppens målinger.
+ * Alt, der kan logges, ét sted: et løb fra uret, der mangler, de fem slags træning og kroppens målinger.
  * Der vises kun det, brugeren har: intet fra uret uden COROS, ingen smerte uden en monitor.
  */
 export function LogPage() {
@@ -120,36 +120,36 @@ function Tile({ look, icon: Glyph, title, detail, onClick, disabled }: { look: s
 
 function Tiles({ plan, week, today }: { plan: Plan | undefined; week: Week | undefined; today: string }) {
   const [sheet, setSheet] = useState<{ preset: string; only: boolean } | null>(null);
-  const [rounds, setRounds] = useState(false);
   const workouts = useWeekWorkouts(week);
   const overrides = useWeekOverrides(week?.weekNo);
   // Den aktivitet, man plejer at lave, står på flisen.
-  const activity = useRecentActivities().find((a) => a !== 'Løb' && a !== YOGA) ?? 'Padel';
+  const activity = useRecentActivities().find((a) => !OWN_TILE.includes(a)) ?? 'Padel';
 
   const sessions = week && plan ? effectiveSessions(week, overrides ?? []).map((s) => ({ ...s, session: getSession(plan, s.sessionId)! })) : [];
   const open = (s: (typeof sessions)[number]) => !!week && !!workouts && ['ikke-lavet', 'i-gang'].includes(statusOf(workouts, { week, sessionId: s.sessionId, plannedDay: s.plannedDay }).status);
   // Dagens planlagte løb skal logges som planens, ikke som et ekstra.
   const run = sessions.find((s) => s.session.kind === 'løb' && s.day === weekday(today) && open(s));
+  // Spinning står ofte på en bestemt dag, men tages, når der er tid: ugens næste, der mangler.
+  const spins = sessions.filter((s) => s.session.kind === 'cardio' && /spinning/i.test(s.session.name) && open(s));
+  const spin = spins.find((s) => s.day >= weekday(today)) ?? spins[0];
+  const planned =
+    sheet?.preset === 'Løb' && run
+      ? { s: run, label: 'Planens løb i dag' }
+      : sheet?.preset === SPINNING && spin
+        ? { s: spin, label: `Planens spinning ${spin.day === weekday(today) ? 'i dag' : WEEKDAYS[spin.day]}` }
+        : undefined;
   const yogas = sessions.filter((s) => s.session.kind === 'mobilitet' && s.session.yoga);
   const yoga = yogas.find((s) => s.day >= weekday(today) && open(s)) ?? yogas.find(open) ?? yogas[0];
   const yogaRoutine = yoga?.session.kind === 'mobilitet' ? yoga.session.yoga : undefined;
   const [, navigate] = useLocation();
-  const pass = (s: (typeof sessions)[number]) => withBack(`/session/${s.sessionId}?uge=${week!.weekNo}&dag=${s.plannedDay}`, '/log');
-
-  const block = plan?.mobility && getSession(plan, 'mobilitet');
-  const minutes = plan && mobilityMinutes(plan);
-  const mobilityText = [plan?.mobility?.schedule?.includes('morgen') ? 'Morgenrunde' : 'Mobilitetsblok', minutes && `${minutes} min`].filter(Boolean).join(', ');
+  const pass = (s: (typeof sessions)[number]) => withBack(sessionHref(s.sessionId, week!.weekNo, s.plannedDay), '/log');
 
   return (
     <div className="grid grid-cols-2 gap-3">
       <Tile look="tile-run" icon={PersonSimpleRun} title="Løb" detail="Distance, tid, RPE" onClick={() => setSheet({ preset: 'Løb', only: true })} />
       <Tile look="tile-activity" icon={ACTIVITY_ICON[activity] ?? SoccerBall} title={activity} detail="Og anden aktivitet" onClick={() => setSheet({ preset: activity, only: false })} />
-      {plan?.mobility &&
-        (block && week ? (
-          <MobilityTile session={block} week={week} workouts={workouts} detail={mobilityText} />
-        ) : plan.mobility.schedule && week ? (
-          <Tile look="tile-mobility" icon={PersonSimpleTaiChi} title="Mobilitet" detail={mobilityText} onClick={() => setRounds(true)} />
-        ) : null)}
+      <Tile look="tile-spinning" icon={Bicycle} title={SPINNING} detail="Tid, puls, RPE" onClick={() => setSheet({ preset: SPINNING, only: true })} />
+      {plan?.mobility ? <MobilityTile plan={plan} /> : <Tile look="tile-mobility" icon={PersonSimpleTaiChi} title={MOBILITY} detail="Tid og note" onClick={() => setSheet({ preset: MOBILITY, only: true })} />}
       <Tile
         look="tile-yoga"
         icon={FlowerLotus}
@@ -159,40 +159,32 @@ function Tiles({ plan, week, today }: { plan: Plan | undefined; week: Week | und
       />
 
       <AddActivitySheet open={!!sheet} onClose={() => setSheet(null)} preset={sheet?.preset} only={sheet?.only}>
-        {sheet?.preset === 'Løb' && run && (
+        {planned && (
           <InsetList className="mb-4 bg-fill!">
-            <InsetRow href={pass(run)}>
+            <InsetRow href={pass(planned.s)}>
               <span className="min-w-0 flex-1">
-                <span className="block text-footnote text-ink-2">Planens løb i dag</span>
-                <span className="block text-row">{sessionTitle(run.session)}</span>
+                <span className="block text-footnote text-ink-2">{planned.label}</span>
+                <span className="block text-row">{sessionTitle(planned.s.session)}</span>
               </span>
             </InsetRow>
           </InsetList>
         )}
       </AddActivitySheet>
-      {plan && (
-        <Sheet open={rounds} onClose={() => setRounds(false)} title="Mobilitet">
-          <MobilityRounds plan={plan} date={today} className="" />
-        </Sheet>
-      )}
     </div>
   );
 }
 
-/** Dagens mobilitet i afspilleren med ét tryk. */
-function MobilityTile({ session, week, workouts, detail }: { session: Session; week: Week; workouts: Workout[] | undefined; detail: string }) {
-  const { status, open, busy } = useSessionOpener(session, week, workouts, undefined, '/log');
+/** Åbner mobilitetens side med øvelserne; er den i gang eller lavet i dag, åbner den træningen. */
+function MobilityTile({ plan }: { plan: Plan }) {
+  const { status } = useMobility(plan, '/log');
+  const [, navigate] = useLocation();
   return (
     <Tile
       look="tile-mobility"
       icon={PersonSimpleTaiChi}
-      title="Mobilitet"
-      detail={status === 'lavet' ? 'Lavet i dag' : status === 'i-gang' ? 'I gang, fortsæt' : detail}
-      disabled={busy || !workouts}
-      onClick={() => {
-        preferPlayer();
-        void open();
-      }}
+      title={MOBILITY}
+      detail={status === 'lavet' ? 'Lavet i dag' : status === 'i-gang' ? 'I gang, fortsæt' : mobilityText(plan)}
+      onClick={() => navigate(withBack(MOBILITY_HREF, '/log'))}
     />
   );
 }

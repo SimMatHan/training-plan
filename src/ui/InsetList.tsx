@@ -27,6 +27,7 @@ export function InsetRow({
   ariaLabel,
   current,
   pressed,
+  expanded,
 }: {
   href?: string;
   onClick?: () => void;
@@ -37,6 +38,8 @@ export function InsetRow({
   current?: boolean;
   /** Rækken er valgt (liste med detaljen ved siden af). */
   pressed?: boolean;
+  /** Rækken folder noget ud under sig. */
+  expanded?: boolean;
 }) {
   const content = (
     <>
@@ -51,7 +54,7 @@ export function InsetRow({
           {content}
         </Link>
       ) : onClick ? (
-        <button type="button" onClick={onClick} aria-label={ariaLabel} aria-pressed={pressed} className={`${rowBase} ${pressable} ${className}`}>
+        <button type="button" onClick={onClick} aria-label={ariaLabel} aria-pressed={pressed} aria-expanded={expanded} className={`${rowBase} ${pressable} ${className}`}>
           {content}
         </button>
       ) : (

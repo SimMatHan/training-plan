@@ -9,7 +9,7 @@ import { skipTimer } from './timer';
 
 const DEVICE_USER = 'traeningsnav.deviceUser';
 /** Valg gemt på enheden (ikke data). Hører til den bruger, der tog dem. */
-const DEVICE_PREFS = ['timer', 'viewAthlete', 'perSide', 'historyTab', 'mobilityView'].map((k) => `traeningsnav.${k}`);
+const DEVICE_PREFS = ['timer', 'viewAthlete', 'perSide', 'historyTab', 'mobilityView', 'exercisesFolded'].map((k) => `traeningsnav.${k}`);
 
 async function clearDevice() {
   skipTimer();

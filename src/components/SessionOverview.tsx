@@ -1,5 +1,5 @@
-import { Check, PencilSimple } from '@phosphor-icons/react';
-import type { ReactNode } from 'react';
+import { CaretDown, Check, PencilSimple } from '@phosphor-icons/react';
+import { useState, type ReactNode } from 'react';
 import { useLocation } from 'wouter';
 import type { Plan, Session } from '../../shared/plan.schema';
 import type { MobilityCheck, SetLog } from '../../shared/records.schema';
@@ -114,6 +114,7 @@ export function SessionOutline({
   bare?: boolean;
 }) {
   const [location] = useLocation();
+  const [mobilityOpen, setMobilityOpen] = useState(false);
   const strength = session.kind === 'styrke' ? resolveStrengthSession(plan, session.id, weekNo) : undefined;
   const slots = orderSlots([...(strength?.slots ?? []), ...extraSlots], layout.order);
   const showMobility = !!plan.mobility && (session.kind === 'mobilitet' || (session.kind === 'styrke' && session.mobility === 'before'));
@@ -161,7 +162,8 @@ export function SessionOutline({
 
       <InsetList inset={84} className="mb-4">
         {showMobility && plan.mobility && (
-          <InsetRow onClick={pick(STEP_MOBILITY)} chevron={false} current={current === STEP_MOBILITY}>
+          // Uden for logningen folder rækken blokkens øvelser ud, så man kan se, hvad den består af.
+          <InsetRow onClick={pick(STEP_MOBILITY) ?? (() => setMobilityOpen((o) => !o))} expanded={onPick ? undefined : mobilityOpen} chevron={false} current={current === STEP_MOBILITY}>
             <span className="grid w-14 shrink-0 place-items-center">
               <IconTile category="mobility" size={40} />
             </span>
@@ -174,8 +176,24 @@ export function SessionOutline({
             </span>
             {now(STEP_MOBILITY)}
             {workoutUuid && <ProgressMark p={mobilityProgress} />}
+            {!onPick && <CaretDown size={18} weight="bold" className={`shrink-0 text-ink-3 transition-transform duration-200 ease-ios ${mobilityOpen ? 'rotate-180' : ''}`} aria-hidden="true" />}
           </InsetRow>
         )}
+        {showMobility &&
+          !onPick &&
+          mobilityOpen &&
+          plan.mobility?.items.map((item) => {
+            const ill = illustrationFor(item.id, item.name);
+            return (
+              <InsetRow key={item.id}>
+                <span className="w-14 shrink-0 rounded-[10px] bg-bg p-0.5">{ill ? <Figure illustration={ill} label="" className="block h-auto w-full" /> : <span className="block aspect-[5/4]" />}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-row">{item.name}</span>
+                  <span className="num block text-secondary text-ink-2">{item.dose}</span>
+                </span>
+              </InsetRow>
+            );
+          })}
 
         {slots.map((slot, si) =>
           slot.exercises.map((ex, ei) => {

@@ -137,6 +137,9 @@
 @utility tile-activity {
   background: var(--tile-activity);
 }
+@utility tile-spinning {
+  background: var(--tile-spinning);
+}
 @utility tile-mobility {
   background: var(--tile-mobility);
 }
