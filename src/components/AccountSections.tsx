@@ -4,6 +4,7 @@ import type { MobilityTest, Monitor, PasskeyInfo, Sharing, UserInfo } from '../.
 import { ruleText, thresholdsOf } from '../../shared/painRules';
 import { usePlan } from '../data/plan';
 import { signOut } from '../data/session';
+import { flushOutbox } from '../data/sync';
 import { api, athleteApi, OfflineError } from '../lib/api';
 import { useMe } from '../lib/auth';
 import { formatWithYear } from '../lib/dates';
@@ -26,8 +27,13 @@ export function AccountSection() {
   const me = useMe();
   const [busy, setBusy] = useState(false);
   async function out() {
-    if (!confirm('Log ud? Data på denne enhed slettes; alt synket ligger sikkert på serveren. Usendte ændringer går tabt.')) return;
+    // Send først det, der venter, så der kun advares om det, der reelt går tabt.
     setBusy(true);
+    const unsent = await flushOutbox();
+    const question = unsent
+      ? `${unsent} ${unsent === 1 ? 'ændring er' : 'ændringer er'} ikke sendt til serveren og går tabt, hvis du logger ud nu. Log ud alligevel?`
+      : 'Log ud? Alt er sendt til serveren. Data på denne enhed slettes.';
+    if (!confirm(question)) return setBusy(false);
     await signOut();
   }
   return (
@@ -38,7 +44,7 @@ export function AccountSection() {
           {me.user.isAdmin && <span className="text-ink-2"> · admin</span>}
         </p>
         <TextButton danger onClick={() => void out()} disabled={busy}>
-          {busy ? 'Logger ud …' : 'Log ud'}
+          {busy ? 'Vent …' : 'Log ud'}
         </TextButton>
       </Card>
     </Group>
@@ -246,7 +252,7 @@ export function MonitoringSection() {
       </ul>
       <form onSubmit={addTest} className="flex flex-col gap-2">
         <div className="flex gap-2">
-          <input value={test.name} maxLength={40} onChange={(e) => setTest({ ...test, name: e.target.value })} placeholder="Fx Knee-to-wall" aria-label="Ny test" className={`${input} min-w-0 flex-1`} />
+          <input value={test.name} maxLength={40} onChange={(e) => setTest({ ...test, name: e.target.value })} placeholder="Fx Ankelbevægelighed" aria-label="Ny test" className={`${input} min-w-0 flex-1`} />
           <input value={test.unit} maxLength={12} onChange={(e) => setTest({ ...test, unit: e.target.value })} aria-label="Enhed" className={`${input} w-20! shrink-0`} />
         </div>
         <Switch label="Højre og venstre måles hver for sig" checked={test.perSide} onChange={(perSide) => setTest({ ...test, perSide })} />
@@ -262,9 +268,11 @@ export function MonitoringSection() {
 export function UsersSection() {
   const [data, setData] = useState<{ users: UserInfo[]; invites: { name: string; isAdmin: boolean; userId: number | null; expiresAt: string }[] }>();
   const [error, setError] = useState<string>();
+  const me = useMe();
   const [name, setName] = useState('');
   const [admin, setAdmin] = useState(false);
-  const [userId, setUserId] = useState<number | null>(null);
+  // En ny bruger, eller et link til en ny passkey til en selv. Andres adgang gendannes kun fra kommandolinjen.
+  const [forMe, setForMe] = useState(false);
   const [link, setLink] = useState<string>();
 
   const load = () => api<typeof data>('/admin/users').then(setData, (e) => setError(errorText(e)));
@@ -276,11 +284,11 @@ export function UsersSection() {
     e.preventDefault();
     setError(undefined);
     try {
-      const res = await api<{ url: string }>('/admin/invites', { method: 'POST', json: { name: name.trim(), isAdmin: admin, userId } });
+      const res = await api<{ url: string }>('/admin/invites', { method: 'POST', json: forMe ? { name: me.user.name, userId: me.user.id } : { name: name.trim(), isAdmin: admin } });
       setLink(res.url);
       setName('');
       setAdmin(false);
-      setUserId(null);
+      setForMe(false);
       void load();
     } catch (err) {
       setError(errorText(err));
@@ -292,32 +300,23 @@ export function UsersSection() {
       <ErrorText error={error} />
       <Subheading className="mt-0">Ny invitation</Subheading>
       <form onSubmit={invite} className="mb-3 flex flex-col gap-2">
-        <Select
-          label="Inviter"
-          value={userId ?? ''}
-          onChange={(e) => {
-            const id = e.target.value ? Number(e.target.value) : null;
-            setUserId(id);
-            const u = data?.users.find((x) => x.id === id);
-            if (u) setName(u.name);
-          }}
-        >
+        <Select label="Inviter" value={forMe ? 'mig' : ''} onChange={(e) => setForMe(e.target.value === 'mig')}>
           <option value="">Ny bruger</option>
-          {data?.users.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name} (ny passkey — gendannelse)
-            </option>
-          ))}
+          <option value="mig">Mig selv (ny passkey)</option>
         </Select>
-        <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Navn, fx Karo" aria-label="Navn" disabled={userId !== null} className={input} />
-        <Switch label="Admin (kan invitere andre)" checked={admin} onChange={setAdmin} />
-        <button type="submit" disabled={!name.trim()} className={button}>
+        {!forMe && (
+          <>
+            <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Navn" aria-label="Navn" className={input} />
+            <Switch label="Admin (kan invitere andre)" checked={admin} onChange={setAdmin} />
+          </>
+        )}
+        <button type="submit" disabled={!forMe && !name.trim()} className={button}>
           Opret invitation
         </button>
       </form>
       {link && (
         <div className="mb-4">
-          <p className="mb-1 text-footnote text-ink-2">Linket gælder i 7 dage og kan bruges én gang. Send det til personen; det åbnes på telefonen.</p>
+          <p className="mb-1 text-footnote text-ink-2">Linket gælder i 7 dage og kan bruges én gang. Det åbner i Safari på telefonen. Efter oprettelsen lægges appen på hjemmeskærmen, og man logger ind dér med Face ID.</p>
           <p className="num rounded-card bg-surface p-4 text-secondary break-all select-all">{link}</p>
           <button type="button" onClick={() => void navigator.clipboard?.writeText(link)} className={`${button} mt-2`}>
             Kopiér link

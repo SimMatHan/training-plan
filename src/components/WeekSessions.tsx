@@ -104,7 +104,7 @@ export function WeekSessions({ plan, week, today = todayIso() }: { plan: Plan; w
                       {notes.join(' · ')}
                       {light && (
                         <span className="mt-0.5 block">
-                          <StatusLight light={light} label="Lysken" />
+                          <StatusLight light={light} />
                         </span>
                       )}
                     </>

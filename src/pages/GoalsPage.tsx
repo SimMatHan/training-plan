@@ -9,7 +9,7 @@ import { dayLabel, GOAL_KIND_LABEL, PRIORITIES } from '../../shared/goals';
 import type { GoalSummary } from '../../shared/progress';
 import { AthletePicker, useViewedAthlete } from '../components/AthletePicker';
 import { CorosAgeLine, GoalProposalBanner, PainFirst, SavedAtLine, StateLabel, valueText } from '../components/GoalBits';
-import { CHARTS, ChartById, ChartCard, chartTitle, hasData, type ChartId } from '../components/GoalCharts';
+import { CHARTS, chartsFor, ChartById, ChartCard, chartTitle, hasData, type ChartId } from '../components/GoalCharts';
 import { GoalDetailView } from '../components/GoalDetailView';
 import { TimelineGrid, TimelineList, timelineRange } from '../components/GoalTimeline';
 import { MilestoneSheet } from '../components/MilestoneSheet';
@@ -350,7 +350,7 @@ export function GoalChartPage() {
           </Card>
           <CorosAgeLine coros={charts.coros} />
           <nav aria-label="Andre grafer" className="flex flex-wrap gap-2">
-            {CHARTS.filter((c) => c.id !== id).map((c) => (
+            {chartsFor(charts).filter((c) => c.id !== id).map((c) => (
               <ButtonLink key={c.id} href={`/maal/graf/${c.id}${who.query}`} small>
                 {c.title}
               </ButtonLink>

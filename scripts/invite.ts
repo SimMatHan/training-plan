@@ -35,7 +35,9 @@ const iso = (ms: number) => new Date(ms).toISOString();
 
 const sql =
   `INSERT INTO invites (token_hash, name, is_admin, user_id, created_by, created_at, expires_at) ` +
-  `VALUES (${q(hash)}, ${q(name)}, ${admin ? 1 : 0}, (SELECT id FROM users WHERE name = ${q(name)} ORDER BY id LIMIT 1), NULL, ` +
+  `VALUES (${q(hash)}, ${q(name)}, ${admin ? 1 : 0}, (SELECT id FROM users WHERE name = ${q(name)} ORDER BY id LIMIT 1), ` +
+  // Som når admin inviterer i appen: den nye bruger bliver spurgt, om admin må være træner (se getSharing).
+  `(SELECT id FROM users WHERE is_admin = 1 ORDER BY id LIMIT 1), ` +
   `${q(iso(now))}, ${q(iso(now + 7 * 86_400_000))});`;
 
 execFileSync('npx', ['wrangler', 'd1', 'execute', 'traeningsnav', local ? '--local' : '--remote', '--command', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
@@ -43,4 +45,4 @@ execFileSync('npx', ['wrangler', 'd1', 'execute', 'traeningsnav', local ? '--loc
 const link = `${url}/invite/${token}`;
 console.log(`\nInvitation til ${name}${admin ? ' (admin)' : ''}, gyldig i 7 dage og kun én gang:\n\n  ${link}\n`);
 if (!url) console.log('Sæt appens adresse foran stien (eller brug --url https://<domæne>).\n');
-console.log('Åbn linket på telefonen i den installerede app (eller Safari) og opret en passkey.');
+console.log('Åbn linket i Safari på telefonen, og opret en passkey. Læg derefter appen på hjemmeskærmen, åbn den, og log ind med Face ID.');

@@ -8,7 +8,7 @@ import { athleteApi, OfflineError } from '../lib/api';
 import { todayIso } from '../lib/dates';
 import { db } from './db';
 import { useCorosOverview, useRemote } from './goals';
-import { usePlan } from './plan';
+import { usePlan, useUsesCoros } from './plan';
 import { runSync } from './sync';
 import { patchWorkout } from './workouts';
 
@@ -21,8 +21,9 @@ let running: Promise<void> | null = null;
 let lastAuto = 0;
 
 export function useCoros(slug: string) {
-  const overview = useCorosOverview(slug);
-  const activities = useRemote<CorosActivity[]>(slug, '/coros/activities');
+  const uses = useUsesCoros();
+  const overview = useCorosOverview(uses ? slug : undefined);
+  const activities = useRemote<CorosActivity[]>(slug, uses ? '/coros/activities' : null);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string>();
   const connection = overview.value?.forbindelse;
@@ -62,7 +63,7 @@ export function useCoros(slug: string) {
     void sync();
   }, [due, sync]);
 
-  return { overview: overview.value, connection, activities: activities.value, offline: overview.offline, loadError: overview.error, syncing, error, sync, reload };
+  return { overview: overview.value, connection, activities: activities.value, offline: overview.offline, uses, loadError: overview.error, syncing, error, sync, reload };
 }
 export type CorosState = ReturnType<typeof useCoros>;
 
@@ -73,7 +74,7 @@ export type CorosState = ReturnType<typeof useCoros>;
 export function useWatchRun(slug: string, workout: Workout) {
   const isRun = workout.type === 'løb';
   const coros = useCoros(slug);
-  const day = useRemote<CorosActivity[]>(slug, isRun ? `/coros/activities?date=${workout.date}` : null);
+  const day = useRemote<CorosActivity[]>(slug, isRun && coros.uses ? `/coros/activities?date=${workout.date}` : null);
   const others = useLiveQuery(async () => (await db.workouts.where('date').equals(workout.date).toArray()).filter((w) => !w.deleted_at && !w.skipped_at && w.type === 'løb'), [workout.date]);
   const runs = isRun && day.value && others ? watchRunsFor(workout, others, day.value) : undefined;
   const { connection, syncing, sync } = coros;

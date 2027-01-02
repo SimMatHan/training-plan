@@ -7,9 +7,9 @@ import { CorosSection } from '../components/CorosSection';
 import { ReminderSection } from '../components/ReminderSection';
 import { PrimaryButton, SecondaryButton, smallButton } from '../ui/Button';
 import { Card, Group, InsetList, InsetRow, RowText, SectionIcon, Subheading } from '../ui/InsetList';
-import { groupProps, SECTIONS } from '../components/settingsSections';
+import { groupProps, SECTIONS, visibleSections } from '../components/settingsSections';
 import { ErrorText, Muted, Screen } from '../ui/Screen';
-import { usePlan } from '../data/plan';
+import { usePlan, useUsesCoros } from '../data/plan';
 import { athleteApi } from '../lib/api';
 import { useMe } from '../lib/auth';
 import { formatWithYear } from '../lib/dates';
@@ -25,6 +25,7 @@ const sourceLabel: Record<PlanVersionMeta['source'], string> = {
 export function SettingsPage() {
   const { slug, active, offline, refresh } = usePlan();
   const me = useMe();
+  const usesCoros = useUsesCoros();
   const [versions, setVersions] = useState<PlanVersionMeta[]>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState<number>();
@@ -137,7 +138,7 @@ export function SettingsPage() {
 
           <CalendarSection />
 
-          <CorosSection />
+          {usesCoros && <CorosSection />}
 
           <ClaudeSection />
 
@@ -198,7 +199,7 @@ function useCurrentSection(ids: string[]): string | undefined {
  * Telefon: gitter øverst. Computer: fast menu ved siden af.
  */
 function Overview({ admin }: { admin: boolean }) {
-  const sections = Object.values(SECTIONS).filter((s) => admin || s.id !== 'brugere');
+  const sections = visibleSections({ admin, coros: useUsesCoros() });
   const current = useCurrentSection(sections.map((s) => s.id));
 
   // /indstillinger#coros (søgningen på computer): spring til sektionen, også når siden allerede er åben.

@@ -29,7 +29,7 @@ export function useProgressData(): ProgressData | undefined {
   const monitors = profile?.monitors ?? [];
   const tests = profile?.mobilityTests ?? [];
   const followed = profile?.followedExercises ?? [];
-  const key = JSON.stringify([active?.meta.version, monitors.map((m) => [m.id, m.active, m.thresholds]), tests.map((t) => t.id), followed]);
+  const key = JSON.stringify([active?.meta.version, monitors.map((m) => [m.id, m.active, m.thresholds]), tests.map((t) => t.id), followed, profile?.usesCoros]);
   return useLiveQuery(
     async () => {
       const [workouts, sets, painScores, measurements, snapshots, goals, milestones, overrides, notes] = await Promise.all([
@@ -59,6 +59,7 @@ export function useProgressData(): ProgressData | undefined {
         overrides: live(overrides).filter((o) => !active?.startedAt || o.updated_at >= active.startedAt),
         notes: live(notes),
         followedExercises: followed,
+        usesCoros: profile?.usesCoros,
       } satisfies ProgressData;
     },
     [today, key],
@@ -78,11 +79,12 @@ export function useRemote<T>(slug: string | undefined, path: string | null): { v
   const key = slug && path ? `remote:${slug}:${path}` : null;
   const load = useCallback(async () => {
     if (!slug || !path || !key) return;
+    const local = db;
     try {
       const value = await athleteApi<T>(slug, path);
       const savedAt = new Date().toISOString();
       setState({ value, savedAt, offline: false });
-      await kvSet(key, { value, savedAt } satisfies Cached<T>);
+      await kvSet(key, { value, savedAt } satisfies Cached<T>, local);
     } catch (e) {
       if (e instanceof OfflineError) setState((s) => ({ ...s, offline: true }));
       else setState((s) => ({ ...s, error: (e as Error).message }));
@@ -156,7 +158,7 @@ export function useTimeline(slug: string, own: boolean, from: string, to: string
   };
 }
 
-export const useCorosOverview = (slug: string) => useRemote<CorosOverview>(slug, '/coros');
+export const useCorosOverview = (slug: string | undefined) => useRemote<CorosOverview>(slug, '/coros');
 
 // ─── Claudes målforslag ─────────────────────────────────────────────────────
 
@@ -169,10 +171,11 @@ export function usePendingGoalProposals(): GoalProposal[] {
   const { slug } = usePlan();
   const [list, setList] = useState<GoalProposal[]>([]);
   const load = useCallback(async () => {
+    const local = db;
     try {
       const fresh = await athleteApi<GoalProposal[]>(slug, '/goal-proposals?status=afventer');
       setList(fresh);
-      await kvSet(PENDING_KEY, fresh);
+      await kvSet(PENDING_KEY, fresh, local);
     } catch (e) {
       if (!(e instanceof OfflineError)) console.warn('Målforslag', e);
     }
@@ -221,7 +224,7 @@ const messages = (r: { success: boolean; error?: { issues: { message: string }[]
 export function draftProblems(g: GoalDraft, processGoals: Pick<Goal, 'status'>[]): string[] {
   const p = messages(GoalRecord.safeParse({ ...PLACEHOLDER, ...g, uuid: g.uuid ?? PLACEHOLDER.uuid }));
   if (g.status === 'aktiv' && g.kind !== 'proces' && g.metric_key === null && !processGoals.some((c) => c.status === 'aktiv'))
-    p.push('Et mål uden tal skal have et procesmål, der viser fremdriften (fx lysken grøn i 85 % af sessionerne)');
+    p.push('Et mål uden tal skal have et procesmål, der viser fremdriften (fx smertefri (grøn) i 85 % af sessionerne)');
   return p;
 }
 

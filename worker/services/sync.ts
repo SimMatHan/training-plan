@@ -54,10 +54,11 @@ export async function pushChanges(
   opts: { trusted?: boolean } = {},
 ) {
   const statements: D1PreparedStatement[] = [];
+  /** Posten bag hver sætning, i samme rækkefølge. */
+  const sent: { table: SyncTable; uuid: string }[] = [];
   const monitorIds = new Set<number>();
   const testIds = new Set<number>();
   const goalRows = { goals: [], goal_milestones: [], metric_snapshots: [] } as Record<(typeof GOAL_TABLES)[number], Record<string, unknown>[]>;
-  let received = 0;
   for (const table of TABLES) {
     const rows = changes[table];
     if (!rows?.length) continue;
@@ -77,14 +78,38 @@ export async function pushChanges(
       if (table === 'mobility_measurements') testIds.add(row.test_id as number);
       if ((GOAL_TABLES as readonly string[]).includes(table)) goalRows[table as (typeof GOAL_TABLES)[number]].push(row);
       statements.push(db.prepare(sql).bind(...cols.map((c) => (serverOwned.includes(c) ? null : toDb(row[c]))), athleteId, now));
-      received++;
+      sent.push({ table, uuid: row.uuid as string });
     }
   }
   await assertOwnIds(db, athleteId, 'monitors', monitorIds, 'monitor');
   await assertOwnIds(db, athleteId, 'mobility_tests', testIds, 'mobilitetstest');
   if (GOAL_TABLES.some((t) => goalRows[t].length)) await checkGoalPush(db, await getAthlete(db, athleteId), goalRows);
-  if (statements.length) await db.batch(statements);
-  return { received, serverTime: now };
+  const results = statements.length ? await db.batch(statements) : [];
+  // En post, der intet ændrede, er enten ældre end serverens (fint) eller har et uuid, der tilhører en anden atlet.
+  // Den sidste meldes tilbage, så appen beholder den i stedet for at tro, at den er gemt.
+  const rejected = await foreignRecords(
+    db,
+    athleteId,
+    sent.filter((_, i) => results[i].meta.changes === 0),
+  );
+  return { received: sent.length - rejected.length, rejected, serverTime: now };
+}
+
+/** De poster, hvis uuid allerede bruges af en anden atlet. D1 tillader 100 parametre pr. kald. */
+async function foreignRecords(db: D1Database, athleteId: number, records: { table: SyncTable; uuid: string }[]) {
+  const foreign: { table: SyncTable; uuid: string }[] = [];
+  for (const table of TABLES) {
+    const uuids = records.filter((r) => r.table === table).map((r) => r.uuid);
+    for (let i = 0; i < uuids.length; i += 90) {
+      const chunk = uuids.slice(i, i + 90);
+      const { results } = await db
+        .prepare(`SELECT uuid FROM ${table} WHERE athlete_id <> ? AND uuid IN (${chunk.map(() => '?').join(', ')})`)
+        .bind(athleteId, ...chunk)
+        .all<{ uuid: string }>();
+      foreign.push(...results.map((r) => ({ table, uuid: r.uuid })));
+    }
+  }
+  return foreign;
 }
 
 /** Hvor langt tilbage cursoren altid holdes, så samtidige skrivninger i samme millisekund ikke tabes. */

@@ -22,7 +22,7 @@ import { SyncBadge } from '../components/SyncBadge';
 import { saveDuringScore, useDuringScores } from '../data/health';
 import { useCoachNotes } from '../data/notes';
 import { db } from '../data/db';
-import { savePlanEdit, useMonitors, usePlan } from '../data/plan';
+import { savePlanEdit, useMonitors, usePlan, useShownPlan } from '../data/plan';
 import { deleteRecord } from '../data/records';
 import { skipTimer, startTimer, useTimer } from '../data/timer';
 import { finishWorkout, patchWorkout, setMobilityCheck, setRoundCheck, upsertSet, useRoundChecks, useWorkout, useWorkoutLogs } from '../data/workouts';
@@ -78,7 +78,8 @@ export function SessionPage() {
   const [mobilityView, setMobilityView] = useMobilityView();
   useWakeLock(true);
 
-  const plan = active?.plan;
+  // Uden en plan (en ny atlet) kan løb og cardio stadig logges.
+  const plan = useShownPlan();
   const session = plan && workout?.planned_session_id ? getSession(plan, workout.planned_session_id) : undefined;
   const strength = plan && session?.kind === 'styrke' && workout?.week_no ? resolveStrengthSession(plan, session.id, workout.week_no) : undefined;
   const showMobility = !!plan?.mobility && (session?.kind === 'mobilitet' || (session?.kind === 'styrke' && session.mobility === 'before'));
@@ -126,7 +127,7 @@ export function SessionPage() {
     setFollow(undefined);
   }, [follow, workout?.layout]);
 
-  if (workout === undefined || logs === undefined || !active || !plan) return <main className="pt-safe p-4 text-ink-2">Henter …</main>;
+  if (workout === undefined || logs === undefined || !plan) return <main className="pt-safe p-4 text-ink-2">Henter …</main>;
   if (workout === null || workout.deleted_at)
     return (
       <main className="pt-safe p-4">
@@ -275,7 +276,7 @@ export function SessionPage() {
       <p className="mb-4 px-1 text-footnote text-ink-2">
         {name}
         {workout.week_no && ` · uge ${workout.week_no}`} · {formatLong(workout.date)}
-        {!session && workout.activity && ' · uden for planen'}
+        {!session && active && workout.activity && ' · uden for planen'}
         {workout.finished_at && ' · afsluttet'}
       </p>
 
@@ -347,7 +348,7 @@ export function SessionPage() {
       {!stepped && (session?.kind === 'løb' || session?.kind === 'cardio') && (
         <RunLog workout={workout} session={session} scheduled={scheduledOf(plan.weeks.find((w) => w.weekNo === workout.week_no), session.id, workout.planned_day)} />
       )}
-      {!stepped && !session && workout.activity && <RunLog workout={workout} />}
+      {!stepped && !session && (workout.activity || workout.type === 'løb') && <RunLog workout={workout} />}
 
       {!listing && (
         <FinishSection

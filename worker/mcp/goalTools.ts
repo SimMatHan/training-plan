@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import { dayLabel, MILESTONE_EMOJI, type Goal, type GoalMilestone } from '../../shared/goals';
 import { GoalOp, GoalProposalInput, MAX_COROS_BYTES, MAX_COROS_ROWS, MAX_GOAL_OPS, MAX_GOAL_OPS_BYTES, MetricKey } from '../../shared/goals.schema';
-import { formatMetric, METRICS, SOURCE_LABEL, STALE_AFTER_DAYS, type PointSource } from '../../shared/metrics';
+import { formatMetric, metricsForAthlete, SOURCE_LABEL, STALE_AFTER_DAYS, type PointSource } from '../../shared/metrics';
 import { IsoDate } from '../../shared/plan.schema';
 import { addDays, goalDetail, goalOverview, type GoalProgress, type GoalSummary, type PainNow, type ProgressData } from '../../shared/progress';
 import { listMobilityTests, listMonitors } from '../services/athletes';
@@ -20,7 +20,7 @@ const tool = <S extends z.ZodObject>(def: ToolDef<S>) => def as unknown as ToolD
 
 const kilde = (s: PointSource) => SOURCE_LABEL[s];
 
-/** "Venstre lyske gul siden 18. dec — fremdrift kommer efter". */
+/** "Højre knæ gul siden 18. dec — fremdrift kommer efter". */
 export const painText = (p: PainNow) => `${p.label} ${p.light} siden ${dayLabel(p.since, false)} — fremdrift kommer efter`;
 
 const msOut = (m: GoalMilestone) => ({
@@ -75,7 +75,7 @@ function processOut(data: ProgressData, goal: Goal) {
 }
 
 const corosOut = (c: ReturnType<typeof goalOverview>['coros']) =>
-  c ? { dato: c.date, dageGammel: c.ageDays, ...(c.stale && { besked: `Nyeste COROS-måling er ${c.ageDays} dage gammel (over ${STALE_AFTER_DAYS})` }) } : 'ingen målinger fra COROS endnu';
+  c === undefined ? undefined : c ? { dato: c.date, dageGammel: c.ageDays, ...(c.stale && { besked: `Nyeste COROS-måling er ${c.ageDays} dage gammel (over ${STALE_AFTER_DAYS})` }) } : 'ingen målinger fra COROS endnu';
 
 const MetricKeyIn = MetricKey.describe('Nøgle fra list_metrikker, fx "vo2max", "km_uge" eller "e1rm:hip-thrust"');
 
@@ -123,7 +123,7 @@ export const GOAL_TOOLS: ToolDef[] = [
       const today = todayInCopenhagen(now);
       const data = await loadProgressData(db, athlete.id, today);
       const uuid = maalId ?? goalOverview(data).next?.goal.uuid;
-      if (!uuid) throw new NotFoundError('Der er intet aktivt A-mål. Angiv maalId fra hent_maal');
+      if (!uuid) return { maal: 'Intet aktivt A-mål. Angiv maalId fra hent_maal, eller spørg atleten og foreslå et mål med foreslaa_maal' };
       const d = goalDetail(data, uuid);
       if (!d) throw new NotFoundError('Målet findes ikke. Brug hent_maal');
       const key = d.goal.metric_key;
@@ -160,7 +160,7 @@ export const GOAL_TOOLS: ToolDef[] = [
     name: 'hent_metrik',
     title: 'Tidsserie for en metrik',
     description:
-      'Tidsserien for én metrik fra list_metrikker, gemt (COROS, Withings eller manuel) eller beregnet af Træningsnav, med kilde pr. punkt. ' +
+      'Tidsserien for én metrik fra list_metrikker, gemt (ur, vægt eller indtastet) eller beregnet af Træningsnav, med kilde pr. punkt. ' +
       'Har to kilder forskellige værdier samme dag, vises begge og står i "uenighed" (for kropsvægt bruges den manuelle). ' +
       'For tærskelpuls kommer profilens tærskelpuls med, så en forskel kan ses. Standard: de seneste 26 uger.',
     input: z.object({
@@ -189,7 +189,7 @@ export const GOAL_TOOLS: ToolDef[] = [
     name: 'list_metrikker',
     title: 'Metrikker',
     description:
-      'Alt mål og grafer kan bygge på: nøgle, navn, enhed, hvilken vej der er bedre, om den gemmes (kan skrives med gem_coros_data eller manuelt) ' +
+      'Alt mål og grafer kan bygge på: nøgle, navn, enhed, hvilken vej der er bedre, om den gemmes (målt: ur, vægt eller indtastet) ' +
       'eller beregnes af Træningsnav (gemmes aldrig), og hvilke måltyper den passer til. Metrikker med parameter skrives "nøgle:parameter", ' +
       'fx "e1rm:<exerciseId>", "smerte_groen_andel:<monitorId>" og "mobilitet_diff:<testId>"; gyldige parametre står i svaret.',
     input: z.object({}),
@@ -197,7 +197,7 @@ export const GOAL_TOOLS: ToolDef[] = [
     async run({ db, athlete }) {
       const [active, monitors, tests] = await Promise.all([findActivePlan(db, athlete.id), listMonitors(db, athlete.id), listMobilityTests(db, athlete.id)]);
       return {
-        metrikker: METRICS.map((m) => ({
+        metrikker: metricsForAthlete(athlete.uses_coros === 1).map((m) => ({
           nøgle: m.param ? `${m.key}:<${{ exercise: 'exerciseId', mobilityTest: 'testId', monitor: 'monitorId' }[m.param]}>` : m.key,
           navn: m.name,
           enhed: m.unit || 'testens enhed',
@@ -225,12 +225,12 @@ export const GOAL_TOOLS: ToolDef[] = [
       'Et mål har dato, prioritet A/B/C og et kriterium (metricKey + maal + retning); retning udledes af metrikken, undtagen for neutrale (kropsvægt, ' +
       'tærskelpuls), hvor den skal angives. Tider er sekunder (1:45:00 = 6300). Et styrkemål er bundet til én øvelse i den aktive plan (exerciseId). ' +
       'Et mål uden tal skal have et procesmål i samme forslag (type proces, parentRef), fx smerte_groen_andel:<monitorId> ≥ 0,85. ' +
-      'Et løbsmål bør have en milepæl af typen løb på løbsdagen (den faktiske tid kommer fra løbet med COROS-aktivitet den dag). ' +
+      'Et løbsmål bør have en milepæl af typen løb på løbsdagen (den faktiske tid kommer fra det loggede løb den dag). ' +
       'Blokeringer (fx ferie) er milepæle uden mål med dato og slutdato. Mål oprettet i forslaget kan refereres med ref/goalRef/parentRef. ' +
       'Rører forslaget et mål, der er ændret, før det godkendes, bliver det forældet. Gæt aldrig mål, tider eller datoer: spørg atleten. ' +
       `Højst ${MAX_GOAL_OPS} operationer og ${MAX_GOAL_OPS_BYTES / 1000} KB.`,
     input: z.object({
-      summary: GoalProposalInput.shape.summary.describe('Kort titel, fx "Prag halvmaraton som A-mål"'),
+      summary: GoalProposalInput.shape.summary.describe('Kort titel, fx "10 km under 50 min som A-mål"'),
       rationale: GoalProposalInput.shape.rationale.describe('Hvorfor, ud fra det atleten har sagt og data'),
       ops: z.array(GoalOp).min(1).max(MAX_GOAL_OPS),
     }),
@@ -263,6 +263,7 @@ export const GOAL_TOOLS: ToolDef[] = [
     }),
     readOnly: false,
     ownerOnly: true,
+    claudeCorosOnly: true,
     async run({ db, now, athlete }: ToolContext, input) {
       const r = await saveCorosData(db, athlete, input, todayInCopenhagen(now), now.toISOString());
       return { nye: r.nye, opdaterede: r.opdaterede, uaendrede: r.uaendrede, afviste: r.afviste, senest: r.senest };

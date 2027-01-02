@@ -135,6 +135,10 @@ export async function kvGet<T>(key: string): Promise<T | undefined> {
   return (await db.kv.get(key))?.value as T | undefined;
 }
 
-export async function kvSet(key: string, value: unknown): Promise<void> {
-  await db.kv.put({ key, value });
+/**
+ * Gemmer en værdi. Et svar fra serveren gemmes med databasen fra før kaldet som `local`: er brugeren skiftet imens,
+ * kasseres det, så det ikke lander hos den nye bruger.
+ */
+export async function kvSet(key: string, value: unknown, local: LocalDb = db): Promise<void> {
+  if (db === local) await local.kv.put({ key, value });
 }

@@ -5,5 +5,7 @@
     "lib": ["ES2023"],
     "types": ["node", "@cloudflare/workers-types"]
   },
-  "include": ["plan", "scripts", "test", "shared", "worker", "vite.config.ts", "vitest.config.ts"]
+  "include": ["plan", "scripts", "test", "shared", "worker", "vite.config.ts", "vitest.config.ts"],
+  // Bruger både browserens og Worker'ens typer, som ikke kan blandes. Køres af Vitest, men typetjekkes ikke.
+  "exclude": ["test/device.test.ts"]
 }

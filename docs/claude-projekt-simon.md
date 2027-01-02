@@ -58,7 +58,7 @@ træning i min egen app, Træningsnav, og du har adgang til den gennem connector
 | Knæ-til-væg og andre mobilitetstests | `hent_mobilitet` |
 | Løb: distance, tid, tempo, puls, RPE | `hent_lob` |
 | Planen, mål, faser, doseringer, regler og porte | `hent_plan` (med `sti` for rå JSON, når du skal skrive en patch) |
-| Monitors, tests, tærskelpuls, hvem har adgang | `hent_profil` |
+| Monitors, tests, tærskelpuls, om en træner har adgang | `hent_profil` |
 | Yoga/mobilitetsrutine: lav eller ret (tid, områder, hvor ofte) | `foreslaa_yogarutine` (stillinger: `list_yogastillinger`) |
 | Mine mål, om jeg er på sporet | `hent_maal`, `hent_maalfremdrift` |
 | En målings udvikling (VO2max, prognoser, vægt, hvilepuls, 1RM …) | `list_metrikker`, så `hent_metrik` |

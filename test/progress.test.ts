@@ -270,6 +270,18 @@ describe('løbsmål', () => {
     expect(goalProgress(d, g).raceResult).toEqual({ date: '2026-12-13', durationSec: 6290, distanceKm: 21.2 });
     expect(metricSeries(d, 'loebstid_sek', { goal: g.uuid }).points.map((p) => p.value)).toEqual([6290]);
   });
+
+  it('uden COROS er løbstiden dagens længste loggede løb, ikke opvarmningen', () => {
+    const g = goal({ target_date: '2026-12-13' });
+    const ms: GoalMilestone = { ...base, uuid: id(), goal_uuid: g.uuid, date: '2026-12-13', end_date: null, kind: 'løb', title: 'Løbet', criteria: null, outcome: null, decided_at: null, source: 'app' };
+    const workouts = [run('2026-12-13', 1.5, { duration_sec: 600 }), run('2026-12-13', 10, { duration_sec: 3100 })];
+    const d = data({ goals: [g], milestones: [ms], workouts, usesCoros: false });
+    expect(goalProgress(d, g).raceResult).toEqual({ date: '2026-12-13', durationSec: 3100, distanceKm: 10 });
+    expect(metricSeries(d, 'loebstid_sek', { goal: g.uuid }).points).toMatchObject([{ value: 3100, source: 'traeningsnav' }]);
+    expect(goalOverview(d).coros).toBeUndefined();
+    // Med et ur tæller kun løbet fra uret, som før.
+    expect(goalProgress({ ...d, usesCoros: true }, g).raceResult).toBeNull();
+  });
 });
 
 describe('smerte først', () => {

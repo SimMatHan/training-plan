@@ -7,7 +7,7 @@ import { createMcpHandler } from 'agents/mcp/server';
 import type { z } from 'zod';
 import type { Env } from '../env';
 import { getAthleteBySlug, getRole } from '../services/athletes';
-import { callTool, serverInfo, TOOLS, type ToolContext } from './tools';
+import { callTool, serverInfo, visibleTools, type ToolContext, type ToolDef } from './tools';
 
 /** Det OAuth-grant'en bærer (sat på /authorize). */
 export interface McpProps {
@@ -34,10 +34,10 @@ function advertised(schema: z.ZodObject) {
   };
 }
 
-export function buildMcpServer(ctx: Omit<ToolContext, 'now'>): McpServer {
+export function buildMcpServer(ctx: Omit<ToolContext, 'now'>, tools: ToolDef[]): McpServer {
   const info = serverInfo(ctx.athlete, ctx.role);
   const server = new McpServer({ name: info.name, title: info.name, version: '2.0.0' }, { instructions: info.instructions });
-  for (const t of TOOLS) {
+  for (const t of tools) {
     server.registerTool(
       t.name,
       {
@@ -71,12 +71,14 @@ export const mcpApiHandler = {
     const athlete = await getAthleteBySlug(env.DB, slug);
     if (!athlete || athlete.id !== props.athleteId) return deny(403, 'Tokenet gælder ikke denne atlet');
     const role = await getRole(env.DB, props.userId, athlete.id);
-    if (!role) return deny(403, 'Adgangen til atleten er trukket tilbage');
+    // Som i appen: ingen adgang ser ud, som om atleten ikke findes.
+    if (!role) return deny(404, 'Ikke fundet');
+    const tools = await visibleTools(env.DB, athlete);
 
     // Browser-Origins: claude.ai og vores eget domæne (plus localhost til MCP Inspector).
     // Kald uden Origin (claude.ai's servere) er altid gyldige; tokenet er den egentlige adgangskontrol.
     const allowedOriginHostnames = ['claude.ai', 'claude.com', 'localhost', '127.0.0.1', new URL(request.url).hostname];
-    return createMcpHandler(() => buildMcpServer({ db: env.DB, athlete, userId: props.userId, role }), {
+    return createMcpHandler(() => buildMcpServer({ db: env.DB, athlete, userId: props.userId, role }, tools), {
       route: `/mcp/${slug}`,
       allowedOriginHostnames,
       corsOptions: false,

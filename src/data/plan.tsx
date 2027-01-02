@@ -6,7 +6,7 @@ import type { Profile } from '../../shared/athletes';
 import type { Plan } from '../../shared/plan.schema';
 import type { PlanVersionMeta } from '../../shared/records.schema';
 import { athleteApi, OfflineError } from '../lib/api';
-import { kvGet, kvSet } from './db';
+import { db, kvGet, kvSet } from './db';
 
 export interface ActivePlan {
   meta: PlanVersionMeta;
@@ -29,6 +29,12 @@ interface PlanState {
   refresh: () => Promise<void>;
 }
 
+/**
+ * Står i stedet for planen hos en atlet, der ikke har en endnu, så dage, kalender og logning virker. Kun til visning:
+ * den er tom og opfylder ikke PlanSchema.
+ */
+export const NO_PLAN: Plan = { schemaVersion: 1, title: '', startDate: '', readingNotes: [], exercises: [], sessions: [], weeks: [], runNotes: [], goals: [] };
+
 const PlanContext = createContext<PlanState | null>(null);
 const PLAN_KEY = 'activePlan';
 const PROFILE_KEY = 'profile';
@@ -42,15 +48,18 @@ export function PlanProvider({ slug, children }: { slug: string; children: React
   const [error, setError] = useState<string>();
 
   const refresh = useCallback(async () => {
+    // Skifter brugeren, mens kaldet er undervejs, må svaret ikke gemmes i den nye brugers database.
+    const local = db;
     try {
       const [fresh, prof] = await Promise.all([athleteApi<ActivePlan | null>(slug, '/plan/active'), athleteApi<Profile>(slug, '/profile')]);
+      if (db !== local) return;
       setActive(fresh ?? undefined);
       setNone(!fresh);
       setProfile(prof);
       setOffline(false);
       setError(undefined);
-      await kvSet(PLAN_KEY, fresh);
-      await kvSet(PROFILE_KEY, prof);
+      await kvSet(PLAN_KEY, fresh, local);
+      await kvSet(PROFILE_KEY, prof, local);
     } catch (e) {
       if (e instanceof OfflineError) setOffline(true);
       else setError((e as Error).message);
@@ -88,7 +97,13 @@ export function usePlan(): PlanState {
   return ctx;
 }
 
-/** Aktive monitors (fx "Venstre lyske") for egen atlet, i visningsrækkefølge. */
+/** Planen til visning: den aktive, NO_PLAN når der ingen er endnu, og undefined mens den hentes. */
+export function useShownPlan(): Plan | undefined {
+  const { active, none } = usePlan();
+  return active?.plan ?? (none ? NO_PLAN : undefined);
+}
+
+/** Aktive monitors (fx "Højre knæ") for egen atlet, i visningsrækkefølge. */
 export function useMonitors() {
   return (usePlan().profile?.monitors ?? []).filter((m) => m.active);
 }
@@ -96,6 +111,12 @@ export function useMonitors() {
 /** Aktive mobilitetstests for egen atlet. */
 export function useMobilityTests() {
   return (usePlan().profile?.mobilityTests ?? []).filter((t) => t.active);
+}
+
+/** Bruger atleten COROS? Ellers vises intet om COROS i appen. En profil gemt før feltet fandtes, tæller som ja. */
+export function useUsesCoros(): boolean {
+  const { profile } = usePlan();
+  return !!profile && profile.usesCoros !== false;
 }
 
 /** Gemmer en redigeret plan som ny aktiv version (kun egen atlet, kræver net). */

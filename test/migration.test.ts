@@ -3,7 +3,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import planJson from '../plan/plan.v1.json';
-import { applyPending, compareSnapshots, snapshotAfter, snapshotBefore } from '../scripts/verify-migration';
+import { applyPending, compareFull, compareSnapshots, snapshotAfter, snapshotBefore, snapshotFull } from '../scripts/verify-migration';
 import { createTestD1, migrationFiles } from './d1';
 import { getActivePlan } from '../worker/services/plan';
 import { pullChanges } from '../worker/services/sync';
@@ -59,7 +59,7 @@ describe('fase 5-migrationen', () => {
     // Med den gældende regel (shared/painRules.ts): 1/2 er grøn, og en manglende morgenscore afventer.
     expect(Object.values(before.lights).map((l) => l.split('/')[2])).toEqual(['grøn', 'gul', 'grøn', 'afventer']);
     // 0006 og de senere migrationer (kun tilføjelser) ændrer ingen eksisterende data.
-    expect(applyPending(db)).toEqual(['0006_atleter.sql', '0008_planformat.sql', '0009_mobilitetsrunder.sql', '0010_traeningslayout.sql', '0011_cast.sql', '0012_oevelsesvalg.sql', '0013_paamindelser.sql', '0014_smertegraenser.sql', '0015_maal.sql', '0016_coros.sql', '0017_foelg_oevelser.sql', '0018_flere_paamindelser.sql', '0019_withings.sql']);
+    expect(applyPending(db)).toEqual(['0006_atleter.sql', '0008_planformat.sql', '0009_mobilitetsrunder.sql', '0010_traeningslayout.sql', '0011_cast.sql', '0012_oevelsesvalg.sql', '0013_paamindelser.sql', '0014_smertegraenser.sql', '0015_maal.sql', '0016_coros.sql', '0017_foelg_oevelser.sql', '0018_flere_paamindelser.sql', '0019_withings.sql', '0020_claude_coros.sql']);
     const after = await snapshotAfter(db, TODAY);
     expect(compareSnapshots(before, after)).toEqual([]);
 
@@ -96,5 +96,48 @@ describe('fase 5-migrationen', () => {
     applyPending(db);
     db.exec(`UPDATE pain_scores SET score = 9 WHERE uuid = '${u(1)}'`);
     expect(compareSnapshots(before, await snapshotAfter(db, TODAY))).toContainEqual(`trafiklys for træning ${u(1)}: 2/0/grøn før, 9/0/rød efter`);
+  });
+});
+
+describe('0020_claude_coros', () => {
+  /** Som produktionen før 0020: Simon med logs og COROS-målinger, og en atlet uden. */
+  async function before0020() {
+    const db = productionBefore();
+    const applied = new Set((db.prepare('SELECT name FROM d1_migrations').all() as { name: string }[]).map((r) => r.name));
+    for (const m of migrationFiles().filter((x) => x.name < '0020' && !applied.has(x.name))) {
+      db.exec(m.sql);
+      db.prepare('INSERT INTO d1_migrations (name, applied_at) VALUES (?, ?)').run(m.name, T);
+    }
+    db.prepare("INSERT INTO metric_snapshots (uuid, athlete_id, date, metric_key, value, unit, source, created_at, updated_at, server_updated_at) VALUES (?, 1, '2026-10-05', 'vo2max', 51, 'ml/kg/min', 'coros', ?, ?, ?)").run(u(50), T, T, T);
+    db.prepare("INSERT INTO athletes (slug, name, created_at) VALUES ('karo', 'Karo', ?)").run(T);
+    return db;
+  }
+
+  it('ændrer ingen rækker, trafiklys eller planversioner, og kun Simon har COROS slået til', async () => {
+    const db = await before0020();
+    const before = await snapshotFull(db, TODAY);
+    expect(before.tables.workouts.rows).toHaveLength(7);
+    expect(before.tables.plan_versions.rows).toHaveLength(2);
+    expect(Object.values(before.lights).map((l) => l.split('/')[2])).toEqual(['grøn', 'gul', 'grøn', 'afventer']);
+    expect(applyPending(db)).toEqual(['0020_claude_coros.sql']);
+    expect(compareFull(before, await snapshotFull(db, TODAY, before))).toEqual([]);
+    expect(db.prepare('SELECT slug, claude_coros FROM athletes ORDER BY id').all().map((r) => ({ ...r }))).toEqual([
+      { slug: 'simon', claude_coros: 1 },
+      { slug: 'karo', claude_coros: 0 },
+    ]);
+  });
+
+  it('sammenligningen opdager en ændret, slettet og omfarvet række', async () => {
+    const db = await before0020();
+    const before = await snapshotFull(db, TODAY);
+    applyPending(db);
+    db.exec(`UPDATE pain_scores SET score = 9 WHERE uuid = '${u(1)}'; DELETE FROM set_logs`);
+    const problems = compareFull(before, await snapshotFull(db, TODAY, before));
+    for (const p of [
+      'pain_scores: 1 rækker er ændret',
+      'set_logs: 1 rækker før, 0 efter',
+      `trafiklys simon/Venstre lyske/${u(1)}: 2/0/grøn før, 9/0/rød efter`,
+    ])
+      expect(problems).toContain(p);
   });
 });

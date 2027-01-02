@@ -101,6 +101,8 @@ export async function exportAll(db: D1Database, athleteId: number) {
     .prepare('SELECT id, name, unit, per_side, active, instructions FROM mobility_tests WHERE athlete_id = ? ORDER BY id')
     .bind(athleteId)
     .all<Row>();
+  const { results: goalProposals } = await db.prepare('SELECT * FROM goal_proposals WHERE athlete_id = ? ORDER BY created_at').bind(athleteId).all<Row>();
+  const { results: activities } = await db.prepare('SELECT * FROM coros_activities WHERE athlete_id = ? ORDER BY date').bind(athleteId).all<Row>();
   const tables: Partial<Record<SyncTable, unknown[]>> = {};
   for (const table of Object.keys(SyncTables) as SyncTable[]) tables[table] = await readTable(db, athleteId, table);
   return {
@@ -117,5 +119,12 @@ export async function exportAll(db: D1Database, athleteId: number) {
       patch: patch_json ? JSON.parse(patch_json as string) : null,
       payload: payload_json ? JSON.parse(payload_json as string) : null,
     })),
+    goalProposals: goalProposals.map(({ ops_json, base_json, diff_json, athlete_id: _a, ...p }) => ({
+      ...p,
+      ops: JSON.parse(ops_json as string),
+      base: JSON.parse(base_json as string),
+      diff: JSON.parse(diff_json as string),
+    })),
+    corosActivities: activities.map(({ athlete_id: _a, ...a }) => a),
   };
 }

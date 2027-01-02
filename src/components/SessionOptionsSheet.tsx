@@ -13,7 +13,7 @@ import { PrimaryButton, SecondaryButton } from '../ui/Button';
 import { ChoiceGrid, TextField } from '../ui/Field';
 import { Sheet } from '../ui/Sheet';
 
-const REASONS = ['Lyske/smerte', 'Achilles', 'Syg', 'Kalender/tid', 'Træt', 'Andet'];
+const REASONS = ['Smerte', 'Skade', 'Syg', 'Kalender/tid', 'Træt', 'Andet'];
 
 /**
  * Muligheder for en planlagt session, der ikke er lavet: flyt til en anden dag

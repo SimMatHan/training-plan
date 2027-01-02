@@ -26,10 +26,14 @@ export const SECTIONS = {
   coros: section('coros', 'COROS', Watch, 'Målinger fra uret. Forbind COROS under Datakilder, så hentes de automatisk. Du kan også taste en værdi selv; samme dag bruges din.'),
   claude: section('claude', 'Claude', Sparkle, 'Én forbindelse pr. atlet, så Claude aldrig blander jeres data.'),
   sikkerhed: section('sikkerhed', 'Sikkerhed', LockKey, 'Du logger ind med en passkey (Face ID). Passkeys fra iCloud-nøgleringen virker på alle dine Apple-enheder.'),
-  brugere: section('brugere', 'Brugere', UserPlus, 'Invitér nye brugere, eller giv en eksisterende bruger en ny passkey.'),
+  brugere: section('brugere', 'Brugere', UserPlus, 'Invitér nye brugere. Som admin kan du ikke se andres træning.'),
   data: section('data', 'Data', Database, 'Alle dine træninger, sæt, noter, smerte- og mobilitetsmålinger samt planversioner som én JSON-fil.'),
   app: section('app', 'App', DeviceMobile, 'Version og opdateringer.'),
 } satisfies Record<string, SettingsSection>;
+
+/** Sektionerne, brugeren ser: Brugere kun for admin, og COROS kun for en atlet, der bruger det. */
+export const visibleSections = (who: { admin: boolean; coros: boolean }): SettingsSection[] =>
+  Object.values(SECTIONS).filter((s) => (who.admin || s.id !== 'brugere') && (who.coros || s.id !== 'coros'));
 
 /** Props til <Group> for en sektion. */
 export const groupProps = (s: SettingsSection) => ({ id: s.id, title: s.title, icon: s.icon, description: s.description });

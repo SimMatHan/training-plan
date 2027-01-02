@@ -1,9 +1,12 @@
-// Afprøver fase 5-migrationen mod en kopi af produktionsdatabasen, lokalt og uden wrangler:
+// Afprøver migrationerne mod en kopi af produktionsdatabasen, lokalt og uden wrangler:
 //
-//   npx wrangler d1 export traeningsnav --remote --output backup-før-fase5.sql
-//   npm run db:verify-migration -- backup-før-fase5.sql [--cleanup]
+//   npx wrangler d1 export traeningsnav --remote --output backup.sql
+//   npm run db:verify-migration -- backup.sql [--cleanup]
 //
-// Indlæser backuppen i SQLite (node:sqlite), tæller rækker og beregner lyske-trafiklysene med
+// Er fase 5 allerede kørt i kopien (tabellen athletes findes), sammenlignes alt: hver række i hver tabel, og alle
+// atleters trafiklys, før og efter de migrationer, kopien mangler.
+//
+// Er kopien fra før fase 5: Indlæser backuppen i SQLite (node:sqlite), tæller rækker og beregner lyske-trafiklysene med
 // fase 1-reglen, kører de migrationer backuppen mangler (og med --cleanup også
 // migrations-pending/), og tjekker at rækketal, trafiklysfarver, knee-to-wall og planversioner
 // er uændrede — nu læst gennem de nye services. Fejler højlydt (exit 1) ved den mindste afvigelse.
@@ -127,6 +130,50 @@ export function compareSnapshots(before: Snapshot, after: Snapshot): string[] {
   return problems;
 }
 
+// ─── Efter fase 5: hver række i hver tabel ──────────────────────────────────
+
+export interface FullSnapshot {
+  /** Tabel → dens kolonner og rækker. */
+  tables: Record<string, { columns: string[]; rows: Row[] }>;
+  /** "<atlet>/<monitor>/<træning>" → trafiklyset. */
+  lights: Record<string, string>;
+}
+
+const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
+
+export async function snapshotFull(db: DatabaseSync, today: string, columnsOf?: FullSnapshot): Promise<FullSnapshot> {
+  const names = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'd1_migrations' ORDER BY name").all() as { name: string }[]).map((t) => t.name);
+  const tables: FullSnapshot['tables'] = {};
+  for (const t of names) {
+    // Efter migrationen læses de samme kolonner som før; nye kolonner er tilføjelser.
+    const present = (db.prepare(`PRAGMA table_info(${quote(t)})`).all() as { name: string }[]).map((c) => c.name);
+    const columns = columnsOf?.tables[t]?.columns.filter((c) => present.includes(c)) ?? present;
+    tables[t] = { columns, rows: db.prepare(`SELECT ${columns.map(quote).join(', ')} FROM ${quote(t)} ORDER BY rowid`).all() as Row[] };
+  }
+  const d1 = createTestD1(db);
+  const lights: Record<string, string> = {};
+  for (const a of db.prepare('SELECT id, slug FROM athletes ORDER BY id').all() as { id: number; slug: string }[])
+    for (const t of await getPainTrend(d1, a.id, '0000-01-01', today)) for (const x of t.assessments) lights[`${a.slug}/${t.monitor.label}/${x.workoutUuid}`] = `${x.during}/${x.morning}/${x.light}`;
+  return { tables, lights };
+}
+
+export function compareFull(before: FullSnapshot, after: FullSnapshot): string[] {
+  const problems: string[] = [];
+  for (const [t, b] of Object.entries(before.tables)) {
+    const a = after.tables[t];
+    if (!a) problems.push(`${t}: tabellen er væk`);
+    else if (a.columns.length !== b.columns.length) problems.push(`${t}: kolonner mangler (${b.columns.filter((c) => !a.columns.includes(c)).join(', ')})`);
+    else if (a.rows.length !== b.rows.length) problems.push(`${t}: ${b.rows.length} rækker før, ${a.rows.length} efter`);
+    else {
+      const changed = b.rows.filter((r, i) => JSON.stringify(r) !== JSON.stringify(a.rows[i])).length;
+      if (changed) problems.push(`${t}: ${changed} rækker er ændret`);
+    }
+  }
+  for (const k of new Set([...Object.keys(before.lights), ...Object.keys(after.lights)]))
+    if (before.lights[k] !== after.lights[k]) problems.push(`trafiklys ${k}: ${before.lights[k] ?? '(mangler)'} før, ${after.lights[k] ?? '(mangler)'} efter`);
+  return problems;
+}
+
 /** Kører de migrationer databasen mangler (efter navn i d1_migrations), og evt. oprydningen. */
 export function applyPending(db: DatabaseSync, opts: { cleanup?: boolean } = {}): string[] {
   let applied = new Set<string>();
@@ -151,6 +198,22 @@ async function main() {
   const today = new Date().toISOString().slice(0, 10);
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync(file, 'utf8'));
+  const fail = (problems: string[]) => {
+    console.error(`\n\x1b[31m✗ MIGRATIONEN PASSER IKKE (${problems.length} afvigelser):\x1b[0m`);
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exit(1);
+  };
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'athletes'").get()) {
+    const before = await snapshotFull(db, today);
+    const ran = applyPending(db);
+    const after = await snapshotFull(db, today, before);
+    console.log('Kørte:', ran.join(', ') || '(ingen; kopien har dem alle)');
+    console.log('Rækker:', Object.fromEntries(Object.entries(after.tables).map(([t, x]) => [t, x.rows.length])));
+    const problems = compareFull(before, after);
+    if (problems.length) fail(problems);
+    console.log(`\n\x1b[32m✓ Alle rækker i ${Object.keys(before.tables).length} tabeller og ${Object.keys(before.lights).length} trafiklys er uændrede.\x1b[0m`);
+    return;
+  }
   const before = snapshotBefore(db);
   console.log('Før:', before.counts, `${Object.keys(before.lights).length} trafiklys, ${before.kneeToWall.length} knee-to-wall-målinger`);
   const ran = applyPending(db, { cleanup: process.argv.includes('--cleanup') });
@@ -158,11 +221,7 @@ async function main() {
   const after = await snapshotAfter(db, today);
   console.log('Efter:', after.counts, `${Object.keys(after.lights).length} trafiklys, ${after.kneeToWall.length} knee-to-wall-målinger`);
   const problems = compareSnapshots(before, after);
-  if (problems.length) {
-    console.error(`\n\x1b[31m✗ MIGRATIONEN PASSER IKKE (${problems.length} afvigelser):\x1b[0m`);
-    for (const p of problems) console.error(`  - ${p}`);
-    process.exit(1);
-  }
+  if (problems.length) fail(problems);
   console.log('\n\x1b[32m✓ Rækketal, trafiklysfarver, knee-to-wall og planversioner er uændrede.\x1b[0m');
 }
 

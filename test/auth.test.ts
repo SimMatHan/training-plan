@@ -122,6 +122,14 @@ describe('sessioner og admin', () => {
     expect(users.invites.map((i) => i.name)).toEqual(['Karo']);
   });
 
+  it('admin kan kun lave et gendannelseslink til sig selv, ikke logge ind som en anden', async () => {
+    const invite = (userId: number) => call(w, w.simon, '/api/admin/invites', { method: 'POST', json: { name: 'x', userId } });
+    expect((await invite(w.karo.userId)).status).toBe(403);
+    expect((await invite(9999)).status).toBe(403);
+    expect(await w.db.prepare('SELECT COUNT(*) AS n FROM invites').first('n')).toBe(0);
+    expect((await invite(w.simon.userId)).status).toBe(200);
+  });
+
   it('rate limit på invitationslinks: 429 efter 10 forsøg fra samme IP', async () => {
     for (let i = 0; i < 10; i++) expect((await call(w, null, '/api/auth/invite/forkert')).status).toBe(404);
     const res = await call(w, null, '/api/auth/invite/forkert');

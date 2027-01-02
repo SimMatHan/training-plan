@@ -57,6 +57,18 @@ export async function disablePush(): Promise<void> {
   await sub.unsubscribe();
 }
 
+/**
+ * Afmelder enheden, når brugeren logger ud eller en anden logger ind, så den ikke fortsat får den forriges påmindelser.
+ * Uden net opsiges abonnementet kun her; serveren fjerner det, når push-tjenesten afviser næste besked.
+ */
+export async function forgetPush(): Promise<void> {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  if (!sub) return;
+  await api('/me/push', { method: 'DELETE', json: { endpoint: sub.endpoint }, anonymous: true }).catch(() => {});
+  await sub.unsubscribe();
+}
+
 export async function testPush(): Promise<void> {
   const sub = await (await registration()).pushManager.getSubscription();
   if (!sub) throw new Error('Påmindelser er ikke slået til');

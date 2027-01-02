@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Proposal } from '../../shared/proposals';
 import { athleteApi, OfflineError } from '../lib/api';
-import { kvGet, kvSet } from './db';
+import { db, kvGet, kvSet } from './db';
 import { usePlan } from './plan';
 
 const CACHE_KEY = 'pendingProposals';
@@ -15,10 +15,11 @@ export function usePendingProposals(): Proposal[] {
   const { slug } = usePlan();
   const [list, setList] = useState<Proposal[]>([]);
   const load = useCallback(async () => {
+    const local = db;
     try {
       const fresh = await athleteApi<Proposal[]>(slug, '/proposals?status=afventer');
       setList(fresh);
-      await kvSet(CACHE_KEY, fresh);
+      await kvSet(CACHE_KEY, fresh, local);
     } catch (e) {
       if (!(e instanceof OfflineError)) console.warn('Forslag', e);
     }

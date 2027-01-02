@@ -54,13 +54,13 @@ export function SourcesPage() {
       {data && (
         <Group title="Forbindelser">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:items-start">
-            <CorosCard slug={slug} coros={coros} today={data.today} />
+            {coros.uses && <CorosCard slug={slug} coros={coros} today={data.today} />}
             <WithingsCard slug={slug} withings={withings} today={data.today} />
           </div>
         </Group>
       )}
       {data && <BodyList data={data} />}
-      {data && <CoverageCard data={data} />}
+      {data && coros.uses && <CoverageCard data={data} />}
       {data && <OwnLogs data={data} />}
       {!data && <Muted className="px-1">Henter …</Muted>}
     </Screen>

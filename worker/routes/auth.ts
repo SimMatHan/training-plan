@@ -22,7 +22,7 @@ import type { AppEnv } from '../env';
 import { assertPositiveId, createAthleteForUser, getSharing, grantCoach, listAthletesForUser, ownAthlete, updateAthlete } from '../services/athletes';
 import { authAttemptStatus, recordAuthAttempt } from '../services/audit';
 import { getVapidKeys, pushSettings, PushSubscribe, sendTestPush, subscribePush, unsubscribePush } from '../services/push';
-import { ConflictError, NotFoundError, ValidationError } from '../services/errors';
+import { ConflictError, ForbiddenError, ValidationError } from '../services/errors';
 import {
   addPasskey,
   createInvite,
@@ -305,7 +305,8 @@ export const adminRoutes = new Hono<AppEnv>()
   .get('/users', async (c) => c.json({ users: await listUsers(c.env.DB), invites: await listOpenInvites(c.env.DB) }))
   .post('/invites', async (c) => {
     const input = InviteInput.parse(await c.req.json());
-    if (input.userId && !(await getUser(c.env.DB, input.userId))) throw new NotFoundError('Brugeren findes ikke');
+    // Et gendannelseslink logger ind som brugeren. For andre end en selv ville det give admin adgang til deres træning.
+    if (input.userId && input.userId !== c.var.user.id) throw new ForbiddenError('En andens adgang kan kun gendannes fra kommandolinjen (npm run invite)');
     const token = await createInvite(c.env.DB, { ...input, createdBy: c.var.user.id });
     return c.json({ url: `${appOrigin(c.env, c.req.url)}/invite/${token}` });
   });

@@ -81,6 +81,6 @@ export async function checkGoalPush(
   for (const g of rows.goals) {
     if (g.deleted_at || g.status !== 'aktiv' || g.metric_key !== null) continue;
     if (!live.some((c) => c.parent_uuid === g.uuid && c.kind === 'proces'))
-      throw new ValidationError(`"${g.title}" har intet tal: tilføj et procesmål (fx lysken grøn i 85 % af sessionerne)`);
+      throw new ValidationError(`"${g.title}" har intet tal: tilføj et procesmål (fx smertefri (grøn) i 85 % af sessionerne)`);
   }
 }

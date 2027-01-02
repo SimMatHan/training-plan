@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { weekForDate } from '../../shared/resolve';
 import { useCalendar } from '../data/calendar';
-import { usePlan } from '../data/plan';
+import { useShownPlan } from '../data/plan';
 import { formatLong, fromIsoDate, todayIso } from '../lib/dates';
 import { monthGrid, shiftMonth, type DayEntry, type DayState } from '../logic/calendar';
 import { formatDecimal } from '../logic/numbers';
@@ -64,7 +64,7 @@ function MonthNav({ month, onStep, showToday }: { month: string; onStep: (n: num
  * fyldt når den er lavet). Tryk på en dag åbner dagens overblik.
  */
 export function CalendarPage() {
-  const { active } = usePlan();
+  const plan = useShownPlan();
   const [, navigate] = useLocation();
   const today = todayIso();
   const thisMonth = today.slice(0, 7);
@@ -72,8 +72,7 @@ export function CalendarPage() {
   const month = linked && /^\d{4}-\d{2}$/.test(linked) ? linked : thisMonth;
   const grid = monthGrid(month);
   const data = useCalendar(grid[0][0], grid.at(-1)![6]);
-  if (!active) return <PlanStatus title="Kalender" picker />;
-  const plan = active.plan;
+  if (!plan) return <PlanStatus title="Kalender" picker />;
 
   const step = (n: number) => navigate(n === 0 ? '/kalender' : `/kalender?m=${shiftMonth(month, n)}`, { replace: true });
 

@@ -55,6 +55,8 @@ export interface MetricDef {
   stored: boolean;
   /** Hvor data kommer fra, til list_metrikker og Indstillinger → COROS. */
   from: string;
+  /** Det samme for en atlet uden COROS. */
+  fromWithoutCoros?: string;
   param?: MetricParam;
   /** Gyldigt interval for en gemt værdi. Alt udenfor afvises (stavefejl, forkert enhed). */
   range?: [number, number];
@@ -81,13 +83,13 @@ export const METRICS: readonly MetricDef[] = [
   { key: 'soevn_min', name: 'Søvn', unit: 'min', better: 'hoejere', format: 'minutter', stored: true, from: COROS, range: [0, 1200], goalKinds: ['proces'] },
   { key: 'soevn_score', name: 'Søvnscore', unit: 'point', better: 'hoejere', format: 'heltal', stored: true, from: COROS, range: [0, 100], goalKinds: ['proces'] },
   { key: 'restitution_pct', name: 'Restitution', unit: '%', better: 'hoejere', format: 'heltal', stored: true, from: COROS, range: [0, 100], goalKinds: ['proces'] },
-  { key: 'kropsvaegt_kg', name: 'Kropsvægt', unit: 'kg', better: 'neutral', format: 'decimal', stored: true, from: 'Withings, COROS eller vægtindtastning i appen', range: [30, 250], goalKinds: ['vægt'] },
+  { key: 'kropsvaegt_kg', name: 'Kropsvægt', unit: 'kg', better: 'neutral', format: 'decimal', stored: true, from: 'Withings, COROS eller vægtindtastning i appen', fromWithoutCoros: 'Withings eller vægtindtastning i appen', range: [30, 250], goalKinds: ['vægt'] },
   // ─── Gemte: vægten (Withings) ─────────────────────────────────────────────
   { key: 'fedtprocent_pct', name: 'Fedtprocent', unit: '%', better: 'neutral', format: 'decimal', stored: true, from: 'Withings eller manuel', range: [3, 70], goalKinds: ['vægt'] },
   { key: 'muskelmasse_kg', name: 'Muskelmasse', unit: 'kg', better: 'neutral', format: 'decimal', stored: true, from: 'Withings eller manuel', range: [15, 150], goalKinds: ['vægt'] },
   // ─── Beregnede ────────────────────────────────────────────────────────────
-  { key: 'kropsvaegt_7d_snit', name: 'Kropsvægt, 7-dages snit', unit: 'kg', better: 'neutral', format: 'decimal', stored: false, from: 'Beregnet af kropsvægt (manuel vinder over Withings, som vinder over COROS samme dag)', goalKinds: ['vægt'] },
-  { key: 'loebstid_sek', name: 'Løbstid', unit: 'sek', better: 'lavere', format: 'tid', stored: false, from: 'Løb i Træningsnav med COROS-aktivitet på løbsdagen', goalKinds: ['løb'] },
+  { key: 'kropsvaegt_7d_snit', name: 'Kropsvægt, 7-dages snit', unit: 'kg', better: 'neutral', format: 'decimal', stored: false, from: 'Beregnet af kropsvægt (manuel vinder over Withings, som vinder over COROS samme dag)', fromWithoutCoros: 'Beregnet af kropsvægt (manuel vinder over Withings samme dag)', goalKinds: ['vægt'] },
+  { key: 'loebstid_sek', name: 'Løbstid', unit: 'sek', better: 'lavere', format: 'tid', stored: false, from: 'Løb i Træningsnav med COROS-aktivitet på løbsdagen', fromWithoutCoros: 'Det længste løb logget på løbsdagen', goalKinds: ['løb'] },
   { key: 'km_uge', name: 'Km pr. uge', unit: 'km', better: 'hoejere', format: 'decimal', stored: false, from: 'Løb i Træningsnav (mandag–søndag)', goalKinds: ['løb', 'proces'] },
   { key: 'langtur_km', name: 'Længste løb i ugen', unit: 'km', better: 'hoejere', format: 'decimal', stored: false, from: 'Løb i Træningsnav (mandag–søndag)', goalKinds: ['løb'] },
   { key: 'e1rm', name: 'Beregnet 1RM', unit: 'kg', better: 'hoejere', format: 'decimal', stored: false, param: 'exercise', from: 'Sæt i Træningsnav (Epley, kun sæt ≤ 10 reps)', goalKinds: ['styrke'] },
@@ -129,6 +131,10 @@ export function parseMetricKey(key: string): ParsedMetric | null {
 export const metricKey = (key: string, param?: string | number | null) => (param == null ? key : `${key}:${param}`);
 
 export const getMetric = (key: string) => parseMetricKey(key)?.def;
+
+/** Metrikkerne for en atlet. Uden COROS falder dem, der kun måles af uret, væk. */
+export const metricsForAthlete = (usesCoros: boolean | undefined): MetricDef[] =>
+  usesCoros === false ? METRICS.filter((m) => m.from !== COROS).map((m) => (m.fromWithoutCoros ? { ...m, from: m.fromWithoutCoros } : m)) : [...METRICS];
 
 /** Metrikker der kan gemmes (gem_coros_data, manuel indtastning). */
 export const STORED_METRICS = METRICS.filter((m) => m.stored);

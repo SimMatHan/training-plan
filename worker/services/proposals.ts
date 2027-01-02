@@ -382,7 +382,7 @@ async function activateNewVersion(db: D1Database, athleteId: number, row: Propos
         "INSERT INTO plan_versions (athlete_id, version, created_at, source, note, plan_json, is_active, based_on_version, activated_at, goal_uuid) VALUES (?, ?, ?, 'claude', ?, ?, 1, ?, ?, ?)",
       )
       .bind(athleteId, version, now, row.summary, JSON.stringify(plan), basedOn, now, goalId),
-    db.prepare("UPDATE plan_proposals SET status = 'godkendt', decided_at = ?, result_version = ? WHERE uuid = ?").bind(now, version, row.uuid),
+    db.prepare("UPDATE plan_proposals SET status = 'godkendt', decided_at = ?, result_version = ? WHERE uuid = ? AND athlete_id = ?").bind(now, version, row.uuid, athleteId),
     db
       .prepare("UPDATE plan_proposals SET status = 'forældet', decided_at = ? WHERE athlete_id = ? AND status = 'afventer' AND kind <> 'overvaagning' AND uuid <> ?")
       .bind(now, athleteId, row.uuid),
@@ -415,7 +415,7 @@ async function applyMonitoring(db: D1Database, athleteId: number, row: ProposalR
         return db.prepare('UPDATE mobility_tests SET active = 0 WHERE id = ? AND athlete_id = ?').bind(c.testId, athleteId);
     }
   });
-  await db.batch([...statements, db.prepare("UPDATE plan_proposals SET status = 'godkendt', decided_at = ? WHERE uuid = ?").bind(now, row.uuid)]);
+  await db.batch([...statements, db.prepare("UPDATE plan_proposals SET status = 'godkendt', decided_at = ? WHERE uuid = ? AND athlete_id = ?").bind(now, row.uuid, athleteId)]);
 }
 
 /**

@@ -63,7 +63,8 @@ describe('mål-API', () => {
     expect((await call(w, w.karo, `/api/a/${w.karo.slug}/goals/${goalId}`)).status).toBe(404);
     expect((await call(w, w.karo, `/api/a/${w.karo.slug}/goal-proposals/${p.id}`)).status).toBe(404);
     const karo = await (await call(w, w.karo, `/api/a/${w.karo.slug}/goals`)).json() as any;
-    expect(karo).toMatchObject({ active: [], next: null, coros: null });
+    expect(karo).toMatchObject({ active: [], next: null });
+    expect(karo).not.toHaveProperty('coros'); // hun bruger ikke COROS
     const pull = await (await call(w, w.karo, `/api/a/${w.karo.slug}/sync/pull`)).json() as any;
     expect(pull.changes.goals ?? []).toEqual([]);
     expect(pull.changes.goal_milestones ?? []).toEqual([]);

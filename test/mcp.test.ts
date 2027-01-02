@@ -304,7 +304,7 @@ describe('læseværktøjer', () => {
       'foreslaa_maal',
       'gem_coros_data',
     ]);
-    expect(TOOLS.filter((t) => t.ownerOnly).map((t) => t.name)).toEqual(['log_lob', 'gem_coros_data']);
+    expect(TOOLS.filter((t) => t.ownerOnly).map((t) => t.name)).toEqual(['log_lob', 'skriv_note', 'gem_coros_data']);
   });
 
   it('alle feltnavne i input-skemaerne er gyldige for Claudes API (ingen æøå)', () => {
@@ -319,9 +319,15 @@ describe('læseværktøjer', () => {
   });
 
   it('forbindelsen præsenterer sig med atletens navn', () => {
-    expect(serverInfo({ name: 'Karo' }, 'traener')).toMatchObject({ name: 'Træningsnav – Karo' });
-    expect(serverInfo({ name: 'Karo' }, 'traener').instructions).toContain('Denne forbindelse indeholder kun Karos træningsdata');
-    expect(serverInfo({ name: 'Simon' }, 'ejer').instructions).toContain('kun Simons træningsdata');
+    expect(serverInfo({ name: 'Karo', claude_coros: 0 }, 'traener')).toMatchObject({ name: 'Træningsnav – Karo' });
+    expect(serverInfo({ name: 'Karo', claude_coros: 0 }, 'traener').instructions).toContain('Denne forbindelse indeholder kun Karos træningsdata');
+    const simon = serverInfo({ name: 'Simon', claude_coros: 1 }, 'ejer').instructions;
+    expect(simon).toContain('kun Simons træningsdata');
+    expect(simon).toContain('gem_coros_data');
+    // Delt Claude-konto: COROS er den andens ur.
+    const karo = serverInfo({ name: 'Karo', claude_coros: 0 }, 'ejer').instructions;
+    expect(karo).not.toMatch(/gem_coros_data|corosActivityId|Simon/);
+    expect(karo).toContain('Andre connectorer på Claude-kontoen (fx COROS) er ikke Karos data');
   });
 
   it('hent_status kender ugen og dagens session', async () => {
@@ -382,10 +388,7 @@ describe('læseværktøjer', () => {
     const p = (await call('hent_profil')).data;
     expect(p).toMatchObject({ navn: 'Simon', plan: { version: 1, uger: 14, start: '2026-09-28' } });
     expect(p.mobilitetstests[0]).toMatchObject({ navn: 'Knee-to-wall', enhed: 'cm', prSide: true, aktiv: true });
-    expect(p.adgang).toEqual([
-      { navn: 'Simon', rolle: 'ejer' },
-      { navn: 'Karo', rolle: 'traener' },
-    ]);
+    expect(p.adgang).toBe('atleten selv og 1 træner');
   });
 });
 

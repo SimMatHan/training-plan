@@ -2,62 +2,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getActivePlan } from '../worker/services/plan';
 import { pushChanges } from '../worker/services/sync';
-import { call, createWorld, fetchWorker, ORIGIN, type Person, type World } from './world';
+import { authorizeQuery, call, CLAUDE, createWorld, fetchWorker, mcpCall, oauthConnect, oauthRefresh, oauthRevoke, ORIGIN, registerClient, type Person, type World } from './world';
 
 let w: World;
 beforeEach(async () => {
   w = await createWorld();
 });
 
-const CLAUDE = 'https://claude.ai/api/mcp/auth_callback';
-const b64url = (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
-/** Hele OAuth-flowet som claude.ai: registrering, samtykke med app-session, token til /mcp/<slug>. */
-async function connect(who: Person, slug: string): Promise<string> {
-  const reg = await fetchWorker(w, '/oauth/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ redirect_uris: [CLAUDE], token_endpoint_auth_method: 'none', client_name: 'Claude' }),
-  });
-  expect(reg.status).toBe(201);
-  const { client_id } = (await reg.json()) as { client_id: string };
-  const verifier = 'a'.repeat(64);
-  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-  const resource = `${ORIGIN}/mcp/${slug}`;
-  const q = new URLSearchParams({ response_type: 'code', client_id, redirect_uri: CLAUDE, state: 'st', code_challenge: challenge, code_challenge_method: 'S256', resource });
-  const page = await fetchWorker(w, `/authorize?${q}`, { headers: { Cookie: who.cookie } });
-  expect(page.status).toBe(200);
-  const html = await page.text();
-  const handle = html.match(/name="handle" value="([^"]+)"/)![1];
-  const consent = page.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
-  const post = await fetchWorker(w, '/authorize', {
-    method: 'POST',
-    headers: { Cookie: `${who.cookie}; ${consent}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ handle, decision: 'approve' }),
-  });
-  expect(post.status).toBe(302);
-  const code = new URL(post.headers.get('Location')!).searchParams.get('code')!;
-  const tok = await fetchWorker(w, '/oauth/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: CLAUDE, client_id, code_verifier: verifier, resource }),
-  });
-  expect(tok.status).toBe(200);
-  return ((await tok.json()) as { access_token: string }).access_token;
-}
-
-const rpc = (method: string, params: unknown = {}) => JSON.stringify({ jsonrpc: '2.0', id: 1, method, params });
-
-async function mcp(slug: string, token: string, method = 'tools/call', params: unknown = { name: 'hent_profil', arguments: {} }) {
-  const res = await fetchWorker(w, `/mcp/${slug}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
-    body: rpc(method, params),
-  });
-  const body = await res.text();
-  const json = body.startsWith('{') ? body : (body.match(/^data: (.*)$/m)?.[1] ?? '');
-  return { status: res.status, json: json ? (JSON.parse(json) as { result?: { content?: { text: string }[]; isError?: boolean; serverInfo?: { name: string } } }) : null };
-}
+const connect = async (who: Person, slug: string) => (await oauthConnect(w, who, slug)).access;
+const mcp = (slug: string, token: string, method?: string, params?: unknown) => mcpCall(w, slug, token, method, params);
 
 describe('appen (/api)', () => {
   it("Karos session kan hverken læse eller skrive Simons data (404)", async () => {
@@ -167,7 +120,7 @@ describe('MCP: én forbindelse pr. atlet', () => {
     const token = await connect(w.simon, 'karo');
     expect((await mcp('karo', token)).status).toBe(200);
     expect((await call(w, w.karo, `/api/a/karo/sharing/${w.simon.userId}`, { method: 'DELETE' })).status).toBe(200);
-    expect((await mcp('karo', token)).status).toBe(403);
+    expect((await mcp('karo', token)).status).toBe(404);
   });
 
   it('en træner kan ikke logge løb via MCP', async () => {
@@ -187,10 +140,120 @@ describe('MCP: én forbindelse pr. atlet', () => {
     expect(anon.status).toBe(302);
     expect(anon.headers.get('Location')).toMatch(/^\/login\?next=%2Fauthorize/);
     const karo = await fetchWorker(w, `/authorize?${q}`, { headers: { Cookie: w.karo.cookie } });
-    expect(karo.status).toBe(403);
+    expect(karo.status).toBe(404);
+    expect(await karo.text()).toContain('Skift bruger');
     const simon = await fetchWorker(w, `/authorize?${q}`, { headers: { Cookie: w.simon.cookie } });
     expect(await simon.text()).toContain('Simons</strong> træningsdata');
     expect((await fetchWorker(w, '/mcp', { method: 'POST' })).status).toBe(410);
+  });
+});
+
+describe('to forbindelser på samme Claude-konto', () => {
+  it('virker samtidig, og fornyelse, ny godkendelse eller fjernelse af den ene rører ikke den anden', async () => {
+    // Samme Claude-konto = samme klient-id i værste fald.
+    const client = await registerClient(w);
+    const simon = await oauthConnect(w, w.simon, 'simon', client);
+    const karo = await oauthConnect(w, w.karo, 'karo', client);
+    const ok = async (slug: string, token: string) => (await mcp(slug, token)).status;
+    expect([await ok('simon', simon.access), await ok('karo', karo.access)]).toEqual([200, 200]);
+    expect([await ok('karo', simon.access), await ok('simon', karo.access)]).toEqual([401, 401]);
+
+    // Fornyet token gælder stadig kun sin egen atlet.
+    const renewed = await oauthRefresh(w, karo, 'karo');
+    expect(await ok('karo', renewed.access)).toBe(200);
+    expect(await ok('simon', renewed.access)).toBe(401);
+    expect(await ok('simon', simon.access)).toBe(200);
+    // Og et refresh-token kan ikke veksles til den andens adresse.
+    await expect(oauthRefresh(w, renewed, 'simon')).rejects.toThrow();
+
+    // Forbind Simon igen (fx efter fjern og tilføj i claude.ai): Karos forbindelse fortsætter.
+    const again = await oauthConnect(w, w.simon, 'simon', client);
+    expect(await ok('simon', again.access)).toBe(200);
+    expect(await ok('karo', renewed.access)).toBe(200);
+
+    // Fjern Karos: Simons fortsætter, og begge dens tokens er døde.
+    await oauthRevoke(w, renewed);
+    expect(await ok('karo', renewed.access)).toBe(401);
+    expect(await ok('simon', again.access)).toBe(200);
+    expect(await ok('simon', (await oauthRefresh(w, again, 'simon')).access)).toBe(200);
+  });
+
+  it('samme bruger med begge atleter (Simon som træner) holder også forbindelserne adskilt', async () => {
+    await w.db.prepare("INSERT INTO athlete_access (user_id, athlete_id, role, granted_at) VALUES (?, ?, 'traener', '2026-10-01T00:00:00.000Z')").bind(w.simon.userId, w.karo.athleteId).run();
+    const client = await registerClient(w);
+    const own = await oauthConnect(w, w.simon, 'simon', client);
+    const coach = await oauthConnect(w, w.simon, 'karo', client);
+    expect((await mcp('simon', own.access)).status).toBe(200);
+    expect((await mcp('karo', coach.access)).status).toBe(200);
+    expect((await mcp('karo', own.access)).status).toBe(401);
+    await oauthRevoke(w, coach);
+    expect((await mcp('simon', own.access)).status).toBe(200);
+  });
+});
+
+describe('samtykke og "Skift bruger"', () => {
+  const asForm = (cookie: string, origin: string | null, body: Record<string, string>): RequestInit => ({
+    method: 'POST',
+    headers: { Cookie: cookie, ...(origin && { Origin: origin }), 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(body),
+  });
+
+  it('viser hvis data, hvem der er logget ind, og rollen', async () => {
+    await w.db.prepare("INSERT INTO athlete_access (user_id, athlete_id, role, granted_at) VALUES (?, ?, 'traener', '2026-10-01T00:00:00.000Z')").bind(w.simon.userId, w.karo.athleteId).run();
+    const q = (await authorizeQuery(w, 'karo')).query;
+    const html = async (p: Person) => (await fetchWorker(w, `/authorize?${q}`, { headers: { Cookie: p.cookie } })).text();
+    const owner = await html(w.karo);
+    for (const t of ['<strong>Karos</strong> træningsdata', 'logget ind som <strong>Karo</strong>', 'Din rolle: <strong>ejer', 'Skift bruger']) expect(owner).toContain(t);
+    const coach = await html(w.simon);
+    for (const t of ['<strong>Karos</strong> træningsdata', 'logget ind som <strong>Simon</strong>', 'Din rolle: <strong>træner']) expect(coach).toContain(t);
+  });
+
+  it('logger kun denne browser ud og kommer tilbage til samme samtykke', async () => {
+    const q = (await authorizeQuery(w, 'karo')).query;
+    const path = `/authorize?${q}`;
+    expect((await fetchWorker(w, path, { headers: { Cookie: w.simon.cookie } })).status).toBe(404);
+    // Et andet domæne kan ikke logge nogen ud.
+    for (const origin of ['https://evil.example', 'null', null]) expect((await fetchWorker(w, path, asForm(w.simon.cookie, origin, { decision: 'switch' }))).status).toBe(403);
+    expect((await call(w, w.simon, '/api/me')).status).toBe(200);
+
+    const res = await fetchWorker(w, path, asForm(w.simon.cookie, ORIGIN, { decision: 'switch' }));
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toBe(`/login?next=${encodeURIComponent(path)}`);
+    expect(res.headers.get('Set-Cookie')).toMatch(/__Host-tn_session=;.*Max-Age=0/);
+    expect((await call(w, w.simon, '/api/me')).status).toBe(401);
+    expect((await call(w, w.karo, '/api/me')).status).toBe(200);
+    expect((await fetchWorker(w, path, { headers: { Cookie: w.karo.cookie } })).status).toBe(200);
+  });
+});
+
+describe('COROS på en delt Claude-konto', () => {
+  const tools = async (slug: string, token: string) =>
+    ((await mcp(slug, token, 'tools/list', {})).json as unknown as { result: { tools: { name: string; description: string; inputSchema: { properties: object } }[] } }).result.tools;
+  const textOf = (r: Awaited<ReturnType<typeof mcp>>) => r.json!.result!.content![0].text;
+  const maaling = { maalinger: [{ date: '2026-10-05', metricKey: 'vo2max', value: 52, unit: 'ml/kg/min' }] };
+
+  it('Karos forbindelse viser og gemmer intet fra COROS, før hun selv slår det til', async () => {
+    const token = await connect(w.karo, 'karo');
+    const list = await tools('karo', token);
+    expect(list.map((t) => t.name)).not.toContain('gem_coros_data');
+    expect(list.map((t) => t.name)).not.toContain('hent_lysketrend');
+    expect(list.find((t) => t.name === 'log_lob')!.inputSchema.properties).not.toHaveProperty('corosActivityId');
+    // Intet om Simon, hans smerte eller hans mål i navne, beskrivelser eller skemaer ("lyske" findes som område i yoga).
+    expect(JSON.stringify(list)).not.toMatch(/simon|venstre lyske|lysken|lysketrend|prag|corosActivityId|gem_coros_data/i);
+    const init = await mcp('karo', token, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
+    expect(JSON.stringify(init.json)).not.toMatch(/simon|lysk|gem_coros_data|corosActivityId/i);
+
+    expect((await mcp('karo', token, 'tools/call', { name: 'gem_coros_data', arguments: maaling })).json).not.toHaveProperty('result.content.0.text', expect.stringContaining('"nye"'));
+    expect(await w.db.prepare('SELECT COUNT(*) AS n FROM metric_snapshots').first('n')).toBe(0);
+
+    expect((await call(w, w.karo, '/api/a/karo/profile', { method: 'PATCH', json: { claudeCoros: true } })).status).toBe(200);
+    expect((await tools('karo', token)).map((t) => t.name)).toContain('gem_coros_data');
+    expect(textOf(await mcp('karo', token, 'tools/call', { name: 'gem_coros_data', arguments: maaling }))).toContain('"nye":1');
+  });
+
+  it('en træner kan ikke slå COROS til for atleten', async () => {
+    await w.db.prepare("INSERT INTO athlete_access (user_id, athlete_id, role, granted_at) VALUES (?, ?, 'traener', '2026-10-01T00:00:00.000Z')").bind(w.simon.userId, w.karo.athleteId).run();
+    expect((await call(w, w.simon, '/api/a/karo/profile', { method: 'PATCH', json: { claudeCoros: true } })).status).toBe(403);
   });
 });
 

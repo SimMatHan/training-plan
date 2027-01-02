@@ -53,6 +53,8 @@ export interface ProgressData {
   notes?: ExerciseNote[];
   /** Øvelserne atleten følger (Mål → Fremgang), i visningsrækkefølge. */
   followedExercises?: string[];
+  /** False: atleten bruger ikke COROS. Så meldes ingen COROS-alder, og løbstiden er dagens længste loggede løb. */
+  usesCoros?: boolean;
 }
 
 // ─── Tidsserier ─────────────────────────────────────────────────────────────
@@ -77,6 +79,16 @@ export interface MetricSeries {
 }
 
 const runs = (data: ProgressData) => data.workouts.filter((w) => alive(w) && w.type === 'løb' && !w.skipped_at && w.distance_km != null);
+
+/**
+ * Løb med en tid, der kan være løbstiden på en løbsdag: dem fra uret. Uden et ur det længste loggede løb på dagen,
+ * så en opvarmning ikke tæller.
+ */
+function timedRaces(data: ProgressData, raceDays: ReadonlySet<string>): Workout[] {
+  const timed = runs(data).filter((w) => w.duration_sec && raceDays.has(w.date));
+  if (data.usesCoros !== false) return timed.filter((w) => w.coros_activity_id);
+  return timed.filter((w) => !timed.some((o) => o.date === w.date && (o.distance_km! > w.distance_km! || (o.distance_km === w.distance_km && o.uuid < w.uuid))));
+}
 
 /** Én værdi pr. dag fra gemte målinger; samme dag vinder manuel over Withings over COROS. */
 function dailyStored(snapshots: MetricSnapshot[], key: string): SeriesPoint[] {
@@ -217,10 +229,9 @@ export function metricSeries(data: ProgressData, key: string, opts: { goal?: str
     }
     case 'loebstid_sek': {
       const raceDays = new Set(data.milestones.filter((m) => alive(m) && m.kind === 'løb' && (!opts.goal || m.goal_uuid === opts.goal)).map((m) => m.date));
-      out.points = runs(data)
-        .filter((w) => w.coros_activity_id && w.duration_sec && raceDays.has(w.date))
+      out.points = timedRaces(data, raceDays)
         .sort((a, b) => a.date.localeCompare(b.date))
-        .map((w) => ({ date: w.date, value: w.duration_sec!, source: 'coros', detail: `${round(w.distance_km!, 2)} km` }));
+        .map((w) => ({ date: w.date, value: w.duration_sec!, source: w.coros_activity_id ? 'coros' : 'traeningsnav', detail: `${round(w.distance_km!, 2)} km` }));
       break;
     }
     case 'km_uge':
@@ -487,7 +498,7 @@ export interface GoalProgress {
   projection: Projection | null;
   /** Den takt målet kræver fra seneste værdi, pr. uge (fx kg/uge for vægt). */
   requiredPerWeek: number | null;
-  /** Faktisk tid på løbsdagen, når løbet er logget med COROS-aktivitet. */
+  /** Faktisk tid på løbsdagen, når løbet er logget (med et ur: med COROS-aktivitet). */
   raceResult: { date: string; durationSec: number; distanceKm: number } | null;
   processGoals: string[];
   milestones: string[];
@@ -512,7 +523,7 @@ export function goalProgress(data: ProgressData, goal: Goal): GoalProgress {
     notes.push('Øvelsen er ikke i den aktive plan');
 
   const raceDays = new Set(data.milestones.filter((m) => alive(m) && m.kind === 'løb' && m.goal_uuid === goal.uuid).map((m) => m.date));
-  const race = runs(data).find((w) => raceDays.has(w.date) && w.coros_activity_id && w.duration_sec);
+  const race = timedRaces(data, raceDays)[0];
   const base = {
     uuid: goal.uuid,
     daysLeft: daysBetween(data.today, goal.target_date),
@@ -640,11 +651,13 @@ export interface GoalOverview {
   paused: GoalSummary[];
   /** Milepæle de næste 14 dage (inkl. blokeringer der er i gang). */
   upcoming: GoalMilestone[];
-  /** Nyeste måling fra COROS. */
-  coros: CorosAge | null;
+  /** Nyeste måling fra COROS. Mangler, når atleten ikke bruger COROS. */
+  coros?: CorosAge | null;
 }
 
-export function corosAge(data: Pick<ProgressData, 'snapshots' | 'today'>): CorosAge | null {
+/** Undefined, når atleten ikke bruger COROS. */
+export function corosAge(data: Pick<ProgressData, 'snapshots' | 'today' | 'usesCoros'>): CorosAge | null | undefined {
+  if (data.usesCoros === false) return undefined;
   const latest = data.snapshots.filter((s) => alive(s) && s.source === 'coros').reduce<string | null>((max, s) => (!max || s.date > max ? s.date : max), null);
   if (!latest) return null;
   const ageDays = daysBetween(latest, data.today);
@@ -690,7 +703,7 @@ export interface GoalDetail extends GoalSummary {
   milestones: GoalMilestone[];
   /** Km-rampe for løbsmål: 8 uger tilbage til måldatoen (højst 30 uger). */
   ramp: RampWeek[] | null;
-  coros: CorosAge | null;
+  coros?: CorosAge | null;
 }
 
 export function goalDetail(data: ProgressData, uuid: string): GoalDetail | null {

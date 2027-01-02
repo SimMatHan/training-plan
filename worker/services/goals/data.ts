@@ -41,5 +41,6 @@ export async function loadProgressData(db: D1Database, athleteId: number, today:
     overrides,
     notes,
     followedExercises: followedExercises(athlete),
+    usesCoros: athlete.uses_coros === 1,
   };
 }

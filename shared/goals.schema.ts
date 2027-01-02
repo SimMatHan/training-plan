@@ -184,7 +184,7 @@ export function snapshotProblem(row: { metricKey: string; value: number; unit: s
 export const MAX_GOAL_OPS = 50;
 export const MAX_GOAL_OPS_BYTES = 20_000;
 
-/** Lokal reference til et mål eller en milepæl, der oprettes i samme forslag, fx "prag". */
+/** Lokal reference til et mål eller en milepæl, der oprettes i samme forslag, fx "loeb". */
 const Ref = Slug.max(40);
 const Baseline = z.object({ vaerdi: Num, dato: IsoDate });
 

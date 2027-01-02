@@ -6,7 +6,7 @@ import { todayIso } from '../lib/dates';
 import { pickLastTime, type LastTime } from '../logic/lastTime';
 import { deterministicUuid } from '../logic/uuid';
 import { db } from './db';
-import { emptyWorkout, patchRecord, saveRecord, upsertRecord } from './records';
+import { athleteUuid, emptyWorkout, patchRecord, saveRecord, upsertRecord } from './records';
 
 const typeOf = (kind: Session['kind']): WorkoutType => kind;
 
@@ -158,7 +158,7 @@ export async function setMobilityCheck(workoutUuid: string, itemId: string, done
 
 /** Et punkt i en mobilitetsrunde (morgen/aften) på en dato. Én post pr. dato + runde + punkt. */
 export async function setRoundCheck(date: string, round: MobilityRound, itemId: string, done: boolean) {
-  const uuid = await deterministicUuid('mobility-round', date, round, itemId);
+  const uuid = await athleteUuid('mobility_round_checks', 'mobility-round', date, round, itemId);
   return upsertRecord('mobility_round_checks', uuid, { uuid, date, round, item_id: itemId, done }, { done, deleted_at: null });
 }
 
@@ -201,11 +201,11 @@ export function useLastTime(exerciseId: string, currentWorkoutUuid: string, vari
 
 // ─── Aktiviteter uden for planen (padel o.l.) ───────────────────────────────
 
-/** Starter en aktivitet uden for planen. Logges som cardio (tid, puls, evt. distance) med sportens navn. */
+/** Starter en aktivitet uden for planen. "Løb" gemmes som løb, resten som cardio (tid, puls, evt. distance) med sportens navn. */
 export async function startActivity(opts: { name: string; date: string; weekNo: number | null; planVersion: number | null }): Promise<string> {
   const draft = emptyWorkout({
     date: opts.date,
-    type: 'cardio',
+    type: opts.name.trim().toLowerCase() === 'løb' ? 'løb' : 'cardio',
     activity: opts.name.trim(),
     week_no: opts.weekNo,
     plan_version: opts.planVersion,

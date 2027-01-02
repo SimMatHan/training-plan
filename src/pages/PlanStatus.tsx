@@ -1,4 +1,5 @@
 import { AthletePicker } from '../components/AthletePicker';
+import { PlanlessLog } from '../components/PlanlessLog';
 import { SecondaryButton } from '../ui/Button';
 import { Muted, Screen } from '../ui/Screen';
 import { usePlan } from '../data/plan';
@@ -10,7 +11,10 @@ export function PlanStatus({ title, picker = false }: { title: string; picker?: 
     <Screen title={title}>
       {picker && <AthletePicker value={slug} />}
       {none && !loading ? (
-        <Muted>Ingen plan endnu. Den første plan kommer som et forslag fra Claude, som du godkender på I dag.</Muted>
+        <>
+          <Muted className="mb-4">Ingen plan endnu. Den første plan kommer som et forslag fra Claude, som du godkender på I dag. Indtil da kan du logge løb og anden træning.</Muted>
+          <PlanlessLog />
+        </>
       ) : loading ? (
         <Muted>Henter planen …</Muted>
       ) : (

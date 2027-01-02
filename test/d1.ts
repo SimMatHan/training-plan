@@ -76,6 +76,8 @@ export async function createSeededD1(opts: { cleanup?: boolean } = {}): Promise<
   const d1 = createTestD1();
   for (const m of migrationFiles()) await d1.exec(m.sql);
   await d1.exec(readFileSync(path.join(root, 'plan/seed.sql'), 'utf8'));
+  // Simon har målinger fra COROS, så migration 0020 har slået det til hos ham (se test/to-atleter.test.ts).
+  await d1.exec("UPDATE athletes SET claude_coros = 1 WHERE slug = 'simon'");
   if (opts.cleanup) for (const m of migrationFiles('migrations-pending')) await d1.exec(m.sql);
   return d1;
 }

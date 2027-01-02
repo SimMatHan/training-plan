@@ -27,6 +27,9 @@ export const CHARTS: { id: ChartId; title: string; empty: string }[] = [
   { id: 'restitution', title: 'Restitution', empty: 'Ingen HRV eller hvilepuls fra COROS endnu.' },
 ];
 
+/** Graferne, der kan vises. Uden COROS kun dem, der kan få data uden et ur. */
+export const chartsFor = (c: ChartsData) => CHARTS.filter((x) => c.coros !== undefined || !['form', 'taerskel', 'restitution'].includes(x.id) || hasData(x.id, c));
+
 export const chartTitle = (id: ChartId) => CHARTS.find((c) => c.id === id)!.title;
 
 export function hasData(id: ChartId, c: ChartsData): boolean {
@@ -408,7 +411,7 @@ function LoadPainChart({ charts, compact }: { charts: ChartsData; compact: boole
     <div className="space-y-4">
       {load.points.length > 0 && (
         <div>
-          {!compact && <p className="mb-1 text-footnote text-ink-2">{isKm ? 'Km pr. uge (ingen træningsbelastning fra COROS endnu)' : 'Træningsbelastning, 7 dage (COROS)'}</p>}
+          {!compact && <p className="mb-1 text-footnote text-ink-2">{isKm ? `Km pr. uge${charts.coros === undefined ? '' : ' (ingen træningsbelastning fra COROS endnu)'}` : 'Træningsbelastning, 7 dage (COROS)'}</p>}
           <TimeChart compact={compact} height={compact ? 90 : 150} from={from} to={to} zero label={load.name} format={fmt(load.key)} series={[{ id: 'load', label: load.name, points: load.points, style: 'line' }]} />
         </div>
       )}
