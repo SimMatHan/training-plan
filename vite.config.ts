@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 // Skift ved nye ikoner eller andet, installerede PWA'er skal hente forfra: giver service workeren
@@ -12,6 +12,21 @@ const buildId = (process.env.WORKERS_CI_COMMIT_SHA ?? 'lokal').slice(0, 7);
 
 // Sidemenuen på computer (src/desktop) og Astryx ligger for sig i assets/desktop/, så telefonen ikke henter dem.
 const isDesktopModule = (id: string) => id.includes('/src/desktop/') || id.includes('/@astryxdesign/');
+
+/** Ikontykkelser, appen ikke bruger. Phosphor lægger alle seks i hvert ikon; uden dem fylder startpakken langt mindre. */
+const UNUSED_WEIGHTS = ['duotone', 'light', 'thin'];
+/** Fjerner `["duotone", createElement(…)]` og de andre ubrugte fra ikonernes tabeller (react/dist/defs). Kun i build. */
+const slimIcons = (): Plugin => ({
+  name: 'slim-icons',
+  apply: 'build',
+  transform(code, id) {
+    if (!/@phosphor-icons\/react\/dist\/defs\//.test(id)) return;
+    const slim = code.replace(/,?\s*\[\s*"(\w+)",[\s\S]*?\n {2}\]/g, (entry, weight: string) => (UNUSED_WEIGHTS.includes(weight) ? '' : entry));
+    const left = [...slim.matchAll(/^ {4}"(\w+)",$/gm)].map((m) => m[1]).sort().join();
+    if (left !== 'bold,fill,regular') this.error(`Uventet ikonformat i ${id}: ${left}`);
+    return { code: slim, map: null };
+  },
+});
 
 export default defineConfig({
   build: {
@@ -27,6 +42,7 @@ export default defineConfig({
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
   },
   plugins: [
+    slimIcons(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -53,7 +69,7 @@ export default defineConfig({
         // Langt tryk på app-ikonet (Android og computer; iOS viser dem ikke).
         shortcuts: [
           { name: 'I dag', url: '/', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
-          { name: 'Ugen', url: '/uge', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+          { name: 'Plan', url: '/uge', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
           { name: 'Mål', url: '/maal', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
         ],
       },

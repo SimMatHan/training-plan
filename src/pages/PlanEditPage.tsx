@@ -17,6 +17,7 @@ import { TextField } from '../ui/Field';
 import { Group } from '../ui/InsetList';
 import { Segmented } from '../ui/Segmented';
 import { ErrorText, Muted, Screen } from '../ui/Screen';
+import { backFrom } from '../lib/back';
 import { Sheet } from '../ui/Sheet';
 
 /** Ugerne hvor sessionen står i planen. */
@@ -29,20 +30,13 @@ function pickWeek(plan: Plan, weeks: number[], wanted: number | undefined): numb
   return weeks.find((w) => w >= now) ?? weeks[0];
 }
 
-/** Et sikkert internt "tilbage"-link fra ?tilbage=. */
-function backFrom(search: URLSearchParams): { href: string; label: string } {
-  const href = search.get('tilbage');
-  if (href?.startsWith('/') && !href.startsWith('//')) return { href, label: 'Tilbage' };
-  return { href: '/indstillinger#plan', label: 'Indstillinger' };
-}
-
 /** /plan/<sessionId>?uge=<n>: ret en styrkesessions øvelser og gem som ny planversion. */
 export function PlanEditPage() {
   const [, params] = useRoute('/plan/:sessionId');
   const search = new URLSearchParams(useSearch());
   const { active } = usePlan();
   const session = active?.plan.sessions.find((s) => s.id === params?.sessionId);
-  const back = backFrom(search);
+  const back = backFrom(search, { href: '/indstillinger#plan', label: 'Indstillinger' });
 
   if (!active) return <Screen title="Ret session" back={back}><Muted>Henter planen …</Muted></Screen>;
   if (!session || session.kind !== 'styrke')
@@ -110,7 +104,7 @@ function Editor({
   const weekIndex = weeks.indexOf(week);
   const goWeek = (w: number | undefined) => {
     if (!w || (dirty && !confirm('Skifte uge? Dine ændringer slettes.'))) return;
-    navigate(`/plan/${session.id}?uge=${w}${back.label === 'Tilbage' ? `&tilbage=${encodeURIComponent(back.href)}` : ''}`, { replace: true });
+    navigate(`/plan/${session.id}?uge=${w}${back.href.startsWith('/indstillinger') ? '' : `&tilbage=${encodeURIComponent(back.href)}`}`, { replace: true });
   };
 
   const update = (at: Editing, patch: Partial<PlannedExercise>) =>

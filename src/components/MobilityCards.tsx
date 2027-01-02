@@ -30,7 +30,7 @@ export function MobilityCards({ className = 'mb-8 xl:mb-10' }: { className?: str
       {trends.map(({ test, points }) => {
         const { due, days, last } = measurementDue(points, todayIso(), reminderDays);
         return (
-          <InsetRow key={test.id} href={`/mobilitet#test-${test.id}`}>
+          <InsetRow key={test.id} href={`/mobilitet?tilbage=/#test-${test.id}`}>
             <IconTile category="mobility" />
             <RowText
               title={due ? `Tid til ${test.name.toLowerCase()}-måling` : test.name}

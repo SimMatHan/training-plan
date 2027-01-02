@@ -58,10 +58,13 @@ const STATE_WORD: Record<DayState, string> = { lavet: 'lavet', 'i-gang': 'i gang
 
 const TYPE_TONE = { styrke: 'strength', løb: 'run', cardio: 'run', mobilitet: 'mobility' } as const;
 
+/** Et pas' farve: planens slags, ellers træningens. */
+export const toneOfEntry = (e: DayEntry): Tone => (e.session ? toneOfKind(e.session.kind) : e.workout ? TYPE_TONE[e.workout.type] : 'rest');
+
 /** Prikkerne under en dag i ugebåndet, højst tre, og hele dagen i ord til skærmlæseren. */
 export function dayDots(entries: readonly DayEntry[]): { dots: { kind: DotKind; tone: Tone }[]; text: string } {
   return {
-    dots: entries.slice(0, 3).map((e) => ({ kind: DOT[e.state], tone: e.session ? toneOfKind(e.session.kind) : e.workout ? TYPE_TONE[e.workout.type] : 'rest' })),
+    dots: entries.slice(0, 3).map((e) => ({ kind: DOT[e.state], tone: toneOfEntry(e) })),
     text: entries.length ? entries.map((e) => `${e.title} ${STATE_WORD[e.state]}`).join(', ') : 'fri',
   };
 }

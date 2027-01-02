@@ -1,6 +1,6 @@
 import { PencilSimple, Plus, X } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useRoute } from 'wouter';
+import { Link, useLocation, useRoute, useSearch } from 'wouter';
 import type { Exercise, MobilityRound, Plan, Session } from '../../shared/plan.schema';
 import { newExerciseId } from '../../shared/planEdit';
 import type { MobilityCheck, Workout } from '../../shared/records.schema';
@@ -42,6 +42,7 @@ import { ButtonLink, PrimaryButton, SecondaryButton, TextButton } from '../ui/Bu
 import { HeroNumber } from '../ui/HeroNumber';
 import { Segmented } from '../ui/Segmented';
 import { Sheet } from '../ui/Sheet';
+import { backFrom } from '../lib/back';
 import { YogaPage } from './YogaPage';
 
 const MOBILITY = STEP_MOBILITY;
@@ -67,6 +68,8 @@ export function SessionPage() {
   const [, params] = useRoute('/session/:uuid');
   const uuid = params?.uuid;
   const [location, navigate] = useLocation();
+  // Luk går tilbage til Plan eller Log, når passet blev åbnet derfra.
+  const back = backFrom(new URLSearchParams(useSearch()), { href: '/', label: 'I dag' }).href;
   const { active, slug, refresh } = usePlan();
   const workout = useWorkout(uuid);
   const logs = useWorkoutLogs(uuid);
@@ -291,6 +294,7 @@ export function SessionPage() {
         <>
           <h1 className="sr-only">{name}</h1>
           <StageBar
+            back={back}
             workout={workout}
             sets={logs.sets}
             compact={passed || keyboard}
@@ -317,7 +321,7 @@ export function SessionPage() {
       {!stepped && (
         <header className="mb-4">
           <div className="flex items-center justify-between pt-5 pb-3.5">
-            <Link href="/" aria-label="Luk, det er gemt" className="glass-float grid size-11 place-items-center rounded-full text-ink transition-transform duration-100 ease-ios active:scale-[.97]">
+            <Link href={back} aria-label="Luk, det er gemt" className="glass-float grid size-11 place-items-center rounded-full text-ink transition-transform duration-100 ease-ios active:scale-[.97]">
               <X size={20} weight="bold" aria-hidden="true" />
             </Link>
             <SyncBadge quiet />

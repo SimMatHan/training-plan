@@ -24,7 +24,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
 
   const source = useMemo(() => {
     const pages = [
-      ...DESTINATIONS.map((d) => entry('Sider', d.href, d.label)),
+      ...DESTINATIONS.map((d) => entry('Sider', d.href, d.label, d.keywords)),
       entry('Sider', '/maal/tidslinje', 'Tidslinje', ['mål', 'milepæl', 'blok']),
       entry('Sider', '/mobilitet', 'Mobilitetstests', ['bevægelighed', 'måling']),
       entry('Sider', '/forslag', 'Forslag fra Claude'),

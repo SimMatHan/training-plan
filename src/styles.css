@@ -87,6 +87,9 @@
   --color-on-status-red: var(--on-status-red);
   --color-pain-red: var(--pain-red);
   --color-marker: var(--marker);
+  --color-run: var(--run);
+  --color-run-soft: var(--run-soft);
+  --color-run-deep: var(--run-deep);
   --color-cat-legs: var(--cat-legs);
   --color-cat-back: var(--cat-back);
   --color-cat-arms: var(--cat-arms);
@@ -124,6 +127,20 @@
 }
 @utility shadow-brand-button {
   box-shadow: var(--brand-button-shadow);
+}
+
+/* Fliserne på Log. */
+@utility tile-run {
+  background: var(--tile-run);
+}
+@utility tile-activity {
+  background: var(--tile-activity);
+}
+@utility tile-mobility {
+  background: var(--tile-mobility);
+}
+@utility tile-yoga {
+  background: var(--tile-yoga);
 }
 
 @utility pt-safe {

@@ -79,12 +79,16 @@ async function startSession(page: Page) {
 /** I dag på en løbedag (onsdag i uge 6), med eller uden dagens løb fra uret. */
 async function runDay(page: Page, measured = true) {
   await page.clock.setFixedTime(new Date(Date.parse(f.NOW) + 2 * 86_400_000 + 9 * 3_600_000));
-  const all = measured ? [f.todaysRun, ...f.corosActivities] : f.corosActivities;
+  await watchRuns(page, measured ? [f.todaysRun, ...f.corosActivities] : f.corosActivities);
+  await page.goto('/');
+}
+
+/** Uret har målt `all`; som standard også et løb i dag (onsdag), der ikke er logget. */
+async function watchRuns(page: Page, all = [f.todaysRun, ...f.corosActivities]) {
   await page.route('**/coros/activities*', (r) => {
     const date = new URL(r.request().url()).searchParams.get('date');
     return r.fulfill({ json: all.filter((a) => !date || a.date === date) });
   });
-  await page.goto('/');
 }
 
 /** I dag med dagens styrke. Start skal kunne ses over fanebjælken uden at rulle. */
@@ -99,9 +103,9 @@ async function today(page: Page) {
 }
 
 /** I dag, `days` dage efter mandag i uge 6. */
-async function atDay(page: Page, days: number) {
+async function atDay(page: Page, days: number, path = '/') {
   await page.clock.setFixedTime(new Date(Date.parse(f.NOW) + days * 86_400_000));
-  await page.goto('/');
+  await page.goto(path);
 }
 
 async function toFirstExercise(page: Page) {
@@ -297,8 +301,8 @@ const scenarios: Scenario[] = [
     name: '4l-eller-oevelse',
     run: async (p) => {
       await p.goto('/uge');
-      await p.getByRole('button', { name: 'Start Styrke B' }).click();
-      await p.waitForURL(/\/session\//);
+      await p.getByRole('link', { name: /Styrke B/ }).first().click();
+      await p.getByRole('button', { name: 'Start session' }).click();
       const card = p.getByRole('article', { name: /Kabelrows/ }).first();
       await card.getByRole('button', { name: 'Håndvægtsrows', exact: true }).click();
       await card.evaluate((e) => e.scrollIntoView({ block: 'start' }));
@@ -453,7 +457,23 @@ const scenarios: Scenario[] = [
   { name: '8-historik-oevelse-hele', full: true, run: (p) => p.goto('/historik/oevelse/enbens-rdl').then(() => p.getByText('Bedste resultat').waitFor()) },
   { name: '9-uge', run: (p) => p.goto('/uge').then(() => p.getByText('Styrke A').first().waitFor()) },
   { name: '9-uge-hele', full: true, run: (p) => p.goto('/uge').then(() => p.getByText('Styrke A').first().waitFor()) },
-  { name: '9-uge-forrige', run: (p) => p.goto('/uge?uge=5').then(() => p.getByText('Styrke A').first().waitFor()) },
+  { name: '9-uge-forrige', run: (p) => p.goto('/uge?uge=5').then(() => p.getByRole('heading', { name: /Uge 5/ }).waitFor()) },
+  { name: '9b-uge-onsdag', coros: 'forbundet', run: (p) => atDay(p, 2, '/uge').then(() => p.getByText('Styrke A').first().waitFor()) },
+  {
+    name: '9c-uge-menu',
+    run: async (p) => {
+      await p.goto('/uge');
+      await p.getByRole('button', { name: 'Flyt eller spring over: Styrke B' }).first().click();
+      await p.getByRole('dialog').waitFor();
+    },
+  },
+  // Et planlagt pas, der ikke er begyndt.
+  { name: '9d-pas-styrke', run: (p) => p.goto('/session/styrke-b?uge=6&dag=4').then(() => p.getByRole('button', { name: 'Start session' }).waitFor()) },
+  { name: '9e-pas-loeb', run: (p) => p.goto('/session/t2?uge=6&dag=3').then(() => p.getByRole('button', { name: 'Log løbet' }).waitFor()) },
+  // Log: med et løb fra uret, uden ur, og uden plan.
+  { name: '9f-log', coros: 'forbundet', run: (p) => watchRuns(p).then(() => atDay(p, 2, '/log')).then(() => p.getByText('Log det').waitFor()) },
+  { name: '9g-log-uden-ur', noWatch: true, run: (p) => p.goto('/log').then(() => p.getByRole('heading', { name: 'Kroppen' }).waitFor()) },
+  { name: '9h-log-loeb', rounds: true, run: (p) => atDay(p, 2, '/log').then(() => p.getByRole('button', { name: /Løb/ }).first().click()).then(() => p.getByText('Planens løb i dag').waitFor()) },
   { name: '17-kalender', run: (p) => p.goto('/kalender').then(() => p.getByText('November i tal').waitFor()) },
   { name: '17b-kalender-forrige', full: true, run: (p) => p.goto('/kalender?m=2026-10').then(() => p.getByText('Oktober i tal').waitFor()) },
   {
@@ -740,7 +760,8 @@ const scenarios: Scenario[] = [
   { name: '40n-desktop-uger', desktop: true, run: (p) => p.goto('/historik').then(() => p.getByRole('button', { name: 'Uger' }).click()).then(() => p.getByText('Uge 5').first().waitFor()) },
   { name: '40o-desktop-dialog', desktop: true, goals: true, run: (p) => p.goto('/maal').then(() => p.getByRole('button', { name: 'Indtast vægt' }).click()).then(() => p.getByRole('dialog').waitFor()) },
   { name: '41a-ny-i-dag', full: true, run: (p) => newUser(p, '/').then(() => p.getByText('Din første plan').waitFor()) },
-  { name: '41b-ny-uge', run: (p) => newUser(p, '/uge').then(() => p.getByRole('button', { name: 'Log træning' }).waitFor()) },
+  { name: '41b-ny-uge', run: (p) => newUser(p, '/uge').then(() => p.getByRole('heading', { name: 'Plan', exact: true }).waitFor()) },
+  { name: '41g-ny-log', run: (p) => newUser(p, '/log').then(() => p.getByRole('heading', { name: 'Kroppen' }).waitFor()) },
   { name: '41c-ny-kalender', run: (p) => newUser(p, '/kalender').then(() => p.getByText('i tal').first().waitFor()) },
   { name: '41d-ny-historik', run: (p) => newUser(p, '/historik').then(() => p.getByRole('button', { name: 'Log træning' }).waitFor()) },
   {

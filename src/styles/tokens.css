@@ -94,6 +94,16 @@
   /* Lysrefleksen hen over glasset ved en ny rekord. */
   --sheen: rgba(255, 255, 255, 0.9);
 
+  /* Løb i plan og grafer: løbet kraftigt, kommende svagt. */
+  --run: #f07f00;
+  --run-soft: #f3cf9f;
+  /* Fliserne på Log: hvid tekst har mindst 4,5:1 på hele fladen. Ens i lys og mørk. */
+  --run-deep: #b85c00;
+  --tile-run: linear-gradient(145deg, #b85c00, #a34a00);
+  --tile-activity: linear-gradient(145deg, #0a6fd6, #0755a8);
+  --tile-mobility: linear-gradient(145deg, #1a8038, #126229);
+  --tile-yoga: linear-gradient(145deg, #8a3ab8, #682a8d);
+
   /* Smertekortet ved gult og rødt lys, og tal oven på en statusfarve. */
   --on-status-green: #06330f;
   --on-status-yellow: #1d1a00;
@@ -157,6 +167,8 @@
     --ambient-pain: radial-gradient(460px 360px at 80% 40%, rgba(160, 160, 170, 0.26), rgba(160, 160, 170, 0) 72%);
     --ambient-stage: radial-gradient(430px 300px at 50% 14%, rgba(251, 42, 126, 0.5), rgba(251, 42, 126, 0) 72%), radial-gradient(260px 220px at 92% 4%, rgba(255, 80, 50, 0.38), rgba(255, 80, 50, 0) 72%);
     --sheen: rgba(255, 255, 255, 0.4);
+    --run: #ff9f0a;
+    --run-soft: rgba(255, 159, 10, 0.36);
     color-scheme: dark;
   }
 }
@@ -214,6 +226,8 @@
   --ambient-pain: radial-gradient(460px 360px at 80% 40%, rgba(160, 160, 170, 0.26), rgba(160, 160, 170, 0) 72%);
   --ambient-stage: radial-gradient(430px 300px at 50% 14%, rgba(251, 42, 126, 0.5), rgba(251, 42, 126, 0) 72%), radial-gradient(260px 220px at 92% 4%, rgba(255, 80, 50, 0.38), rgba(255, 80, 50, 0) 72%);
   --sheen: rgba(255, 255, 255, 0.4);
+  --run: #ff9f0a;
+  --run-soft: rgba(255, 159, 10, 0.36);
   color-scheme: dark;
 }
 

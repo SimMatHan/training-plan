@@ -6,14 +6,16 @@ import type { Session, Week } from '../../shared/plan.schema';
 import type { Workout } from '../../shared/records.schema';
 import { usePlan } from '../data/plan';
 import { startSession, statusOf, type SessionStatus } from '../data/workouts';
+import { withBack } from '../lib/back';
 import { SmallButton } from '../ui/Button';
 import { StatusLight } from '../ui/StatusLight';
 
 /**
  * Status for en planlagt session og en funktion, der starter eller åbner ugens træning.
  * `plannedDay` er planens dag og skelner forekomsterne, når sessionen står flere gange i ugen.
+ * `back` er siden, træningen lukker til (ellers I dag); så erstatter den også passets side i historikken.
  */
-export function useSessionOpener(session: Session, week: Week, workouts: Workout[] | undefined, plannedDay?: number) {
+export function useSessionOpener(session: Session, week: Week, workouts: Workout[] | undefined, plannedDay?: number, back?: string) {
   const { active } = usePlan();
   const [, navigate] = useLocation();
   const [busy, setBusy] = useState(false);
@@ -24,7 +26,7 @@ export function useSessionOpener(session: Session, week: Week, workouts: Workout
     setBusy(true);
     try {
       const uuid = workout?.uuid ?? (await startSession({ session, week, plannedDay, planVersion: active.meta.version }));
-      navigate(`/session/${uuid}`);
+      navigate(back ? withBack(`/session/${uuid}`, back) : `/session/${uuid}`, { replace: back !== undefined && location.pathname.startsWith('/session/') });
     } finally {
       setBusy(false);
     }

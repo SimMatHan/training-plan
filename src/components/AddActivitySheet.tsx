@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'wouter';
 import { weekForDate } from '../../shared/resolve';
 import { usePlan } from '../data/plan';
@@ -13,8 +13,11 @@ const ANDET = 'Andet …';
 const RUN = 'Løb';
 const DEFAULTS = ['Padel', 'Fodbold', 'Cykling', 'Svømning', 'Gåtur', 'Yoga'];
 
-/** Tilføj en aktivitet uden for planen, fx padel eller et løb. */
-export function AddActivitySheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+/**
+ * Tilføj en aktivitet uden for planen, fx padel eller et løb. `preset` er valgt på forhånd; med `only` er der ikke andet at
+ * vælge end dagen.
+ */
+export function AddActivitySheet({ open, onClose, preset = '', only = false, children }: { open: boolean; onClose: () => void; preset?: string; only?: boolean; children?: ReactNode }) {
   const { active } = usePlan();
   const [, navigate] = useLocation();
   const recent = useRecentActivities();
@@ -22,15 +25,15 @@ export function AddActivitySheet({ open, onClose }: { open: boolean; onClose: ()
   const [custom, setCustom] = useState(false);
   const [date, setDate] = useState(todayIso);
   const [busy, setBusy] = useState(false);
-  const choices = [...new Set([RUN, ...recent, ...DEFAULTS])].slice(0, 8);
+  const choices = [...new Set([RUN, ...(preset ? [preset] : []), ...recent, ...DEFAULTS])].slice(0, 8);
 
   // Frisk start hver gang arket åbnes.
   useEffect(() => {
     if (!open) return;
-    setName('');
+    setName(preset);
     setCustom(false);
     setDate(todayIso());
-  }, [open]);
+  }, [open, preset]);
 
   async function start() {
     const trimmed = name.trim();
@@ -47,9 +50,10 @@ export function AddActivitySheet({ open, onClose }: { open: boolean; onClose: ()
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={active ? 'Anden aktivitet' : 'Log træning'}>
+    <Sheet open={open} onClose={onClose} title={only ? preset : active ? 'Anden aktivitet' : 'Log træning'}>
+      {children}
       <p className="mb-4 text-secondary text-ink-2">{active && 'Træning uden for planen. '}Du logger tid, puls, RPE og evt. smerte bagefter.</p>
-      <ChoiceGrid
+      {!only && <ChoiceGrid
         label="Aktivitet"
         columns={3}
         options={[...choices, ANDET]}
@@ -58,13 +62,13 @@ export function AddActivitySheet({ open, onClose }: { open: boolean; onClose: ()
           setCustom(c === ANDET);
           setName(c === ANDET ? '' : c);
         }}
-      />
+      />}
       {custom && (
         <div className="mt-3">
           <TextField label="Hvilken aktivitet?" autoFocus type="text" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         </div>
       )}
-      <div className="mt-4">
+      <div className={only ? '' : 'mt-4'}>
         <TextField label="Dato" type="date" value={date} max={todayIso()} onChange={(e) => e.target.value && setDate(e.target.value)} />
       </div>
       <PrimaryButton onClick={() => void start()} disabled={!name.trim() || busy} className="mt-6">

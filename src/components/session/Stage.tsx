@@ -54,6 +54,7 @@ const press = 'transition-transform duration-100 ease-ios active:scale-[.97]';
  * Glasset er en flade bag teksten og ikke om den, for Safari på iPhone slørede ellers også bjælkens egen tekst.
  */
 export function StageBar({
+  back,
   workout,
   sets,
   compact,
@@ -65,6 +66,8 @@ export function StageBar({
   onFinish,
   onFigure,
 }: {
+  /** Hvor luk fører hen. */
+  back: string;
   workout: Workout;
   sets: SetLog[];
   compact: boolean;
@@ -83,7 +86,7 @@ export function StageBar({
     <div className="sticky top-[calc(env(safe-area-inset-top)-12px)] z-20 -mx-4 h-0">
       <div aria-hidden="true" className={`absolute inset-x-0 top-0 h-[130px] rounded-b-card transition-[opacity,visibility] duration-150 ease-ios ${compact ? 'glass-bar visible opacity-100' : 'invisible opacity-0'}`} />
       <div className="relative flex items-center gap-2 px-4 pt-5">
-        <Link href="/" aria-label="Luk træningen, den er gemt" className={`grid size-11 shrink-0 place-items-center rounded-full text-ink ${glass} ${press}`}>
+        <Link href={back} aria-label="Luk træningen, den er gemt" className={`grid size-11 shrink-0 place-items-center rounded-full text-ink ${glass} ${press}`}>
           <X size={20} weight="bold" aria-hidden="true" />
         </Link>
         <TimeAndVolume workout={workout} sets={sets} className={glass} sheen={sheen} onClick={onTime} />

@@ -1,11 +1,7 @@
 import { CaretLeft } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
-
-export interface Back {
-  href: string;
-  label: string;
-}
+import type { Back } from '../lib/back';
 
 /**
  * Sidens bredde og luft i siden, ens for indholdet og topbaren. Telefon: én spalte. Tablet: bredere luft, og `wide` fylder

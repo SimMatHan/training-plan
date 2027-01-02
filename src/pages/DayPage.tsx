@@ -27,6 +27,7 @@ import { formatDuration, formatPace } from '../logic/pace';
 import { ButtonLink, roundButton } from '../ui/Button';
 import { Figure } from '../ui/Figure';
 import { IconTile } from '../ui/IconTile';
+import { backFrom } from '../lib/back';
 import { Card, InsetList, InsetRow } from '../ui/InsetList';
 import { Muted, Screen } from '../ui/Screen';
 import { StatusLight } from '../ui/StatusLight';
@@ -34,14 +35,6 @@ import { PlanStatus } from './PlanStatus';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const ROUND_TITLE: Record<MobilityRound, string> = { morgen: 'Morgenrunde', aften: 'Aftenrunde' };
-
-/** Et sikkert internt "tilbage"-link fra ?tilbage=, ellers kalenderen for dagens måned. */
-function backFrom(search: URLSearchParams, date: string) {
-  const href = search.get('tilbage');
-  if (href?.startsWith('/') && !href.startsWith('//'))
-    return { href, label: href.startsWith('/uge') ? 'Uge' : href.startsWith('/historik') ? 'Historik' : href === '/' ? 'I dag' : 'Tilbage' };
-  return { href: `/kalender?m=${date.slice(0, 7)}`, label: 'Kalender' };
-}
 
 /** Træningens varighed i sekunder: logget tid, ellers fra start til slut. */
 export function durationOf(w: Workout): number | null {
@@ -120,7 +113,7 @@ export function DayPage() {
   const plan = useShownPlan();
   if (!plan) return <PlanStatus title="Dag" />;
   const today = todayIso();
-  const back = backFrom(search, date);
+  const back = backFrom(search, { href: `/kalender?m=${date.slice(0, 7)}`, label: 'Plan' });
   const query = search.get('tilbage') ? `?tilbage=${encodeURIComponent(search.get('tilbage')!)}` : '';
 
   const nav = (

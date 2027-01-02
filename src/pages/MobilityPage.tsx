@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useSearch } from 'wouter';
 import type { MobilityTest } from '../../shared/athletes';
 import { measurementDue, type MobilityPoint } from '../../shared/mobility';
 import { MobilityChart, useReminderDays } from '../components/MobilityCards';
@@ -9,6 +10,7 @@ import { Card, Group } from '../ui/InsetList';
 import { Muted, Screen } from '../ui/Screen';
 import { saveMeasurement, useMobilityTrends } from '../data/health';
 import { useMobilityTests } from '../data/plan';
+import { backFrom } from '../lib/back';
 import { formatShort, formatWithYear, todayIso } from '../lib/dates';
 import { formatDecimal } from '../logic/numbers';
 
@@ -17,7 +19,7 @@ export function MobilityPage() {
   const tests = useMobilityTests();
   const trends = useMobilityTrends(tests) ?? [];
   return (
-    <Screen title="Mobilitet" subtitle="Tests og målinger" back={{ href: '/', label: 'I dag' }}>
+    <Screen title="Mobilitet" subtitle="Tests og målinger" back={backFrom(new URLSearchParams(useSearch()), { href: '/log', label: 'Log' })}>
       {tests.length === 0 && <Muted>Ingen mobilitetstests endnu. De tilføjes under Indstillinger → Overvågning, eller som forslag fra Claude.</Muted>}
       {trends.map(({ test, points }) => (
         <TestSection key={test.id} test={test} points={points} />

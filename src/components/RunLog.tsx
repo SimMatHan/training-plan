@@ -21,6 +21,33 @@ export const watchLine = (a: CorosActivity) => {
   return [km && `${formatDecimal(Math.round(km * 100) / 100)} km`, a.durationSec && formatDuration(a.durationSec), pace && `${pace} /km`, a.avgHr && `puls ${a.avgHr}`].filter(Boolean).join(' · ');
 };
 
+/** Planens løb: hovedsæt, pause, fart og formål. */
+export function RunPlan({ session, scheduled }: { session: RunSession; scheduled?: ScheduledSession }) {
+  const plan = [
+    ['Hovedsæt', session.mainSet],
+    ['Pause', session.rest],
+    ['Målfart', session.targetPace],
+    ['Mål', scheduled?.targetKm ? formatRange(scheduled.targetKm, ' km') : scheduled?.targetMin ? formatRange(scheduled.targetMin, ' min') : undefined],
+    ['Opvarmning', session.warmup],
+    ['Formål', session.purpose],
+  ].filter((r): r is [string, string] => !!r[1]);
+  return (
+    <>
+      {scheduled?.condition && <p className="mb-3 rounded-card bg-surface px-4 py-3 text-headline">{scheduled.condition}</p>}
+      {plan.length > 0 && (
+        <dl className="mb-6 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 rounded-card bg-surface p-4 text-secondary">
+          {plan.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-ink-2">{k}</dt>
+              <dd className="num">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </>
+  );
+}
+
 /**
  * Log af løb, cardio og aktiviteter uden for planen (padel o.l.). Et løb udfyldes fra COROS (useWatchRun) og vises med
  * splits og puls; felterne bruges, når uret ikke har løbet, eller når tallene skal rettes.
@@ -35,32 +62,9 @@ export function RunLog({ workout, session, scheduled }: { workout: Workout; sess
   const thresholdHr = useThresholdHr();
   const [editing, setEditing] = useState(false);
 
-  const plan = (
-    session
-      ? [
-          ['Hovedsæt', session.mainSet],
-          ['Pause', session.rest],
-          ['Målfart', session.targetPace],
-          ['Mål', scheduled?.targetKm ? formatRange(scheduled.targetKm, ' km') : scheduled?.targetMin ? formatRange(scheduled.targetMin, ' min') : undefined],
-          ['Opvarmning', session.warmup],
-          ['Formål', session.purpose],
-        ]
-      : []
-  ).filter((r): r is [string, string] => !!r[1]);
-
   return (
     <section className="mb-10">
-      {scheduled?.condition && <p className="mb-3 rounded-card bg-surface px-4 py-3 text-headline">{scheduled.condition}</p>}
-      {plan.length > 0 && (
-        <dl className="mb-6 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 rounded-card bg-surface p-4 text-secondary">
-          {plan.map(([k, v]) => (
-            <div key={k} className="contents">
-              <dt className="text-ink-2">{k}</dt>
-              <dd className="num">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {session && <RunPlan session={session} scheduled={scheduled} />}
 
       {watch.used && !editing ? (
         <WatchRun activity={watch.used} thresholdHr={thresholdHr} onEdit={() => setEditing(true)} />

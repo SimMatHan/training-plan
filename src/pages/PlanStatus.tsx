@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { AthletePicker } from '../components/AthletePicker';
 import { PlanlessLog } from '../components/PlanlessLog';
 import { SecondaryButton } from '../ui/Button';
@@ -5,10 +6,10 @@ import { Muted, Screen } from '../ui/Screen';
 import { usePlan } from '../data/plan';
 
 /** Vises mens planen hentes første gang, hvis den ikke kan hentes, eller hvis der ingen plan er endnu. */
-export function PlanStatus({ title, picker = false }: { title: string; picker?: boolean }) {
+export function PlanStatus({ title, picker = false, accessory }: { title: string; picker?: boolean; accessory?: ReactNode }) {
   const { slug, loading, offline, error, none, refresh } = usePlan();
   return (
-    <Screen title={title}>
+    <Screen title={title} accessory={accessory}>
       {picker && <AthletePicker value={slug} />}
       {none && !loading ? (
         <>

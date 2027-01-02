@@ -63,28 +63,7 @@ function ProgressMark({ p }: { p: Progress }) {
   );
 }
 
-/**
- * Hele træningen på én skærm: mobilitet og alle øvelser med figur, dosering, sidste gang og
- * hvad der er nået i dag. I logningen springer et tryk på en række til øvelsen;
- * ellers åbner det øvelsens historik.
- */
-export function SessionOverview({
-  open,
-  onClose,
-  plan,
-  session,
-  weekNo,
-  workoutUuid,
-  sets = [],
-  mobilityChecks = [],
-  current,
-  onPick,
-  footer,
-  extraSlots = [],
-  layout = {},
-}: {
-  open: boolean;
-  onClose: () => void;
+interface OutlineProps {
   plan: Plan;
   session: Session;
   weekNo: number;
@@ -101,6 +80,38 @@ export function SessionOverview({
   extraSlots?: ResolvedSlot[];
   /** Dagens rækkefølge og fjernede sæt. */
   layout?: Layout;
+}
+
+/** Hele træningen i et ark (fra I dag). */
+export function SessionOverview({ open, onClose, ...outline }: OutlineProps & { open: boolean; onClose: () => void }) {
+  return (
+    <Sheet open={open} onClose={onClose} title="Hele træningen">
+      <SessionOutline {...outline} />
+    </Sheet>
+  );
+}
+
+/**
+ * Hele træningen på én skærm: mobilitet og alle øvelser med figur, dosering, sidste gang og
+ * hvad der er nået i dag. I logningen springer et tryk på en række til øvelsen;
+ * ellers åbner det øvelsens historik.
+ */
+export function SessionOutline({
+  plan,
+  session,
+  weekNo,
+  workoutUuid,
+  sets = [],
+  mobilityChecks = [],
+  current,
+  onPick,
+  footer,
+  extraSlots = [],
+  layout = {},
+  bare = false,
+}: OutlineProps & {
+  /** På passets egen side: uden navnet, som er sidens titel. */
+  bare?: boolean;
 }) {
   const [location] = useLocation();
   const strength = session.kind === 'styrke' ? resolveStrengthSession(plan, session.id, weekNo) : undefined;
@@ -138,17 +149,15 @@ export function SessionOverview({
     .join(' · ');
 
   return (
-    <Sheet open={open} onClose={onClose} title="Hele træningen">
-      <p className="text-headline">{session.name}</p>
-      <Muted className="mb-1">
-        Uge {weekNo} · {summary}
-      </Muted>
+    <>
+      {!bare && <p className="text-headline">{session.name}</p>}
+      <Muted className={bare ? 'num' : 'num mb-1'}>{bare ? summary : `Uge ${weekNo} · ${summary}`}</Muted>
       {workoutUuid && total.total > 0 && (
         <p className="num mb-4 text-secondary">
           {total.done} af {total.total} sæt lavet
         </p>
       )}
-      {!workoutUuid && <div className="mb-4" />}
+      {!workoutUuid && <div className={bare ? 'mb-2' : 'mb-4'} />}
 
       <InsetList inset={84} className="mb-4">
         {showMobility && plan.mobility && (
@@ -220,6 +229,6 @@ export function SessionOverview({
         </ButtonLink>
       )}
       {footer}
-    </Sheet>
+    </>
   );
 }
