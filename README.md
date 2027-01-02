@@ -208,7 +208,7 @@ npx wrangler d1 export traeningsnav --remote --output backup-før-fase6.sql
 **2. Deploy:** merge til `main`. Workers Builds kører `0015_maal.sql` før deployet. Manuelt (fx uden D1-adgang i
 buildet): `npm run db:migrate:remote` og så `npx wrangler deploy`.
 
-**3. Tjek:** åbn appen. Fanebjælken er nu **I dag, Uge, Mål, Kalender, Historik**; Indstillinger ligger bag avataren
+**3. Tjek:** åbn appen. Fanebjælken er nu **I dag, Plan, Log, Mål, Historik**; Indstillinger ligger bag avataren
 øverst til højre. **Mål** viser "Ingen mål endnu", og **Indstillinger → COROS** viser "Ingen målinger fra COROS endnu".
 
 **4. Genindlæs connectoren "Træningsnav – Simon"** i claude.ai (**Indstillinger → Connectors → Træningsnav – Simon →
@@ -397,7 +397,7 @@ Simons telefon:
 
 - [ ] Appen er opdateret, viser **Synket**, og historik, planversioner og trafiklys er som før.
 - [ ] **Indstillinger → Claude**: kontakten for COROS er slået til.
-- [ ] Atletvælgeren i **Uge** viser Karo, hvis hun svarede ja til træner, og ellers ikke.
+- [ ] Atletvælgeren i **Plan** viser Karo, hvis hun svarede ja til træner, og ellers ikke.
 - [ ] I projektet Simon svarer `hent_status` med `"navn": "Simon"`, også efter at Karos forbindelse er tilføjet.
 
 Karos telefon:
@@ -405,7 +405,7 @@ Karos telefon:
 - [ ] Passkey er oprettet i Safari, og hun er logget ind med Face ID i appen på hjemmeskærmen.
 - [ ] **I dag** siger "Din første plan", og hun ser intet af dit under Mål, Historik, Overvågning og Datakilder.
 - [ ] COROS står ingen steder i hendes app.
-- [ ] Hun logger et løb i flytilstand. Efter nettet er slået til, står der **Synket**, og løbet er i Kalender.
+- [ ] Hun logger et løb i flytilstand. Efter nettet er slået til, står der **Synket**, og løbet er i **Plan → Måned**.
 - [ ] I projektet Karo svarer `hent_status` med `"navn": "Karo"` og siger, at der ikke er en plan endnu.
 - [ ] Claude sender en plan med `foreslaa_ny_plan`. Forslaget står på **I dag** hos hende. Som træner kan du se det, men ikke
       godkende det.
@@ -745,7 +745,7 @@ Værktøjerne er tynde lag over `worker/services/` (ingen SQL i `worker/mcp/`). 
 
 ### Noter fra Claude
 
-Noter (`coach_notes`) synkes til telefonen som de andre data. De står på **I dag** (generelle og ugens), på **Uge** og
+Noter (`coach_notes`) synkes til telefonen som de andre data. De står på **I dag** (generelle og ugens), på **Plan** og
 på sessionen de hører til, til du trykker **Luk**.
 
 ### Sikkerhed
@@ -807,7 +807,7 @@ med en grund. `foreslaa_maal` laver et forslag, der vises i appen. De samme forl
   (virker straks, også for Claude). Den der inviterede dig, kan få trænerrollen herfra.
 - **Overvågning:** **Indstillinger → Overvågning**: smerte-monitors (fx "Venstre lyske") og mobilitetstests (fx Knee-to-wall,
   cm, pr. side). Claude kan foreslå dem med `foreslaa_overvaagning`.
-- **Atletvælger:** har du adgang til flere atleter, står en vælger øverst i **Uge** og **Historik**. Trænervisningen
+- **Atletvælger:** har du adgang til flere atleter, står en vælger øverst i **Plan** og **Historik**. Trænervisningen
   hentes fra serveren (kræver net), er skrivebeskyttet og tydeligt markeret med atletens navn. **I dag** viser altid kun
   din egen atlet.
 - **Log ud** (**Indstillinger → Konto**) sender først det, der venter, og viser antallet, hvis noget ikke kan sendes. Derefter
@@ -885,9 +885,24 @@ Logs: **Workers & Pages → traeningsnav → Logs** (observability er slået til
 
 ### Design
 
-Native iOS-følelse, lyst og luftigt, med én brandfarve: en pink-til-rød gradient. Hver skærm besvarer ét spørgsmål,
-og det vigtigste tal (sidste gangs tal) står stort i gradient.
+Native iOS-følelse med svævende glas over en rolig farve, der følger dagens pas. Hver skærm besvarer ét spørgsmål, og det
+vigtigste tal står stort i en pink-til-rød gradient. Lys og mørk følger telefonen.
 
+- **Baggrund** (`src/ui/Ambient.tsx`): to til tre radiale CSS-gradienter, der står stille. Styrke er pink, løb orange,
+  mobilitet grøn og hviledag indigo; er en monitor gul eller rød, er den grå. Et pas' egen side har passets farve.
+- **Glas** er fire utilities i `src/styles.css` med tokens i `tokens.css`: `glass-bar` (fanebjælke, topbar, pausetimer),
+  `glass-float` (runde knapper, tal i logningen, tooltip), `glass-sheet` (ark) og `glass-hero` (ét helte-kort pr. skærm).
+  Lister, tabeller, felter, grafer og lange tekster står på `--surface`. Aldrig glas på glas, højst fem slørede flader ad
+  gangen, og blur animeres aldrig. `backdrop-filter` må kun stå i `styles.css`. Uden støtte, ved "reducér gennemsigtighed"
+  eller øget kontrast på telefonen, og med kontakten **Indstillinger → Udseende → Reducér gennemsigtighed**
+  (`src/lib/transparency.ts`, gemt på telefonen) bliver glas til `--surface`.
+- **Form:** radius 28 på helte-kort, 22 på kort, 14 på felter, knapper og bjælker helt runde. Primærknappen er 54 px og
+  der er én pr. skærm; ved gult og rødt lys er Start neutral. Felter er hvide direkte på siden og grå på et kort (`--field`).
+- **Faner:** I dag, Plan, Log, Mål, Historik (`src/logic/navigation.ts`, også sidemenuen og ⌘K). `/uge` og `/kalender` er
+  Plan i visningen Uger og Måned, så gamle links med uge, måned eller dato rammer rigtigt.
+- **Bevægelse:** tryk svarer med `scale(.97)`, og gentagne handlinger er under 200 ms. Fra et kort til dets side bliver
+  rækkens titel til sidens titel (`src/lib/transition.ts`, View Transitions hvor de findes). Ved reduceret bevægelse er der
+  kun opacitet.
 - **Tokens** i `src/styles/tokens.css`: brand, flader og tekst (iOS-systemfarver), kategorifarver og trafiklys, lys og
   mørk. `src/styles.css` eksponerer dem for Tailwind og slår Tailwinds egne farver fra, så komponenter kun kan bruge
   tokens. Gradienten bruges kun til logo, heltetal, primærknap, graf, pausetimer og aktiv fane. Lille rød tekst bruger
@@ -896,15 +911,21 @@ og det vigtigste tal (sidste gangs tal) står stort i gradient.
   mellem sektioner (`Card` og `Group` i `src/ui/InsetList.tsx`). Sidens bredde står ét sted (`pageWidth` i
   `src/ui/LargeTitle.tsx`): én spalte på telefon, to kort ved siden af hinanden fra 768 px, sidespalte fra 1280 px.
   Skærmene skal også kunne bruges på 320 px.
-- **Rækkefølge:** hver side fortæller sit svar oppefra. **I dag:** smerte, dagens pas (øvelserne foldes ud i samme kort),
-  mobilitet, kroppen, resten af ugen, træning og mål, datakilder. **Mål:** næste A-mål (dage igen, nu, mål), hvor du er nu,
-  grafer, alle mål og tidslinjen.
+- **Rækkefølge:** hver side fortæller sit svar oppefra. **I dag:** ugen, smerten, dagens pas, søvn og HRV, mobilitet, forslag,
+  seneste træning og næste mål. Mangler morgenscoren, er den første spørgsmål, og en gul eller rød monitor er sidens største
+  kort (`src/components/today/`). **Plan:** km pr. uge og ugerne under hinanden fra denne uge. **Log:** løb fra uret, der ikke
+  er logget, og derefter alt, man selv kan logge eller måle. **Mål:** næste A-mål med vejen dertil
+  (`src/components/goals/GoalHero.tsx`), dets kurve, de andre mål, hvor du er nu, grafer og tidslinjen.
+- **Løbepas** (`src/components/RunPlan.tsx`): blokkene tegnes kun, når hovedsæt, pause og opvarmning kan læses helt i planens
+  tekst, og alle varigheder er i tid (`src/logic/runBlocks.ts`). Ellers står teksten i samme kort uden figur.
 - **Grafer** (`src/ui/TimeChart.tsx`, `LineChart.tsx`) tegnes i rigtige pixels. Aksens trin (`src/logic/ticks.ts`) er tal, etiketten kan vise
   uden at runde af (tider i hele sekunder og minutter); tætte punkter bliver til små prikker, og kilderne forklares kun,
   når der er mere end én.
+  Man trækker langs kurven (`src/ui/scrub.ts`), trykker eller bruger piletasterne; lodret scroll virker stadig. Overskriften er
+  konklusionen, når målingerne bærer den, ellers grafens navn (`trendTitle` i `src/logic/conclusion.ts`).
 - **To rammer, samme sider** (`src/components/AppFrame.tsx`): under 1024 px fanebjælken i bunden, derover en fast
   sidemenu til venstre (`src/desktop/`). Bredden står i `--nav-w`, som faste elementer (topbar, pausetimer) også starter
-  efter. Fra 1280 px har I dag, Uge og øvelsens historik en sidespalte (`Columns` i `src/ui/Screen.tsx`), Historik viser
+  efter. Fra 1280 px har I dag, Plan og øvelsens historik en sidespalte (`Columns` i `src/ui/Screen.tsx`), Historik viser
   listen og den valgte øvelse side om side, og ark er dialoger midt på skærmen. Kalenderen viser sessionernes navne fra
   1024 px.
 - **Søgning på computer:** ⌘K / Ctrl+K hopper til en side, øvelse, et mål eller en indstilling. Virker offline.
@@ -913,12 +934,15 @@ og det vigtigste tal (sidste gangs tal) står stort i gradient.
   workeren gemmer den første gang, den bruges). Kan den ikke hentes, bruges fanebjælken. Siderne bygges af `src/ui/`.
 - **Systemfonten** (SF Pro på iPhone), tabulære cifre overalt. Ingen fontfiler.
 - **Primitiver** i `src/ui/`: `LargeTitle`, `InsetList`, `ExerciseRow`, `HeroNumber`, knapper, `Segmented`, `Wheel`
-  (talhjul), `Ring`, `TabBar`, `Sheet`, `LineChart`, felter og trafiklys. Skærmene bygges kun af dem.
+  (talhjul), `Ring`, `TabBar`, `Sheet`, `LineChart`, felter og trafiklys. `Ambient`, `ScoreSlider`. Skærmene bygges kun af dem.
   `/dev/ui` viser dem alle i lys og mørk; siden findes kun i dev-build (`npm run dev`).
 - **Ikonfliser:** kategorien kommer fra planens fokusområde (`src/logic/category.ts`). Ikoner er
   [Phosphor](https://phosphoricons.com) (MIT).
-- **Logning** er bygget som Hevy: hele træningen på én side. Øverst varighed, volumen (kg × reps) og sæt; toppen har
-  pausetimeren og **Afslut** (smerte, RPE og note). Mobiliteten står først og kan foldes sammen. Hver øvelse er et kort
+- **Logning** er bygget som Hevy: hele træningen på én side. Scenen øverst (`src/components/session/Stage.tsx`) viser figuren
+  for den øvelse, man er nået til, og bliver lav, når siden ruller, eller tastaturet er åbent; derover luk, tid, volumen og
+  **Afslut**. Fremdriftslinjen har ét led til mobiliteten og ét pr. øvelse. Pausetimeren vokser ud af ✓ og kan trækkes op til
+  den store ring. Afslutningen (`session/Summary.tsx`) sammenligner volumen, tid og sæt med samme pas sidst; smerten er én
+  skyder, der er grå og ikke gemmes, før den er rørt. Mobiliteten står først og kan foldes sammen. Hver øvelse er et kort
   med figur, navn (tryk: historik), piller for pause, note og RPE, og sættene som en tabel **Sæt · Sidst · Kg · Reps · ✓**
   med **Fjern sæt** og **Tilføj sæt** under. Felterne viser sidste gangs tal (ellers planens mål) i gråt, så et sæt magen til sidst er ét
   tryk på ✓; skriver man et tal, gemmes det i stedet. Et færdigt sæt bliver grønt. Ensidige øvelser logges som runder
@@ -926,14 +950,14 @@ og det vigtigste tal (sidste gangs tal) står stort i gradient.
   sig (valget huskes pr. øvelse på telefonen). Menuen har også "Samme som sidst", alternativet, historikken og **Flyt
   op/ned** (dagens rækkefølge, fx flere øvelser ved samme maskine i træk; et superset flyttes samlet). Slår et
   sæt rekorden (vægt × reps), får øvelsen "Ny rekord".
-- **Hele træningen:** "Se hele træningen" ved Øvelser på I dag viser hele sessionen i ét ark: figur, dosering, sidste
+- **Hele træningen:** "Se hele træningen" i dagens kort på I dag viser hele sessionen i ét ark: figur, dosering, sidste
   gang og fremskridt pr. øvelse, talt i runder.
-- **Kalender** (femte fane, `/kalender?m=YYYY-MM`): måneden mandag–søndag med planens ugenummer i venstre side og en prik
-  pr. session i kategoriens farve: fyldt = lavet, ring = planlagt, grå ring = misset eller sprunget over (plus en grøn
+- **Måned** (i Plan, `/kalender?m=YYYY-MM`): måneden mandag–søndag med planens ugenummer i venstre side og en prik
+  pr. session i passets farve: fyldt = lavet, ring = planlagt, grå ring = misset eller sprunget over (plus en grøn
   prik for en dag med mobilitetsrunde). Samme regler som kalenderfeedet: en lavet session står på den dag, den blev
   lavet, en planlagt på sin (evt. flyttede) dag (`src/logic/calendar.ts`). Under gitteret står måneden i tal
   (træninger, løbe-km, dage med mobilitet). Alt læses fra den lokale database, så kalenderen virker offline.
-- **Dagens overblik** (`/dag/<dato>`): tryk på en dag i kalenderen, på datoen i en ugerække under **Uge** eller på
+- **Dagens overblik** (`/dag/<dato>`): tryk på en dag i kalenderen, på en dag i ugebåndet på **I dag** eller på
   ugedagen i et ugekort under **Historik → Uger**. Øverst sæt, volumen, løbe-km og tid for dagen; derefter hver
   session med status (lavet, planlagt, misset, sprunget over, "planlagt torsdag" hvis den er lavet en anden dag),
   varighed, RPE, smerte pr. monitor med trafiklys og noten. Lavede styrkesessioner viser hver øvelse med figur, sæt,
@@ -979,15 +1003,15 @@ og det vigtigste tal (sidste gangs tal) står stort i gradient.
 
 ### Flytning og andre aktiviteter
 
-- **Flyt en session:** ⋯ ud for en session, der ikke er lavet, flytter den til en anden dag i
+- **Flyt en session:** ⋯ ud for et pas i **Plan**, eller **Flyt** på passets egen side, flytter den til en anden dag i
   samme uge. Flytningen gemmes i `schedule_overrides`, og planen ændres ikke. Står sessionen flere gange i
   ugen, flyttes kun den ene forekomst (`planned_day`), og den kan ikke lægges på en dag, hvor sessionen står i forvejen.
   `shared/schedule.ts` lægger flytningerne ovenpå planen for appen, `getWeek` og ugeopsummeringen
   (og kalenderfeedet i fase 2).
-- **Spring over:** samme ark (⋯ ud for en session) kan markere en session som sprunget over med en årsag
+- **Spring over:** samme ark kan markere en session som sprunget over med en årsag
   (fx "Lyske/smerte") og en note. Den gemmes som en træning med `skipped_at` og `skip_reason` og vises i
   ugen og historikken i stedet for "Misset". Den kan fortrydes.
-- **Anden aktivitet** (padel, fodbold …): en træning uden for planen med `type = 'cardio'` og sportens
+- **Anden aktivitet** (padel, fodbold …) logges under **Log** eller på I dag: en træning uden for planen med `type = 'cardio'` og sportens
   navn i `workouts.activity`. Du logger tid, puls, evt. distance, RPE, note og smerte. Den tæller med i
   trafiklyset men ikke som en planlagt session.
 
@@ -1025,7 +1049,7 @@ Trafiklyset gælder pr. monitor (`monitors`, fx "Venstre lyske") og pr. session;
 - **Afventer:** morgenscoren mangler. **Ukendt:** scoren under træning mangler. En kendt score i det gule eller røde
   område afgør farven, selv om den anden mangler.
 - **Tendens** (en advarsel, ikke en farve): "stigende", når gennemsnittet af morgenscorerne de sidste 7 dage er mindst 1
-  højere end i de 7 dage før. Vises på **Uge** (i den aktuelle uge) og i `hent_status`.
+  højere end i de 7 dage før. Vises på **Plan** (i den aktuelle uge) og i `hent_status`.
 - **Handling:** grøn → fortsæt og progressér; gul → ét trin tilbage; rød → stop, nogen skal se på det.
 
 Farven gemmes ingen steder: den beregnes ved læsning ud fra scorerne og monitorens grænser, så al historik altid vises
@@ -1218,7 +1242,7 @@ uge, loftet (forrige uges km + 10 %), uger over loftet og planens lette uger.
 Km pr. uge og længste løb regnes på hele uger: den igangværende uge tæller først med, når den er slut, eller når målet
 allerede er nået i den. Planlagt km læses af ugens `kmLabel`; "9 km + 21,1" er 30,1.
 
-**Fremgang.** Øverst i Mål, også uden mål (`shared/fremgang.ts`, `src/components/Progression.tsx`):
+**Fremgang.** **Her er du nu** i Mål, også uden mål (`shared/fremgang.ts`, `src/components/Progression.tsx`):
 
 - **Km pr. uge:** denne og sidste uge mod planen, snit af de seneste 4 hele uger (og ændringen fra de 4 før), og en graf
   fra 7 uger tilbage til planens slutning. Løb, der kun ligger på uret, tæller ikke med, men kan føjes til loggen herfra.
@@ -1255,16 +1279,16 @@ man målingen i Withings-appen, kommer den med. Hver hentning tager den seneste 
 Withings følger med. Koden ligger i `worker/services/withings/`; tokens gemmes som COROS' (krypteret i D1, nøglen i KV),
 og der bedes kun om adgang til målinger (`user.metrics`).
 
-**Forsiden.** **I dag** viser smerte, dagens pas, form (HRV, hvilepuls og restitution hver for sig, aldrig én samlet
+**Forsiden.** **I dag** viser ugen, smerte, dagens pas, form (HRV, hvilepuls og restitution hver for sig, aldrig én samlet
 score), søvn (mod dit snit for de seneste 14 nætter), resten af ugen, seneste træning, nedtælling og datakilder. Et kort uden data siger, hvad der mangler. Pulszonerne er et
 skøn: tid pr. zone regnes ud fra pulsen pr. minut og tærskelpulsen (profilens, ellers den seneste fra COROS). Splits i
 tabel står på dagssiden. Udvalget ligger i `src/logic/dashboard.ts`, kortene i `src/components/dashboard/`.
 
-**Uge.** Hvert løb viser sine kilometer: planens før løbet ("5 km"), og bagefter det løbede mod planen ("5,25 km af 5 km").
+**Plan.** Hvert løb viser sine kilometer: planens før løbet ("5 km"), og bagefter det løbede mod planen ("5,25 km af 5 km").
 Planens tal er `targetKm`, ellers tallet i ugens tekst ("Rolig 5 km"; `plannedKm` i `src/lib/sessions.ts`). Siger planen
 det ikke, vises der ikke et tal.
 
-**Skærme.** Mål: næste A-mål øverst, så Fremgang (**Her er du nu**), grafer, resten efter prioritet, pausede og afsluttede. Mobil: karrusel med minigrafer og
+**Skærme.** Mål: næste A-mål med vejen dertil og kurven øverst, så de andre mål (aktive, pausede og afsluttede), Fremgang (**Her er du nu**) og grafer. Mobil: karrusel med minigrafer og
 tidslinjen som lodret liste pr. uge. Desktop (≥ 1024 px): tidslinje og detalje
 side om side, og graferne i to spalter. Tidslinjen viser mindst 4 uger tilbage og 12 frem med ugenumre og måneder; blokeringer er
 skraverede hen over alle rækker. Blokkene overlapper ikke: en afløst plan slutter dagen før den nye begynder. Kun atleten kan oprette og rette; en træner ser alt og foreslår via Claude.
