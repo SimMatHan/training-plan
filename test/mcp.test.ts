@@ -388,10 +388,7 @@ describe('læseværktøjer', () => {
     const p = (await call('hent_profil')).data;
     expect(p).toMatchObject({ navn: 'Simon', plan: { version: 1, uger: 14, start: '2026-09-28' } });
     expect(p.mobilitetstests[0]).toMatchObject({ navn: 'Knee-to-wall', enhed: 'cm', prSide: true, aktiv: true });
-    expect(p.adgang).toEqual([
-      { navn: 'Simon', rolle: 'ejer' },
-      { navn: 'Karo', rolle: 'traener' },
-    ]);
+    expect(p.adgang).toBe('atleten selv og 1 træner');
   });
 });
 

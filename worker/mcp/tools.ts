@@ -19,7 +19,7 @@ import type { Workout } from '../../shared/records.schema';
 import { dateOfDay, formatDose, formatIntensity, getExercise, getSession, planEndDate, weekForDate } from '../../shared/resolve';
 import { getAt, JsonPatch, PatchError } from '../../shared/jsonPatch';
 import { assignToOccurrences, inPlanWeek, isRepeated, occurrenceKey } from '../../shared/schedule';
-import { getSharing, listMobilityTests, listMonitors, type Athlete } from '../services/athletes';
+import { listMobilityTests, listMonitors, type Athlete } from '../services/athletes';
 import { recordMcpCall, type McpErrorKind } from '../services/audit';
 import { addDays, todayInCopenhagen } from '../services/clock';
 import { ForbiddenError, NotFoundError, ValidationError } from '../services/errors';
@@ -335,18 +335,17 @@ export const TOOLS: ToolDef[] = [
     name: 'hent_profil',
     title: 'Atletens profil',
     description:
-      'Atletens navn, tærskelpuls, smerte-monitors med trafiklysets grænser og mobilitetstests (med id), aktiv planversion og periode, og hvem der har adgang med hvilken rolle. ' +
+      'Atletens navn, tærskelpuls, smerte-monitors med trafiklysets grænser og mobilitetstests (med id), aktiv planversion og periode, og om en træner har adgang. ' +
       'Brug den før du laver en ny plan eller foreslår ændringer af overvågningen (også grænserne, med foreslaa_overvaagning).',
     input: z.object({}),
     readOnly: true,
     async run({ db, athlete }) {
-      const [monitors, tests, active, owner] = await Promise.all([
+      const [monitors, tests, active, coaches] = await Promise.all([
         listMonitors(db, athlete.id),
         listMobilityTests(db, athlete.id),
         findActivePlan(db, athlete.id),
-        db.prepare("SELECT user_id FROM athlete_access WHERE athlete_id = ? AND role = 'ejer' LIMIT 1").bind(athlete.id).first<number>('user_id'),
+        db.prepare("SELECT COUNT(*) AS n FROM athlete_access WHERE athlete_id = ? AND role = 'traener'").bind(athlete.id).first<number>('n'),
       ]);
-      const sharing = owner ? await getSharing(db, athlete.id, owner) : { access: [] };
       return {
         navn: athlete.name,
         tærskelpuls: athlete.threshold_hr,
@@ -362,7 +361,8 @@ export const TOOLS: ToolDef[] = [
               slut: planEndDate(active.plan),
             }
           : 'ingen aktiv plan endnu',
-        adgang: sharing.access.map((a) => ({ navn: a.name, rolle: a.role })),
+        // Uden navne: forbindelsen handler kun om atleten. Hvem det er, står i appen under Indstillinger → Deling.
+        adgang: coaches ? `atleten selv og ${coaches} ${coaches === 1 ? 'træner' : 'trænere'}` : 'kun atleten selv',
       };
     },
   }),
