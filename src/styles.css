@@ -16,20 +16,24 @@
 
   /* Typografi (iOS-roller). */
   --text-large-title: 34px;
-  --text-large-title--line-height: 41px;
+  --text-large-title--line-height: 40px;
   --text-large-title--letter-spacing: -0.02em;
   --text-large-title--font-weight: 700;
   --text-title: 22px;
   --text-title--line-height: 28px;
   --text-title--letter-spacing: -0.01em;
   --text-title--font-weight: 700;
-  --text-hero: 64px;
+  --text-card-title: 28px;
+  --text-card-title--line-height: 34px;
+  --text-card-title--letter-spacing: -0.02em;
+  --text-card-title--font-weight: 700;
+  --text-hero: 60px;
   --text-hero--line-height: 1;
-  --text-hero--letter-spacing: -0.03em;
+  --text-hero--letter-spacing: -0.04em;
   --text-hero--font-weight: 700;
   --text-unit: 20px;
   --text-unit--line-height: 1;
-  --text-unit--font-weight: 600;
+  --text-unit--font-weight: 700;
   --text-headline: 17px;
   --text-headline--line-height: 22px;
   --text-headline--font-weight: 600;
@@ -44,12 +48,13 @@
   --text-footnote--line-height: 18px;
   --text-caption: 11px;
   --text-caption--line-height: 13px;
-  --text-tab: 10px;
-  --text-tab--line-height: 12px;
+  --text-tab: 11px;
+  --text-tab--line-height: 13px;
   --text-tab--font-weight: 500;
 
-  --radius-card: 16px;
-  --radius-button: 14px;
+  --radius-hero: 28px;
+  --radius-card: 22px;
+  --radius-field: 14px;
   --radius-tile: 10px;
 
   --ease-ios: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -64,11 +69,11 @@
   --color-ink-3: var(--ink-3);
   --color-separator: var(--separator);
   --color-fill: var(--fill);
+  --color-field: var(--field);
   --color-segment: var(--segment);
   --color-hover: color-mix(in srgb, var(--ink) 3.5%, transparent);
   --color-fill-strong: var(--fill-strong);
   --color-placeholder: var(--placeholder);
-  --color-chrome: var(--chrome);
   --color-scrim: var(--scrim);
   --color-brand-pink: var(--brand-pink);
   --color-brand-red: var(--brand-red);
@@ -78,6 +83,14 @@
   --color-status-green: var(--status-green);
   --color-status-yellow: var(--status-yellow);
   --color-status-red: var(--status-red);
+  --color-on-status-green: var(--on-status-green);
+  --color-on-status-yellow: var(--on-status-yellow);
+  --color-on-status-red: var(--on-status-red);
+  --color-pain-red: var(--pain-red);
+  --color-marker: var(--marker);
+  --color-run: var(--run);
+  --color-run-soft: var(--run-soft);
+  --color-run-deep: var(--run-deep);
   --color-cat-legs: var(--cat-legs);
   --color-cat-back: var(--cat-back);
   --color-cat-arms: var(--cat-arms);
@@ -109,23 +122,103 @@
   background: var(--brand-gradient);
 }
 
+/* Primærknappen og små piller med hvid tekst. */
+@utility bg-brand-button {
+  background: var(--brand-button);
+}
+@utility shadow-brand-button {
+  box-shadow: var(--brand-button-shadow);
+}
+
+/* Fliserne på Log. */
+@utility tile-run {
+  background: var(--tile-run);
+}
+@utility tile-activity {
+  background: var(--tile-activity);
+}
+@utility tile-mobility {
+  background: var(--tile-mobility);
+}
+@utility tile-yoga {
+  background: var(--tile-yoga);
+}
+
 @utility pt-safe {
   padding-top: env(safe-area-inset-top);
 }
 
 @utility pb-safe {
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--safe-bottom);
 }
 
-/* Plads til fanebjælken nederst. */
+/* Fanebjælkens afstand til skærmens bund: 18 px, og på iPhone lige over hjemmestregen. */
+@utility pb-pill {
+  padding-bottom: max(18px, calc(var(--safe-bottom) - 10px));
+}
+
+/* Plads til fanebjælken nederst: pillen (64 px), dens afstand til bunden og luft over. */
 @utility pb-tabbar {
-  padding-bottom: calc(env(safe-area-inset-bottom) + 6rem);
+  padding-bottom: calc(max(18px, calc(var(--safe-bottom) - 10px)) + 88px);
 }
 
-@utility blur-chrome {
-  background: var(--chrome);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
+/* Baggrundslaget (src/ui/Ambient.tsx). */
+@utility ambient-strength {
+  background-image: var(--ambient-strength);
+}
+@utility ambient-stage {
+  background-image: var(--ambient-stage);
+}
+@utility ambient-run {
+  background-image: var(--ambient-run);
+}
+@utility ambient-mobility {
+  background-image: var(--ambient-mobility);
+}
+@utility ambient-rest {
+  background-image: var(--ambient-rest);
+}
+@utility ambient-pain {
+  background-image: var(--ambient-pain);
+}
+
+/* ─── Glas ───────────────────────────────────────────────────────────────────
+   Fire slags, og kun dem: aldrig glas oven på glas, aldrig under lister, felter, grafer eller lange tekster, og højst
+   fem ad gangen. Farver og skygger er tokens; sløringen står her som faste værdier, også med -webkit- (Safari).
+   Glas gør --ink-2 og --brand-ink kraftigere, så al tekst på fladen følger med. Uden gennemsigtighed bliver de til
+   --surface (nederst i filen). */
+@utility glass-bar {
+  --ink-2: var(--ink-2-bar);
+  --brand-ink: var(--brand-ink-bar);
+  background: var(--glass-bar);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--glass-edge), var(--glass-bar-shadow);
+}
+@utility glass-float {
+  --ink-2: var(--ink-2-bar);
+  background: var(--glass-float);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: var(--glass-edge), var(--glass-float-shadow);
+}
+@utility glass-sheet {
+  background: var(--glass-sheet);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  backdrop-filter: blur(32px) saturate(180%);
+  box-shadow: var(--glass-edge), var(--shadow-float);
+}
+@utility glass-hero {
+  --ink-2: var(--ink-2-hero);
+  --fill: var(--fill-hero);
+  background: var(--glass-hero);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: var(--glass-edge), var(--glass-hero-shadow);
+}
+
+@utility glass-neutral {
+  --glass-hero-shadow: var(--glass-neutral-shadow);
 }
 
 @layer base {
@@ -135,8 +228,8 @@
   }
 
   body {
+    /* Ingen baggrund her: html har den, og Ambient ligger imellem. */
     min-height: 100dvh;
-    background: var(--bg);
     color: var(--ink);
     font-family: var(--font-sans);
     font-size: 17px;
@@ -243,6 +336,69 @@
   }
 }
 
+/* Fra kort til detalje (src/lib/transition.ts). Et nyt tryk går igennem, mens skiftet kører. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+::view-transition-group(titel) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Titlen skifter størrelse, men strækkes ikke. */
+::view-transition-old(titel),
+::view-transition-new(titel) {
+  width: auto;
+  height: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation-duration: 1ms;
+  }
+}
+
+/* Felter er hvide direkte på siden; på en flade eller et ark er de grå. */
+:root {
+  --field: var(--surface);
+}
+.bg-surface,
+.glass-sheet,
+.glass-hero {
+  --field: var(--fill);
+}
+
+@keyframes sheen {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(320%) skewX(-18deg);
+  }
+}
+/* Figuren i logningens scene: bliver mindre og svagere, mens siden ruller forbi den. */
+@keyframes stage-out {
+  to {
+    transform: translateY(24px) scale(0.72);
+    opacity: 0;
+  }
+}
+
+/* Én lysrefleks hen over en glasflade (ny rekord). Ligger i fladen, som skal have overflow: clip. */
+@utility animate-sheen {
+  background: linear-gradient(90deg, transparent, var(--sheen), transparent);
+  animation: sheen 700ms var(--ease) both;
+}
+@utility stage-figure {
+  transform-origin: 50% 100%;
+  @supports (animation-timeline: scroll()) {
+    animation: stage-out linear both;
+    animation-timeline: scroll();
+    animation-range: 0 220px;
+  }
+}
 @utility animate-sheet {
   animation: sheet-up 240ms var(--ease);
 }
@@ -263,6 +419,11 @@
   animation: pop 220ms var(--ease);
 }
 
+/* Logningen har sit eget lag (data-tone="stage"); dagens styrkefarve ligger ikke også under det. */
+body:has([data-tone='stage']) [data-tone='strength'] {
+  display: none;
+}
+
 dialog[open]::backdrop {
   animation: fade-in 240ms var(--ease);
 }
@@ -273,6 +434,13 @@ dialog[open]::backdrop {
   .animate-roll,
   .animate-pop {
     animation: fade-in 200ms var(--ease);
+  }
+  .stage-figure,
+  .animate-sheen {
+    animation: none;
+  }
+  .animate-sheen {
+    display: none;
   }
   *,
   *::before,
@@ -286,5 +454,32 @@ dialog[open]::backdrop {
 @layer components {
   .astryx-command-palette-input input:focus-visible {
     outline: none;
+  }
+}
+
+/* ─── Uden gennemsigtighed ────────────────────────────────────────────────────
+   Telefonens indstilling, kontakten i Indstillinger (src/lib/transparency.ts) eller en browser uden backdrop-filter:
+   glas bliver til --surface. Står uden for lagene, så det altid vinder over utilities. */
+:root[data-solid] :is(.glass-bar, .glass-float, .glass-sheet, .glass-hero) {
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass-bar,
+  .glass-float,
+  .glass-sheet,
+  .glass-hero {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-bar,
+  .glass-float,
+  .glass-sheet,
+  .glass-hero {
+    background: var(--surface);
   }
 }

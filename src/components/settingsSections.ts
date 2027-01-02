@@ -1,6 +1,6 @@
 // Sektionerne i Indstillinger: titel, ikon og en kort forklaring. Bruges både af sektionernes
 // overskrifter og af oversigten øverst, så de altid stemmer overens.
-import { Bell, CalendarBlank, ClipboardText, Database, DeviceMobile, Heartbeat, LockKey, Sparkle, UserCircle, UserPlus, Users, Watch, type Icon } from '@phosphor-icons/react';
+import { Bell, CalendarBlank, CircleHalf, ClipboardText, Database, DeviceMobile, Heartbeat, LockKey, Sparkle, UserCircle, UserPlus, Users, Watch, type Icon } from '@phosphor-icons/react';
 
 export interface SettingsSection {
   id: string;
@@ -28,6 +28,7 @@ export const SECTIONS = {
   sikkerhed: section('sikkerhed', 'Sikkerhed', LockKey, 'Du logger ind med en passkey (Face ID). Passkeys fra iCloud-nøgleringen virker på alle dine Apple-enheder.'),
   brugere: section('brugere', 'Brugere', UserPlus, 'Invitér nye brugere. Som admin kan du ikke se andres træning.'),
   data: section('data', 'Data', Database, 'Alle dine træninger, sæt, noter, smerte- og mobilitetsmålinger samt planversioner som én JSON-fil.'),
+  udseende: section('udseende', 'Udseende', CircleHalf, 'Gælder kun på denne enhed.'),
   app: section('app', 'App', DeviceMobile, 'Version og opdateringer.'),
 } satisfies Record<string, SettingsSection>;
 

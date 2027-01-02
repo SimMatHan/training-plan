@@ -223,7 +223,7 @@ export function WeekCard({ week, isCurrent, plan, readOnly = false }: { week: We
     readOnly ? (
       text
     ) : (
-      <Link href={href} className="underline decoration-separator underline-offset-4">
+      <Link href={href} className="relative underline decoration-separator underline-offset-4 before:absolute before:-inset-x-2 before:-inset-y-3">
         {text}
       </Link>
     );

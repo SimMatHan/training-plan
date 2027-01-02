@@ -12,6 +12,7 @@ import { SmallButton, TextButton } from '../ui/Button';
 import { Card } from '../ui/InsetList';
 import { ErrorText } from '../ui/Screen';
 import { ActivityBreakdown } from './dashboard/ActivityBreakdown';
+import { PainRuleNote, RunPlan } from './RunPlan';
 import { NumberField } from './NumberField';
 
 /** "5,25 km · 29:24 · 5:36 /km · puls 140" */
@@ -34,36 +35,22 @@ export function RunLog({ workout, session, scheduled }: { workout: Workout; sess
   const watch = useWatchRun(usePlan().slug, workout);
   const thresholdHr = useThresholdHr();
   const [editing, setEditing] = useState(false);
-
-  const plan = (
-    session
-      ? [
-          ['Hovedsæt', session.mainSet],
-          ['Pause', session.rest],
-          ['Målfart', session.targetPace],
-          ['Mål', scheduled?.targetKm ? formatRange(scheduled.targetKm, ' km') : scheduled?.targetMin ? formatRange(scheduled.targetMin, ' min') : undefined],
-          ['Opvarmning', session.warmup],
-          ['Formål', session.purpose],
-        ]
-      : []
-  ).filter((r): r is [string, string] => !!r[1]);
+  const measured = !!watch.used && !editing;
 
   return (
-    <section className="mb-10">
-      {scheduled?.condition && <p className="mb-3 rounded-card bg-surface px-4 py-3 text-headline">{scheduled.condition}</p>}
-      {plan.length > 0 && (
-        <dl className="mb-6 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 rounded-card bg-surface p-4 text-secondary">
-          {plan.map(([k, v]) => (
-            <div key={k} className="contents">
-              <dt className="text-ink-2">{k}</dt>
-              <dd className="num">{v}</dd>
-            </div>
-          ))}
-        </dl>
+    <section className="mb-10 flex flex-col gap-3">
+      {/* Når løbets tal er der, står de først, og planen under. */}
+      {session && !measured && (
+        <>
+          <RunPlan session={session} scheduled={scheduled} />
+          {!workout.finished_at && session.kind === 'løb' && <PainRuleNote />}
+        </>
       )}
-
-      {watch.used && !editing ? (
-        <WatchRun activity={watch.used} thresholdHr={thresholdHr} onEdit={() => setEditing(true)} />
+      {measured ? (
+        <>
+          <WatchRun activity={watch.used!} thresholdHr={thresholdHr} onEdit={() => setEditing(true)} />
+          {session && <RunPlan quiet session={session} scheduled={scheduled} />}
+        </>
       ) : (
         <>
           {!cardio && <WatchNotice watch={watch} open={!workout.finished_at} onUsed={() => setEditing(false)} />}
@@ -86,7 +73,7 @@ export function RunLog({ workout, session, scheduled }: { workout: Workout; sess
             </label>
             <div className="flex flex-col gap-1 text-footnote text-ink-2">
               Tempo
-              <output className="num flex h-14 items-center justify-center rounded-[10px] bg-surface text-title text-ink" aria-label="Tempo, minutter pr. km">
+              <output className="num flex h-14 items-center justify-center rounded-field bg-surface text-title text-ink" aria-label="Tempo, minutter pr. km">
                 {pace ? `${pace}` : '–'}
                 {pace && <span className="ml-1 text-secondary font-normal text-ink-2">/km</span>}
               </output>
@@ -131,7 +118,7 @@ function WatchRun({ activity: a, thresholdHr, onEdit }: { activity: CorosActivit
 function WatchNotice({ watch, open, onUsed }: { watch: ReturnType<typeof useWatchRun>; open: boolean; onUsed: () => void }) {
   if (watch.runs.length > 0)
     return (
-      <Card className="mb-4 space-y-3">
+      <Card className="space-y-3">
         <h2 className="text-headline">{watch.runs.length === 1 ? 'Løbet fra uret' : 'Vælg løbet fra uret'}</h2>
         {watch.runs.map((a) => (
           <div key={a.id} className="flex items-center justify-between gap-3">
@@ -152,7 +139,7 @@ function WatchNotice({ watch, open, onUsed }: { watch: ReturnType<typeof useWatc
     );
   if (!open || watch.connection?.status !== 'aktiv') return null;
   return (
-    <Card className="mb-4">
+    <Card>
       <p className="mb-3 text-secondary text-ink-2" aria-live="polite">
         {watch.syncing ? 'Henter løbet fra COROS …' : 'COROS har intet løb den dag endnu. Synkronisér uret i COROS-appen, og hent igen, eller skriv tallene selv.'}
       </p>

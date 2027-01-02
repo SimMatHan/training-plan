@@ -172,7 +172,7 @@ function OwnLogs({ data }: { data: ProgressData }) {
         {trends?.map(({ test, points }) => {
           const { due, days } = measurementDue(points, data.today, reminder);
           return (
-            <InsetRow key={test.id} href={`/mobilitet#test-${test.id}`}>
+            <InsetRow key={test.id} href={`/mobilitet?tilbage=/datakilder#test-${test.id}`}>
               <RowText title={test.name} detail={days == null ? 'Ingen målinger endnu' : `Målt ${days === 0 ? 'i dag' : days === 1 ? 'i går' : `for ${days} dage siden`}${due ? ', tid til en ny' : ''}`} />
             </InsetRow>
           );

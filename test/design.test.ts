@@ -1,5 +1,5 @@
 // Logikken bag det nye UI: kategorier til ikonfliser, vægttrin og talhjul, rekorder.
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import planJson from '../plan/plan.v1.json';
@@ -272,5 +272,20 @@ describe('øvelsesillustrationer', () => {
     expect(pingPong(0.5)).toBeCloseTo(1, 6);
     expect(pingPong(1)).toBe(0);
     expect(pingPong(0.25)).toBeGreaterThan(0.4);
+  });
+});
+
+describe('reglerne for koden', () => {
+  const src = path.resolve(import.meta.dirname, '../src');
+  const files = globSync('**/*.{ts,tsx}', { cwd: src }).map((f) => [f, readFileSync(path.join(src, f), 'utf8')] as const);
+  const using = (re: RegExp) => files.filter(([, code]) => re.test(code)).map(([f]) => f);
+
+  it('bruger kun de ikontykkelser, der er med i buildet (slimIcons i vite.config.ts)', () => {
+    expect(files.length).toBeGreaterThan(50);
+    expect(using(/weight[=:][^\n]*['"](thin|light|duotone)['"]/)).toEqual([]);
+  });
+
+  it('har intet glas uden for tokens og utilities', () => {
+    expect(using(/backdropFilter|backdrop-blur|\[backdrop-filter/)).toEqual([]);
   });
 });

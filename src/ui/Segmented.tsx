@@ -5,15 +5,18 @@ export function Segmented<T extends string>({
   onChange,
   label,
   className = '',
+  glass = false,
 }: {
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
   label: string;
   className?: string;
+  /** Ved titlen, direkte på baggrunden: glas i stedet for --fill. */
+  glass?: boolean;
 }) {
   return (
-    <div role="group" aria-label={label} className={`flex gap-0.5 rounded-[11px] bg-fill p-0.5 ${className}`}>
+    <div role="group" aria-label={label} className={`flex gap-0.5 rounded-full p-0.5 ${glass ? 'glass-float' : 'bg-fill'} ${className}`}>
       {options.map((o) => {
         const selected = o.value === value;
         return (
@@ -22,8 +25,8 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={selected}
             onClick={() => onChange(o.value)}
-            className={`min-h-10 flex-1 rounded-[9px] px-3 text-secondary font-semibold whitespace-nowrap transition-[background-color,box-shadow] duration-200 ease-ios ${
-              selected ? 'bg-segment text-ink shadow-pill' : 'text-ink-2 hover:text-ink'
+            className={`relative min-h-10 flex-1 before:absolute before:-inset-0.5 rounded-full px-3 text-secondary font-semibold whitespace-nowrap transition-[background-color,box-shadow] duration-200 ease-ios ${
+              selected ? 'bg-segment text-ink shadow-pill' : 'text-ink/75 hover:text-ink'
             }`}
           >
             {o.label}

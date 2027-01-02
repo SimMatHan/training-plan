@@ -3,7 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { assessAllPain } from '../../shared/pain';
 import { exerciseHistory, weeklySummary, type ExerciseHistoryEntry, type WeeklySummary } from '../../shared/history';
 import type { Plan } from '../../shared/plan.schema';
+import type { Workout } from '../../shared/records.schema';
 import { sincePlanStart } from '../../shared/schedule';
+import { previousSame } from '../logic/summary';
 import { db } from './db';
 import { monitorsKey } from './health';
 import { useMonitors, usePlan } from './plan';
@@ -91,4 +93,21 @@ export function useLastEntries(exerciseIds: string[], excludeWorkoutUuid?: strin
     }
     return out;
   }, [key, excludeWorkoutUuid]);
+}
+
+/** Til afslutningen: det samme pas sidst med dets sæt, og historikken for øvelserne i denne træning. undefined mens det læses. */
+export function useRecap(workout: Workout | null | undefined) {
+  return useLiveQuery(async () => {
+    if (!workout) return undefined;
+    const [workouts, mine] = await Promise.all([db.workouts.toArray(), db.set_logs.where('workout_uuid').equals(workout.uuid).toArray()]);
+    const previous = previousSame(workout, workouts);
+    const ids = [...new Set(mine.filter((s) => s.done && !s.deleted_at).map((s) => s.exercise_id))];
+    const [before, sets, notes] = await Promise.all([
+      previous ? db.set_logs.where('workout_uuid').equals(previous.uuid).toArray() : [],
+      db.set_logs.where('exercise_id').anyOf(ids).toArray(),
+      db.exercise_notes.where('exercise_id').anyOf(ids).toArray(),
+    ]);
+    const earlier = workouts.filter((w) => w.date <= workout.date);
+    return { previous, previousSets: before, histories: new Map(ids.map((id) => [id, exerciseHistory(id, earlier, sets, notes)] as const)) };
+  }, [workout?.uuid, workout?.date, workout?.started_at]);
 }

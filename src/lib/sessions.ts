@@ -31,9 +31,9 @@ export function plannedKm(scheduled: ScheduledSession, session: Session): NumRan
 
 /**
  * Detaljelinje: kode og mål for løb ("T2 · 3 × 10 min", "R · 5 km"), "let" for lette styrkeuger. `km: false` udelader
- * kilometerne, når de står for sig.
+ * kilometerne, når de står for sig; `mainSet: false` udelader hovedsættet.
  */
-export function sessionDetail(scheduled: ScheduledSession, session: Session, { km: showKm = true } = {}): string {
+export function sessionDetail(scheduled: ScheduledSession, session: Session, { km: showKm = true, mainSet = true } = {}): string {
   const parts: string[] = [];
   if (session.kind === 'løb' || session.kind === 'cardio') {
     if (session.code && session.code !== 'LØB') parts.push(session.code);
@@ -43,7 +43,7 @@ export function sessionDetail(scheduled: ScheduledSession, session: Session, { k
       const extra = !scheduled.targetKm && kmInLabel(scheduled.label)?.extra;
       if (extra) parts.push(extra);
     } else if (scheduled.targetMin) parts.push(formatRange(scheduled.targetMin, ' min'));
-    else if (session.code) parts.push(session.mainSet);
+    else if (session.code && mainSet) parts.push(session.mainSet);
     if (/strides/.test(scheduled.label) && !/strides/.test(parts.join(' '))) parts.push('strides');
   } else if (/\(let\)/.test(scheduled.label)) {
     parts.push('let uge');

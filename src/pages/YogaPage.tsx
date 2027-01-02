@@ -22,7 +22,7 @@ import { Sheet } from '../ui/Sheet';
 
 type YogaSession = Extract<Session, { kind: 'mobilitet' }> & { yoga: NonNullable<Extract<Session, { kind: 'mobilitet' }>['yoga']> };
 
-const iconButton = 'grid size-10 shrink-0 place-items-center rounded-full bg-surface text-ink shadow-pill';
+const iconButton = 'grid size-11 shrink-0 place-items-center rounded-full text-ink transition-transform duration-100 ease-ios active:scale-[.97]';
 
 /**
  * Yogarutinen: oversigt før start, derefter afspilleren med figur, nedtælling og lyde (klokke ved næste
@@ -78,7 +78,7 @@ export function YogaPage({
   }
 
   const header = (
-    <header className="pt-safe sticky top-0 z-20 -mx-4 border-b-[0.5px] border-separator bg-bg px-3">
+    <header className="pt-safe sticky top-0 z-20 glass-bar -mx-4 px-2">
       <div className="flex h-14 items-center gap-2">
         <Link href="/" aria-label="Til I dag" className={iconButton}>
           <CaretDown size={20} weight="bold" aria-hidden="true" />
@@ -96,7 +96,7 @@ export function YogaPage({
           <Screencast size={20} weight={cast.cast ? 'fill' : 'regular'} aria-hidden="true" />
         </button>
         {started && !showFinish && (
-          <button type="button" onClick={() => (player.pause(), setFinishing(true))} className={smallButton('secondary', 'min-h-10 shrink-0 px-4')}>
+          <button type="button" onClick={() => (player.pause(), setFinishing(true))} className={smallButton('secondary', 'shrink-0 px-4')}>
             Afslut
           </button>
         )}
@@ -190,8 +190,8 @@ export function YogaPage({
           <div className="pt-4">
             <YogaStage routine={routine} steps={timeline.steps} pos={pos} wide={false} paused={!state.playing} />
           </div>
-          <div className="pb-safe fixed right-0 bottom-0 left-[var(--nav-w)] z-20 border-t-[0.5px] border-separator bg-bg px-4 pt-3">
-            <div className="mx-auto flex max-w-xl flex-col gap-3 pb-3">
+          <div className="fixed right-4 bottom-[max(18px,calc(var(--safe-bottom)-10px))] left-[calc(var(--nav-w)+16px)] z-20">
+            <div className="glass-bar mx-auto flex max-w-xl flex-col gap-3 rounded-hero p-4">
               <div className="flex items-center gap-3">
                 <RoutineBar pos={pos} />
                 <span className="num shrink-0 text-footnote text-ink-2">{clockText(pos.totalMs - pos.elapsedMs)}</span>
@@ -236,8 +236,8 @@ function Overview({
           onChange={(v) => v === 'tjekliste' && onChecklist()}
         />
       )}
-      <Card className="mb-6">
-        <p className="text-footnote font-semibold tracking-wide text-ink-2 uppercase">Yoga og mobilitet</p>
+      <section className="glass-hero mb-6 rounded-hero p-4">
+        <p className="text-footnote text-ink-2">Yoga og mobilitet</p>
         <p className="mt-1 flex items-baseline gap-2">
           <span className="num text-hero text-gradient">{minutes}</span>
           <span className="text-unit text-ink-2">min</span>
@@ -260,7 +260,7 @@ function Overview({
           </SecondaryButton>
         </div>
         <Muted className="mt-3">Lyd ved hvert skift, så du ikke behøver kigge. Telefonen holder skærmen tændt.</Muted>
-      </Card>
+      </section>
 
       <Group title="Rutinen">
         <InsetList inset={84}>

@@ -15,6 +15,8 @@ import { useMe } from '../lib/auth';
 import { formatWithYear } from '../lib/dates';
 import { BUILD, useAppUpdate } from '../lib/appUpdate';
 import { exportData } from '../lib/export';
+import { useReducedTransparency } from '../lib/transparency';
+import { Switch } from '../ui/Field';
 
 const sourceLabel: Record<PlanVersionMeta['source'], string> = {
   seed: 'fra Excel',
@@ -157,6 +159,8 @@ export function SettingsPage() {
             )}
           </Group>
 
+          <AppearanceSection />
+
           <AppSection />
         </div>
       </div>
@@ -243,6 +247,19 @@ function Overview({ admin }: { admin: boolean }) {
         </button>
       ))}
     </nav>
+  );
+}
+
+/** Glas eller faste flader. */
+function AppearanceSection() {
+  const [solid, setSolid] = useReducedTransparency();
+  return (
+    <Group {...groupProps(SECTIONS.udseende)}>
+      <Card>
+        <Switch label="Reducér gennemsigtighed" checked={solid} onChange={setSolid} />
+        <Muted className="mt-1">Knapper, bjælker og ark får en fast flade i stedet for glas.</Muted>
+      </Card>
+    </Group>
   );
 }
 

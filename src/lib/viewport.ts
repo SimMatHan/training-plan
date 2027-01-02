@@ -36,7 +36,9 @@ export function useFixedBottom() {
       });
     };
     // Når tastaturet lukker: et skub til scrollpositionen får iOS til at lægge viewporten på plads.
-    const onFocusOut = () => {
+    // Kun fra et felt: ellers stoppede skubbet en blød rulning, der lige var begyndt.
+    const onFocusOut = (e: FocusEvent) => {
+      if (!editable(e.target as Element | null)) return;
       setTimeout(() => {
         if (!editable(document.activeElement)) window.scrollTo(window.scrollX, window.scrollY);
         update();

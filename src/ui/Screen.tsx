@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { LargeTitle, pageWidth, type Back } from './LargeTitle';
+import type { Back } from '../lib/back';
+import { LargeTitle, pageWidth } from './LargeTitle';
 
 /** Fælles skærmlayout: stor titel øverst, plads til fanebjælken nederst. */
 export function Screen({

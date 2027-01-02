@@ -7,12 +7,13 @@
 //  - Kun de data der findes: ingen udglatning, ingen streg hen over et hul på mere end `gapDays`.
 //  - Referencelinjer (mål, grænse, loft) er stiplede 1,5 px i --ink-2 med navn og tal. Et målinterval er en svag flade.
 //  - Tekst står i tekstfarverne, aldrig i seriens farve. Statusfarver kun for tilstand og altid med ord.
-//  - Tryk eller hold musen over et punkt: dato, værdi, kilde og forklaring i linjen under grafen.
+//  - Træk langs kurven, tryk, hold musen over eller brug piletasterne: dato, værdi, kilde og forklaring i linjen under grafen.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SOURCE_LABEL, type PointSource } from '../../shared/metrics';
 import type { SeriesPoint } from '../../shared/progress';
 import { formatShort } from '../lib/dates';
 import { niceTicks, niceTimeStep } from '../logic/ticks';
+import { useScrub } from './scrub';
 
 const DAY = 86_400_000;
 const ms = (d: string) => Date.parse(d + 'T00:00:00Z');
@@ -229,6 +230,9 @@ export function TimeChart({
     return d.trim();
   };
 
+  // Alle punkter i datoorden: det, man trækker igennem.
+  const flat = series.flatMap((s, si) => s.points.map((p, i) => ({ s: si, i, x: x(ms(p.date)), y: y(p.value) }))).sort((a, b) => a.x - b.x || a.s - b.s);
+
   const sources = new Set(series.flatMap((s) => (s.plain ? [] : s.points.map((p) => p.source))));
   const legend = compact
     ? []
@@ -245,7 +249,8 @@ export function TimeChart({
 
   return (
     <figure ref={ref} className="animate-fade">
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full overflow-visible" role="img" aria-label={`${label}: ${all.length} punkter, seneste ${format(selPoint.value)}`}>
+      <Scrub flat={flat} selected={flat.findIndex((f) => f.s === sel.s && f.i === sel.i)} onPick={(k) => setPicked(flat[k])} label={label} text={`${formatShort(selPoint.date)}: ${text}`} off={compact}>
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full overflow-visible" role={compact ? 'img' : undefined} aria-hidden={!compact || undefined} aria-label={compact ? `${label}: ${all.length} punkter, seneste ${format(selPoint.value)}` : undefined}>
         <defs>
           <clipPath id={`${uid}c`}>
             <rect x={PAD.left - 12} y={0} width={W - PAD.left - PAD.right + 24} height={H} />
@@ -327,26 +332,8 @@ export function TimeChart({
             }),
           )}
         </g>
-        {/* Træfflader: større end mærket, til tryk, mus og tastatur. */}
-        {!compact &&
-          series.map((s, si) =>
-            s.points.map((p, i) => (
-              <circle
-                key={`hit-${s.id}-${p.date}-${p.source}-${i}`}
-                cx={x(ms(p.date))}
-                cy={y(p.value)}
-                r={12}
-                fill="transparent"
-                role="button"
-                tabIndex={0}
-                aria-label={`${formatShort(p.date)}: ${format(p.value)}, ${SOURCE_LABEL[p.source]}`}
-                onPointerEnter={() => setPicked({ s: si, i })}
-                onClick={() => setPicked({ s: si, i })}
-                onFocus={() => setPicked({ s: si, i })}
-              />
-            )),
-          )}
       </svg>
+      </Scrub>
       {!compact && (
         <figcaption className="num mt-1 min-h-[18px] text-footnote" aria-live="polite">
           <span className="text-ink-2">{formatShort(selPoint.date)}:</span> {text}
@@ -356,6 +343,20 @@ export function TimeChart({
       <Legend items={legend} />
     </figure>
   );
+}
+
+/** Feltet over grafen, man trækker i. `off`: en mini-graf inde i et link. */
+function Scrub({ flat, selected, onPick, label, text, off, children }: { flat: { x: number; y: number }[]; selected: number; onPick: (i: number) => void; label: string; text: string; off: boolean; children: ReactNode }) {
+  const scrub = useScrub({
+    count: flat.length,
+    selected,
+    // Nærmeste dag vinder; ligger flere serier samme dag, den nærmeste i højden.
+    at: (px, py) => flat.reduce((best, f, i) => (best < 0 || Math.abs(f.x - px) * 8 + Math.abs(f.y - py) < Math.abs(flat[best].x - px) * 8 + Math.abs(flat[best].y - py) ? i : best), -1),
+    onPick,
+    label: `${label}. Vælg en dag`,
+    text,
+  });
+  return off ? children : <div {...scrub} className="cursor-ew-resize rounded-field">{children}</div>;
 }
 
 function RpeSwatch() {

@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
 import { formatShort } from '../lib/dates';
 import { formatDecimal } from '../logic/numbers';
-import { niceStep } from '../logic/ticks';
+import { nearestIndex } from '../logic/wheel';
+import { useScrub } from './scrub';
 import { useWidth } from './TimeChart';
 
 export interface ChartPoint {
@@ -10,111 +11,107 @@ export interface ChartPoint {
   value: number;
   /** Tekst når punktet er valgt, fx "højre 6 cm · venstre 7 cm". */
   detail?: string;
+  /** Kort tekst i tooltippen, fx "3 × 8, 16 kg". Standard er tallet. */
+  tip?: string;
 }
 
-const H = 190;
-const PAD = { top: 30, right: 14, bottom: 22, left: 30 };
+const H = 176;
+const PAD = { top: 48, right: 20, bottom: 28, left: 20 };
 
 /**
- * Én serie over tid: 2 px streg i brand-gradienten, flade under fra 24 % til 0 %, punkter på
- * 6 px og en afrundet pille med det seneste tal. 3–4 svage vandrette linjer, ingen andre.
- * Tryk på et punkt viser det i figurteksten (tooltip på touch).
+ * Én serie over tid: streg i brand-gradienten, flade under og et stort valgt punkt med en tooltip af glas.
+ * Træk langs kurven, tryk, eller brug piletasterne. Uden `selected` husker grafen selv valget og skriver det under sig.
  */
-export function LineChart({ points, unit, goal, label }: { points: ChartPoint[]; unit: string; goal?: number; label: string }) {
+export function LineChart({ points, unit, goal, label, selected, onSelect }: { points: ChartPoint[]; unit: string; goal?: number; label: string; /** Det valgte punkt, når siden styrer det; -1 er intet. */ selected?: number; onSelect?: (i: number) => void }) {
   // Rigtige pixels: teksten har samme størrelse på telefon og i en bred spalte.
   const { ref, width: W } = useWidth<HTMLElement>();
-  const [picked, setPicked] = useState<number | null>(null);
+  const [own, setOwn] = useState<number | null>(null);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  if (points.length === 0) return null;
-  const selected = picked != null && picked < points.length ? picked : points.length - 1;
+  const index = selected ?? (own != null && own < points.length ? own : points.length - 1);
+  const sel = points[index] as ChartPoint | undefined;
+  const say = (p: ChartPoint) => p.detail ?? `${formatDecimal(p.value)} ${unit}`;
 
   const t = points.map((p) => Date.parse(p.date));
   const tMin = Math.min(...t);
+  // Få dage trækkes ikke ud over hele bredden; ét punkt står i midten.
   const tMax = Math.max(...t, tMin + 86_400_000 * 14);
   const values = points.map((p) => p.value);
-  const rawMax = Math.max(...values, goal ?? -Infinity);
-  const rawMin = Math.min(...values, goal ?? Infinity);
-  const step = niceStep((rawMax - rawMin) / 3 || Math.abs(rawMax) / 3 || 1);
-  const yMax = Math.ceil(rawMax / step) * step + (rawMax === rawMin ? step : 0);
-  const yMin = goal === undefined && rawMin > 0 ? Math.max(0, Math.floor(rawMin / step) * step - step) : Math.floor(rawMin / step) * step;
-  const ticks: number[] = [];
-  for (let v = yMin; v <= yMax + 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
-
-  const x = (ms: number) => PAD.left + ((ms - tMin) / (tMax - tMin)) * (W - PAD.left - PAD.right);
-  const y = (v: number) => PAD.top + ((yMax - v) / (yMax - yMin || 1)) * (H - PAD.top - PAD.bottom);
+  const lo = Math.min(...values, goal ?? Infinity);
+  const hi = Math.max(...values, goal ?? -Infinity);
+  const flat = hi === lo;
+  const x = (ms: number) => (points.length === 1 ? W / 2 : PAD.left + ((ms - tMin) / (tMax - tMin)) * (W - PAD.left - PAD.right));
+  const base = H - PAD.bottom;
+  // Lidt luft under det laveste punkt, så kurven ikke står på bunden.
+  const y = (v: number) => (flat ? (PAD.top + base) / 2 : PAD.top + ((hi - v) / (hi - lo)) * (base - PAD.top - 18));
   const xy = points.map((p, i) => [x(t[i]), y(p.value)] as const);
+  const scrub = useScrub({
+    count: points.length,
+    selected: index,
+    at: (px) => nearestIndex(xy.map(([cx]) => cx), px),
+    onPick: onSelect ?? setOwn,
+    label: `${label}. Vælg en dag`,
+    text: sel ? `${formatShort(sel.date)}: ${say(sel)}` : 'Intet valgt',
+  });
+  if (points.length === 0) return null;
+
   const line = xy.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
-  const base = y(yMin);
-  const area = `${line} L${xy.at(-1)![0].toFixed(1)},${base} L${xy[0][0].toFixed(1)},${base} Z`;
   const last = points.at(-1)!;
-  const [lx, ly] = xy.at(-1)!;
-  const pillText = `${formatDecimal(last.value)} ${unit}`;
-  const pillW = pillText.length * 7 + 18;
-  const pillX = Math.min(W - pillW - 2, Math.max(2, lx - pillW / 2));
-  const sel = points[selected];
+  const dense = (W - PAD.left - PAD.right) / points.length < 16;
+  const tip = sel && (sel.tip ?? `${formatDecimal(sel.value)} ${unit}`);
+  const tipW = tip ? Math.max(64, tip.length * 7.2 + 26) : 0;
 
   return (
     <figure ref={ref}>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full overflow-visible" role="img" aria-label={`${label}, seneste ${pillText}`}>
-        <defs>
-          <linearGradient id={`${uid}l`} gradientUnits="userSpaceOnUse" x1={PAD.left} y1="0" x2={W - PAD.right} y2="0">
-            <stop offset="0" style={{ stopColor: 'var(--brand-pink)' }} />
-            <stop offset="1" style={{ stopColor: 'var(--brand-red)' }} />
-          </linearGradient>
-          <linearGradient id={`${uid}a`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" style={{ stopColor: 'var(--brand-pink)', stopOpacity: 0.24 }} />
-            <stop offset="1" style={{ stopColor: 'var(--brand-red)', stopOpacity: 0 }} />
-          </linearGradient>
-        </defs>
-        {ticks.map((v) => (
-          <g key={v}>
-            <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--separator)" strokeWidth={v === goal ? 1.5 : 1} strokeDasharray={v === goal ? '4 4' : undefined} />
-            <text x={PAD.left - 6} y={y(v)} dy="0.32em" textAnchor="end" className="num fill-ink-2 text-caption">
-              {formatDecimal(v)}
+      <div {...scrub} className="relative cursor-ew-resize rounded-field">
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full overflow-visible" aria-hidden="true">
+          <defs>
+            <linearGradient id={`${uid}l`} gradientUnits="userSpaceOnUse" x1={PAD.left} y1="0" x2={W - PAD.right} y2="0">
+              <stop offset="0" style={{ stopColor: 'var(--brand-pink)' }} />
+              <stop offset="1" style={{ stopColor: 'var(--brand-red)' }} />
+            </linearGradient>
+            <linearGradient id={`${uid}a`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style={{ stopColor: 'var(--brand-pink)', stopOpacity: 0.26 }} />
+              <stop offset="1" style={{ stopColor: 'var(--brand-pink)', stopOpacity: 0 }} />
+            </linearGradient>
+          </defs>
+          {goal !== undefined && (
+            <>
+              <line x1={0} x2={W} y1={y(goal)} y2={y(goal)} stroke="var(--ink-2)" strokeWidth={1.5} strokeDasharray="5 4" />
+              {/* I den side, hvor kurven er længst fra målet. */}
+              <text x={Math.abs(values[0] - goal) >= Math.abs(values.at(-1)! - goal) ? 0 : W} y={y(goal) - 6} textAnchor={Math.abs(values[0] - goal) >= Math.abs(values.at(-1)! - goal) ? 'start' : 'end'} className="num fill-ink-2 text-[12px]">
+                Mål {formatDecimal(goal)}
+              </text>
+            </>
+          )}
+          <text x={0} y={H - 5} className="num fill-ink-2 text-[12px]">
+            {formatShort(points[0].date)}
+          </text>
+          {points.length > 1 && (
+            <text x={W} y={H - 5} textAnchor="end" className="num fill-ink-2 text-[12px]">
+              {formatShort(last.date)}
             </text>
-          </g>
-        ))}
-        {goal !== undefined && (
-          <text x={W - PAD.right} y={y(goal) - 5} textAnchor="end" className="fill-ink-2 text-caption">
-            mål {formatDecimal(goal)}
-          </text>
+          )}
+          {points.length > 1 && <path d={`${line} L${xy.at(-1)![0].toFixed(1)},${base} L${xy[0][0].toFixed(1)},${base} Z`} fill={`url(#${uid}a)`} />}
+          {sel && <line x1={xy[index][0]} x2={xy[index][0]} y1={34} y2={base} stroke="var(--ink)" strokeWidth={1.5} />}
+          {points.length > 1 && <path d={line} fill="none" stroke={`url(#${uid}l)`} strokeWidth={3.5} strokeLinejoin="round" strokeLinecap="round" />}
+          {points.map((p, i) => (dense ? null : <circle key={p.key} cx={xy[i][0]} cy={xy[i][1]} r={5} fill="var(--surface)" stroke={`url(#${uid}l)`} strokeWidth={3} />))}
+          {sel && <circle cx={xy[index][0]} cy={xy[index][1]} r={9} fill="var(--brand-red)" stroke="var(--surface)" strokeWidth={3} />}
+        </svg>
+        {sel && (
+          <span
+            aria-hidden="true"
+            className="glass-float num pointer-events-none absolute top-0 left-0 grid h-8 place-items-center rounded-full text-footnote font-semibold whitespace-nowrap"
+            style={{ width: tipW, transform: `translateX(${Math.max(0, Math.min(W - tipW, xy[index][0] - tipW / 2))}px)` }}
+          >
+            {tip}
+          </span>
         )}
-        <text x={PAD.left} y={H - 4} className="num fill-ink-2 text-caption">
-          {formatShort(points[0].date)}
-        </text>
-        {points.length > 1 && (
-          <text x={W - PAD.right} y={H - 4} textAnchor="end" className="num fill-ink-2 text-caption">
-            {formatShort(last.date)}
-          </text>
-        )}
-        {points.length > 1 && <path d={area} fill={`url(#${uid}a)`} />}
-        {points.length > 1 && <path d={line} fill="none" stroke={`url(#${uid}l)`} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
-        {points.map((p, i) => (
-          <g key={p.key}>
-            <circle cx={xy[i][0]} cy={xy[i][1]} r={i === selected ? 4.5 : 3} fill={`url(#${uid}l)`} stroke="var(--surface)" strokeWidth={i === selected ? 2 : 0} />
-            <circle
-              cx={xy[i][0]}
-              cy={xy[i][1]}
-              r={18}
-              fill="transparent"
-              role="button"
-              tabIndex={0}
-              aria-label={`${formatShort(p.date)}: ${formatDecimal(p.value)} ${unit}`}
-              onClick={() => setPicked(i)}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setPicked(i)}
-            />
-          </g>
-        ))}
-        <g aria-hidden="true">
-          <rect x={pillX} y={ly - 32} width={pillW} height={22} rx={11} fill="var(--brand-red)" />
-          <text x={pillX + pillW / 2} y={ly - 21} dy="0.35em" textAnchor="middle" className="num fill-on-brand text-[12px] font-semibold">
-            {pillText}
-          </text>
-        </g>
-      </svg>
-      <figcaption className="num mt-1 text-footnote" aria-live="polite">
-        <span className="text-ink-2">{formatShort(sel.date)}:</span> {sel.detail ?? `${formatDecimal(sel.value)} ${unit}`}
-      </figcaption>
+      </div>
+      {selected === undefined && sel && (
+        <figcaption className="num mt-1 text-footnote" aria-live="polite">
+          <span className="text-ink-2">{formatShort(sel.date)}:</span> {say(sel)}
+        </figcaption>
+      )}
     </figure>
   );
 }

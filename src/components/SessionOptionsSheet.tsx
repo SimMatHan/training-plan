@@ -7,7 +7,7 @@ import { usePlan } from '../data/plan';
 import { deleteRecord } from '../data/records';
 import { moveSession } from '../data/schedule';
 import { skipSession } from '../data/workouts';
-import { formatShort, WEEKDAYS, WEEKDAYS_SHORT } from '../lib/dates';
+import { formatLong, formatShort, WEEKDAYS, WEEKDAYS_SHORT } from '../lib/dates';
 import { sessionTitle } from '../lib/sessions';
 import { PrimaryButton, SecondaryButton } from '../ui/Button';
 import { ChoiceGrid, TextField } from '../ui/Field';
@@ -87,7 +87,7 @@ export function SessionOptionsSheet({
     <Sheet open={open} onClose={onClose} title={title}>
       <h3 className="text-headline">Flyt til en anden dag</h3>
       <p className="mb-3 text-secondary text-ink-2">
-        Planlagt {WEEKDAYS[scheduled.plannedDay]} {formatShort(dateOfDay(week, scheduled.plannedDay))}. Prikken markerer planens dag.
+        Planlagt {formatLong(dateOfDay(week, scheduled.plannedDay))}. Prikken markerer planens dag.
       </p>
       <div role="group" aria-label="Dag" className="grid grid-cols-7 gap-1">
         {[1, 2, 3, 4, 5, 6, 7].map((day) => {

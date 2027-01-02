@@ -4,7 +4,8 @@ import type { Illustration, Prop } from '../logic/illustrations';
 
 const NEAR = 'var(--ink)';
 const FAR = 'var(--ink-3)';
-const GEAR = 'var(--ink-2)';
+/** Udstyret er gråt, medmindre en forælder sætter --gear (helte-kortet: pink). */
+const GEAR = 'var(--gear, var(--ink-2))';
 const LINE = { strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const;
 
 function Segment({ a, b, color, width }: { a: Point; b: Point; color: string; width: number }) {

@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'wouter';
 
 /**
- * iOS "inset grouped": hvid flade, radius 16, ingen skygge. Separatorerne starter ved
+ * iOS "inset grouped": hvid flade, radius 22, ingen skygge. Separatorerne starter ved
  * `inset` px (efter ikonflisen, når rækkerne har en).
  */
 export function InsetList({ children, inset = 16, className = '', label }: { children: ReactNode; inset?: number; className?: string; label?: string }) {
@@ -65,7 +65,7 @@ export function InsetRow({
 export function RowText({ title, detail, muted = false }: { title: ReactNode; detail?: ReactNode; muted?: boolean }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className={`block text-row ${muted ? 'text-ink-2' : ''}`}>{title}</span>
+      <span data-title className={`block text-row ${muted ? 'text-ink-2' : ''}`}>{title}</span>
       {detail && <span className="num block text-secondary text-ink-2">{detail}</span>}
     </span>
   );

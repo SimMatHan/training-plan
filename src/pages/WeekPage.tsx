@@ -1,38 +1,35 @@
-import { useState } from 'react';
-import { MeAvatar } from '../ui/Avatar';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CaretLeft, CaretRight, CaretUp, WarningCircle } from '@phosphor-icons/react';
 import { useSearch } from 'wouter';
 import type { WeeklySummary } from '../../shared/history';
-import type { Plan } from '../../shared/plan.schema';
-import type { Proposal } from '../../shared/proposals';
-import { dateOfDay, weekForDate } from '../../shared/resolve';
-import { AddActivityButton } from '../components/AddActivitySheet';
-import { AthletePicker, useViewedAthlete } from '../components/AthletePicker';
-import { CoachNotes } from '../components/CoachNotes';
-import { GateBox } from '../components/GateBox';
-import { WeekSessions } from '../components/WeekSessions';
-import { useMorningTrends, useWorstLights } from '../data/health';
+import { parseGate } from '../../shared/pain';
 import { TREND_DAYS } from '../../shared/painRules';
-import { useWeekOverrides } from '../data/schedule';
-import { statusOf, useWeekWorkouts } from '../data/workouts';
-import { effectiveSessions } from '../../shared/schedule';
-import { formatDecimal } from '../logic/numbers';
-import type { PainLight } from '../../shared/painRules';
-import type { Week } from '../../shared/plan.schema';
-import { CaretLeft, CaretRight, WarningCircle } from '@phosphor-icons/react';
-import { ButtonLink, roundButton } from '../ui/Button';
-import { Card } from '../ui/InsetList';
-import { Ring } from '../ui/Ring';
-import { ErrorText, Muted, Screen } from '../ui/Screen';
-import { LIGHT_TEXT, StatusDot } from '../ui/StatusLight';
-import { useCoachNotes } from '../data/notes';
-import { useMonitors, usePlan, type ActivePlan } from '../data/plan';
+import type { Plan, Week } from '../../shared/plan.schema';
+import { kmRamp } from '../../shared/progress';
+import type { Proposal } from '../../shared/proposals';
+import { dateOfDay, planEndDate, weekForDate } from '../../shared/resolve';
+import { AthletePicker, useViewedAthlete } from '../components/AthletePicker';
+import { GateBox } from '../components/GateBox';
+import { KmBars } from '../components/plan/KmBars';
+import { PlanViews } from '../components/plan/PlanViews';
+import { WeekSection } from '../components/plan/WeekSection';
+import { useCalendar } from '../data/calendar';
+import { useProgressData } from '../data/goals';
+import { useMorningTrends, useWorstLights } from '../data/health';
+import { usePlan, type ActivePlan } from '../data/plan';
 import { useRemote } from '../data/remote';
-import { formatShort, todayIso } from '../lib/dates';
+import { formatLong, formatShort, todayIso } from '../lib/dates';
+import { holdAt } from '../lib/hold';
+import { addDays } from '../logic/calendar';
+import { formatDecimal } from '../logic/numbers';
+import { currentWeekNo, planWeeks } from '../logic/weeks';
+import { MeAvatar } from '../ui/Avatar';
+import { ButtonLink, glassRound } from '../ui/Button';
+import { Card } from '../ui/InsetList';
+import { ErrorText, Muted, Screen } from '../ui/Screen';
 import { WeekCard } from './HistoryPage';
 import { PlanStatus } from './PlanStatus';
 import { ReadOnlyNote } from './ProposalPage';
-
-const currentWeek = (plan: Plan, today: string) => weekForDate(plan, today)?.weekNo ?? (today < plan.startDate ? 1 : plan.weeks.length);
 
 export function WeekPage() {
   const search = new URLSearchParams(useSearch());
@@ -46,10 +43,10 @@ export function WeekPage() {
 function WeekNav({ plan, index, onStep }: { plan: Plan; index: number; onStep: (d: number) => void }) {
   return (
     <div className="flex gap-2">
-      <button type="button" onClick={() => onStep(-1)} disabled={index === 0} aria-label="Forrige uge" className={roundButton}>
+      <button type="button" onClick={() => onStep(-1)} disabled={index === 0} aria-label="Forrige uge" className={glassRound}>
         <CaretLeft size={18} weight="bold" aria-hidden="true" />
       </button>
-      <button type="button" onClick={() => onStep(1)} disabled={index === plan.weeks.length - 1} aria-label="Næste uge" className={roundButton}>
+      <button type="button" onClick={() => onStep(1)} disabled={index === plan.weeks.length - 1} aria-label="Næste uge" className={glassRound}>
         <CaretRight size={18} weight="bold" aria-hidden="true" />
       </button>
     </div>
@@ -57,66 +54,6 @@ function WeekNav({ plan, index, onStep }: { plan: Plan; index: number; onStep: (
 }
 
 const subtitle = (week: Week) => `${formatShort(week.startDate)}–${formatShort(dateOfDay(week, 7))} · ${week.phase}`;
-
-/** Hvordan går ugen? Sessioner lavet ud af planlagte i en ring, løbe-km og lysken. */
-function WeekProgress({ week }: { week: Week }) {
-  const workouts = useWeekWorkouts(week);
-  const overrides = useWeekOverrides(week.weekNo);
-  const groin = useWorstLights();
-  const monitors = useMonitors();
-  if (!workouts) return null;
-  const planned = effectiveSessions(week, overrides ?? []).filter((s) => !s.optional);
-  const done = planned.filter((s) => statusOf(workouts, { week, sessionId: s.sessionId, plannedDay: s.plannedDay }).status === 'lavet').length;
-  const km = workouts.filter((w) => w.type === 'løb').reduce((sum, w) => sum + (w.distance_km ?? 0), 0);
-  const lights = workouts.map((w) => groin.get(w.uuid)?.light).filter((l): l is PainLight => !!l);
-  const counts = (['grøn', 'gul', 'rød'] as const).map((l) => [l, lights.filter((x) => x === l).length] as const).filter(([, n]) => n > 0);
-
-  return (
-    <Card className="mb-8">
-      <div className="flex items-center gap-5">
-        <Ring progress={planned.length ? done / planned.length : 0} size={112} stroke={11} label={`${done} af ${planned.length} sessioner lavet`}>
-          <span>
-            <span className="num block text-title">
-              {done}/{planned.length}
-            </span>
-            <span className="block text-footnote text-ink-2">sessioner</span>
-          </span>
-        </Ring>
-        <dl className="min-w-0 flex-1 space-y-3">
-          <div>
-            <dt className="text-footnote text-ink-2">Løb</dt>
-            <dd className="num text-headline">
-              {formatDecimal(Math.round(km * 100) / 100)} km{week.kmLabel && <span className="font-normal text-ink-2"> af {week.kmLabel}</span>}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-footnote text-ink-2">{monitors.length === 1 ? monitors[0].label : 'Smerte'}</dt>
-            <dd className="text-secondary">
-              {counts.length === 0 ? (
-                <span className="text-ink-2">Ingen målinger endnu</span>
-              ) : (
-                counts.map(([l, n]) => (
-                  <span key={l} className="mr-3 inline-flex items-center gap-1.5">
-                    <StatusDot light={l} />
-                    <span className="num">
-                      {n} {LIGHT_TEXT[l].toLowerCase()}
-                    </span>
-                  </span>
-                ))
-              )}
-            </dd>
-          </div>
-        </dl>
-      </div>
-      {week.focus && (
-        <div className="mt-4 border-t-[0.5px] border-separator pt-3">
-          <p className="text-footnote text-ink-2">Ugens fokus</p>
-          <p className="text-secondary">{week.focus}</p>
-        </div>
-      )}
-    </Card>
-  );
-}
 
 /**
  * Advarsel når morgenscorerne for en monitor stiger (shared/painRules.ts: de sidste 7 dage mindst 1 over de 7 før).
@@ -126,9 +63,9 @@ function PainTrendWarning() {
   const rising = useMorningTrends().filter((t) => t.trend.rising);
   if (!rising.length) return null;
   return (
-    <div role="status" className="-mt-5 mb-8 flex flex-col gap-2">
+    <div role="status" className="flex flex-col gap-3">
       {rising.map(({ monitor, trend }) => (
-        <Card key={monitor.id} className="flex items-start gap-3 py-4">
+        <Card key={monitor.id} className="flex items-start gap-3">
           <WarningCircle size={22} weight="fill" className="mt-0.5 shrink-0 text-status-yellow" aria-hidden="true" />
           <div className="min-w-0">
             <p className="text-headline">{monitor.label}: morgenscorerne stiger</p>
@@ -143,38 +80,96 @@ function PainTrendWarning() {
   );
 }
 
+/**
+ * Planens uger under hinanden. Siden åbner på denne uge med km pr. uge øverst; de tidligere uger foldes ud over den,
+ * uden at det, man ser på, flytter sig. ?uge=<n> (kalenderlinks, tilbage fra et pas) ruller til ugen.
+ */
 function OwnWeek({ linked }: { linked: number | undefined }) {
   const { active, slug } = usePlan();
-  const today = todayIso();
   const plan = active?.plan;
-  const current = plan ? currentWeek(plan, today) : 1;
-  const [weekNo, setWeekNo] = useState<number | undefined>(linked);
-  const shown = plan && weekNo && plan.weeks.some((w) => w.weekNo === weekNo) ? weekNo : current;
-  const notes = useCoachNotes(shown);
-  if (!plan) return <PlanStatus title="Uge" picker />;
+  if (!plan) return <PlanStatus title="Plan" picker accessory={<PlanViews value="/uge" />} />;
+  return <Weeks key={active.meta.version} plan={plan} slug={slug} linked={linked} />;
+}
 
-  const index = plan.weeks.findIndex((w) => w.weekNo === shown);
-  const week = plan.weeks[index];
-  const step = (d: number) => setWeekNo(plan.weeks[index + d]?.weekNo ?? shown);
+function Weeks({ plan, slug, linked }: { plan: Plan; slug: string; linked: number | undefined }) {
+  const today = todayIso();
+  const lights = useWorstLights();
+  // Et pas kan være lavet dagen efter sin uge.
+  const calendar = useCalendar(plan.startDate, addDays(planEndDate(plan), 7));
+  const data = useProgressData();
+  const ramp = useMemo(() => data && kmRamp(data, plan.startDate, plan.weeks.at(-1)!.startDate), [data, plan]);
+  const current = weekForDate(plan, today)?.weekNo;
+  const from = currentWeekNo(plan, today);
+  const gate = parseGate(plan.groin?.gate);
+  const [past, setPast] = useState(!!linked && linked < from);
+  const here = useRef<HTMLElement>(null);
+  const before = useRef<number | null>(null);
+  const target = useRef(linked && linked !== from ? linked : undefined);
+
+  const show = (weekNo: number) => {
+    target.current = weekNo;
+    if (weekNo < from && !past) setPast(true);
+    else jump();
+  };
+  const jump = () => {
+    const el = target.current && document.getElementById(`uge-${target.current}`);
+    target.current = undefined;
+    if (el) el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  const ready = !!calendar && !!data;
+  // Fra et link: straks til ugen, når passene er læst.
+  useEffect(() => {
+    const el = ready && target.current && document.getElementById(`uge-${target.current}`);
+    if (!el) return;
+    target.current = undefined;
+    return holdAt(el, parseFloat(getComputedStyle(el).scrollMarginTop));
+  }, [ready, past]);
+  // De tidligere uger kommer ind over denne uge: bliv ved det, man så på.
+  useLayoutEffect(() => {
+    if (before.current === null || !here.current) return;
+    const top = before.current;
+    before.current = null;
+    return holdAt(here.current, top);
+  }, [past]);
+
+  const weeks = calendar ? planWeeks(plan, calendar.entries) : [];
+  const shown = weeks.filter((w) => past || w.week.weekNo >= from);
+  const subtitle = current ? `Uge ${current} af ${plan.weeks.length}` : today < plan.startDate ? `Begynder ${formatLong(plan.startDate)}` : `Sluttede ${formatLong(planEndDate(plan))}`;
 
   return (
-    <Screen wide title={`Uge ${week.weekNo}`} subtitle={subtitle(week)} accessory={<><WeekNav plan={plan} index={index} onStep={step} /><MeAvatar /></>}>
+    <Screen wide title="Plan" subtitle={subtitle} accessory={<PlanViews value="/uge" />}>
       <AthletePicker value={slug} />
-      {/* Telefon: status, sessioner, port. Computer: sessionerne til venstre, status og port til højre. */}
-      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_380px] xl:grid-rows-[auto_1fr] xl:gap-x-8">
-        <div className="min-w-0 xl:col-start-2 xl:row-start-1">
-          <WeekProgress week={week} />
-          {week.weekNo === current && <PainTrendWarning />}
+      {/* Telefon: km, advarsel og uger. Computer: ugerne til venstre, resten til højre. */}
+      {ready && (
+        <div className="flex flex-col gap-3 xl:grid xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start xl:gap-x-8">
+          <div className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-16 xl:col-start-2 xl:row-start-1">
+            {ramp && <KmBars weeks={ramp} current={current} onPick={show} />}
+            <PainTrendWarning />
+          </div>
+          <div className="flex min-w-0 flex-col gap-3 xl:col-start-1 xl:row-start-1">
+            {from > plan.weeks[0].weekNo && (
+              <button
+                type="button"
+                aria-expanded={past}
+                onClick={() => {
+                  before.current = here.current?.getBoundingClientRect().top ?? null;
+                  setPast(!past);
+                }}
+                className="relative -my-1 flex h-7 items-center justify-center gap-1.5 self-center rounded-full px-4 text-footnote font-medium text-ink-2 before:absolute before:-inset-x-4 before:-inset-y-2"
+              >
+                {past ? 'Skjul tidligere uger' : 'Tidligere uger'}
+                <CaretUp size={12} weight="bold" aria-hidden="true" className={past ? 'rotate-180' : ''} />
+              </button>
+            )}
+            {shown.map((w) => (
+              <div key={w.week.weekNo} className="flex flex-col gap-3">
+                <WeekSection ref={w.week.weekNo === from ? here : undefined} plan={plan} item={w} current={current} today={today} lights={lights} />
+                {gate && w.week.weekNo === gate.toWeek - 1 && <GateBox plan={plan} week={w.week} className="" />}
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">
-          <CoachNotes notes={notes} plan={plan} />
-          <WeekSessions plan={plan} week={week} today={today} />
-          <AddActivityButton />
-        </div>
-        <div className="mt-8 min-w-0 xl:col-start-2 xl:row-start-2 xl:mt-0">
-          <GateBox plan={plan} week={week} />
-        </div>
-      </div>
+      )}
     </Screen>
   );
 }
@@ -185,7 +180,7 @@ function CoachWeek({ slug, name }: { slug: string; name: string }) {
   const proposals = useRemote<Proposal[]>(slug, '/proposals?status=afventer');
   const plan = remote.data?.plan;
   const [weekNo, setWeekNo] = useState<number>();
-  const shown = plan ? (weekNo && plan.weeks.some((w) => w.weekNo === weekNo) ? weekNo : currentWeek(plan, todayIso())) : undefined;
+  const shown = plan ? (weekNo && plan.weeks.some((w) => w.weekNo === weekNo) ? weekNo : currentWeekNo(plan, todayIso())) : undefined;
   const summary = useRemote<WeeklySummary>(slug, shown ? `/history/weeks/${shown}` : null);
   const pending = proposals.data?.length ?? 0;
 
@@ -199,11 +194,11 @@ function CoachWeek({ slug, name }: { slug: string; name: string }) {
     </>
   );
 
-  if (remote.error) return <Screen title="Uge">{header}<ErrorText>{remote.error}</ErrorText></Screen>;
-  if (remote.loading) return <Screen title="Uge">{header}<Muted>Henter …</Muted></Screen>;
+  if (remote.error) return <Screen title="Plan">{header}<ErrorText>{remote.error}</ErrorText></Screen>;
+  if (remote.loading) return <Screen title="Plan">{header}<Muted>Henter …</Muted></Screen>;
   if (!plan || !shown)
     return (
-      <Screen title="Uge">
+      <Screen title="Plan">
         {header}
         <Muted>{name} har ingen plan endnu.</Muted>
       </Screen>

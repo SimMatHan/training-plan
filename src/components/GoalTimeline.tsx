@@ -290,7 +290,7 @@ export function TimelineList({ timeline, today, query = '' }: { timeline: Timeli
 
 function GoalItem({ goal, href }: { goal: Goal; href: string }) {
   return (
-    <Link href={href} className="font-medium underline-offset-2 hover:underline">
+    <Link href={href} className="relative inline-block font-medium before:absolute before:-inset-x-2 before:-inset-y-3.25 underline-offset-2 hover:underline">
       <span aria-hidden="true">🎯 </span>
       {goal.title} <span className="text-ink-2">({goal.priority}) · {dayLabel(goal.target_date, false)}</span>
     </Link>

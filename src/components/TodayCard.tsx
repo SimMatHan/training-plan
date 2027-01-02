@@ -1,5 +1,5 @@
-import { CaretDown, Check } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { CaretRight, Check } from '@phosphor-icons/react';
+import { useState, type CSSProperties } from 'react';
 import type { CorosActivity } from '../../shared/coros';
 import type { ExerciseHistoryEntry } from '../../shared/history';
 import type { PainAssessment } from '../../shared/pain';
@@ -11,13 +11,16 @@ import { todayIso } from '../lib/dates';
 import { useDesktop } from '../lib/media';
 import type { Workout } from '../../shared/records.schema';
 import { formatDose, formatIntensity, formatRange, resolveStrengthSession } from '../../shared/resolve';
-import { sessionDetail, sessionTitle } from '../lib/sessions';
-import { exerciseCategory } from '../logic/category';
+import { plannedKm, sessionDetail, sessionTitle } from '../lib/sessions';
+import { CATEGORY_LABEL, exerciseCategory, type Category } from '../logic/category';
+import { illustrationFor } from '../logic/illustrations';
 import { formatDecimal } from '../logic/numbers';
-import { PrimaryButton, SecondaryButton, textLink } from '../ui/Button';
+import { isComplete, mobilityProgress, slotSetProgress } from '../logic/progress';
+import { PrimaryButton, SecondaryButton } from '../ui/Button';
 import { ExerciseRow, TILE_INSET } from '../ui/ExerciseRow';
+import { Figure } from '../ui/Figure';
 import { HeroNumber } from '../ui/HeroNumber';
-import { Card, InsetList } from '../ui/InsetList';
+import { InsetList } from '../ui/InsetList';
 import { StatusLight } from '../ui/StatusLight';
 import { parseLayout } from '../logic/layout';
 import { watchLine } from './RunLog';
@@ -25,7 +28,8 @@ import { useSessionOpener } from './SessionAction';
 import { aboutMinutes, SessionOverview } from './SessionOverview';
 import { AREA_SHORT, routineSeconds } from '../../shared/yoga';
 
-const about = aboutMinutes;
+/** Udstyret på helte-kortets figur er pink. */
+const GEAR = { '--gear': 'var(--brand-pink)' } as CSSProperties;
 
 /** Sidste resultat som heltal + enhed og en linje under ("8 reps"). */
 export function lastResult(entry: ExerciseHistoryEntry | undefined, kind: string | undefined) {
@@ -37,9 +41,24 @@ export function lastResult(entry: ExerciseHistoryEntry | undefined, kind: string
   return { value: String(reps), unit: 'reps', sub: `${entry.sets.length} sæt` };
 }
 
+/** Øvelsens navn uden det, der står i parentes: "Rumænsk dødløft (RDL)" → "Rumænsk dødløft". */
+const shortName = (label: string) => label.replace(/\s*\(.*?\)/g, '').trim();
+
+/** Ét led pr. øvelse, mobiliteten først og lidt bredere. Er passet i gang, er det, der mangler, svagt. */
+function SegmentBar({ parts }: { parts: { key: string; category: Category; done: boolean; wide?: boolean }[] }) {
+  return (
+    <span aria-hidden="true" className="grid gap-1" style={{ gridTemplateColumns: parts.map((p) => (p.wide ? '1.6fr' : 'minmax(0, 1fr)')).join(' ') }}>
+      {parts.map((p) => (
+        <span key={p.key} className={`h-1.5 rounded-full ${p.done ? '' : 'opacity-30'}`} style={{ background: `var(--cat-${p.category})` }} />
+      ))}
+    </span>
+  );
+}
+
 /**
- * Dagens session: titel, varighed, heltetallet (sidste gangs tal på første øvelse, eller
- * løbets mål) og én stor knap. For styrke kan øvelserne med sidste resultat foldes ud nederst i samme kort.
+ * Dagens session. `hero`: sidens ene glaskort med heltetallet (sidste gangs tal på første øvelse, eller løbets mål), figuren
+ * og én stor knap. `calm` (gult eller rødt lys): det samme kort, lavt og med neutral knap, så smertekortet fører.
+ * `extra`: dagens næste pas, en almindelig flade. Hele træningen åbnes fra linjen med øvelserne.
  */
 export function TodayCard({
   plan,
@@ -50,6 +69,7 @@ export function TodayCard({
   groin,
   last,
   watchRun,
+  look,
 }: {
   plan: Plan;
   week: Week;
@@ -61,12 +81,12 @@ export function TodayCard({
   last: Map<string, ExerciseHistoryEntry>;
   /** Dagens løb fra uret, når det ikke er logget. */
   watchRun?: CorosActivity;
+  look: 'hero' | 'calm' | 'extra';
 }) {
   const { status, workout, open, busy } = useSessionOpener(session, week, workouts, scheduled.plannedDay);
   const [overview, setOverview] = useState(false);
-  // Telefon: øvelserne er foldet sammen, så dagens kort står samlet øverst. Computer: der er plads til dem.
+  // Computer: der er plads til øvelserne under kortet. Telefon: de ligger i "Hele træningen".
   const desktop = useDesktop();
-  const [expanded, setExpanded] = useState(desktop);
   const logs = useWorkoutLogs(workout?.uuid);
   // Med en morgenrunde i planen er sessionens mobilitet dagens morgenrunde.
   const warmup = session.kind === 'styrke' && warmupRound(plan);
@@ -74,13 +94,23 @@ export function TodayCard({
   const strength = session.kind === 'styrke' ? resolveStrengthSession(plan, session.id, week.weekNo) : undefined;
   const exercises = strength?.slots.flatMap((s) => s.exercises) ?? [];
   const light = workout && groin.get(workout.uuid)?.light;
+  const layout = workout && !workout.skipped_at ? parseLayout(workout.layout) : undefined;
+  const mobilityChecks = warmup ? rounds?.filter((c) => c.round === 'morgen') : logs?.mobility;
 
   const yoga = session.kind === 'mobilitet' ? session.yoga : undefined;
-  const detail = strength
-    ? `${exercises.length} øvelser${session.kind === 'styrke' && session.mobility === 'before' && plan.mobility ? ' + mobilitet' : ''}`
-    : yoga
-      ? [`${yoga.poses.length} stillinger`, yoga.areas.length && `fokus på ${yoga.areas.map((a) => AREA_SHORT[a]).join(', ')}`, sessionDetail(scheduled, session)].filter(Boolean).join(' · ')
-      : sessionDetail(scheduled, session);
+  const cardio = session.kind === 'løb' || session.kind === 'cardio' ? session : undefined;
+  const km = plannedKm(scheduled, session);
+  const minutes = !yoga && aboutMinutes(session.durationMin);
+  const detail = [
+    minutes,
+    strength && `${exercises.length} øvelser`,
+    yoga && `${yoga.poses.length} stillinger`,
+    yoga && yoga.areas.length > 0 && `fokus på ${yoga.areas.map((a) => AREA_SHORT[a]).join(', ')}`,
+    sessionDetail(scheduled, session, { km: look !== 'hero', mainSet: false }),
+    cardio?.totalApprox && !km && `i alt ${cardio.totalApprox}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const fromWatch = session.kind === 'løb' && (status === 'ikke-lavet' || status === 'i-gang') ? watchRun : undefined;
 
@@ -88,86 +118,143 @@ export function TodayCard({
   const firstLast = first && lastResult(last.get(first.exercise.id), first.exercise.kind);
   const hero = strength
     ? firstLast
-      ? { label: `Sidst · ${first.label}`, ...firstLast }
-      : first && { label: `Første øvelse · ${first.label}`, value: formatRange(first.planned.dose.reps ?? first.planned.dose.seconds), unit: first.planned.dose.seconds ? 'sek' : 'reps' }
+      ? { label: `${shortName(first.label)}, sidst`, value: firstLast.value, unit: firstLast.unit }
+      : first && { label: `${shortName(first.label)}, første gang`, value: formatRange(first.planned.dose.reps ?? first.planned.dose.seconds), unit: first.planned.dose.seconds ? 'sek' : 'reps' }
     : yoga
-      ? { label: 'Yoga og mobilitet · kan vises på TV', value: String(Math.round(routineSeconds(yoga) / 60)), unit: 'min' }
-      : scheduled.targetKm
-      ? { label: 'Mål', value: formatRange(scheduled.targetKm), unit: 'km' }
-      : scheduled.targetMin
-        ? { label: 'Mål', value: formatRange(scheduled.targetMin), unit: 'min' }
-        : undefined;
+      ? { label: 'Yoga og mobilitet, kan vises på TV', value: String(Math.round(routineSeconds(yoga) / 60)), unit: 'min' }
+      : km
+        ? { label: 'Distance', value: formatRange(km), unit: 'km' }
+        : scheduled.targetMin
+          ? { label: 'Varighed', value: formatRange(scheduled.targetMin), unit: 'min' }
+          : undefined;
+
+  const started = status === 'i-gang';
+  const showMobility = session.kind === 'styrke' && session.mobility === 'before' && !!plan.mobility;
+  const segments = [
+    ...(showMobility ? [{ key: 'mobilitet', category: 'mobility' as const, wide: true, done: !started || isComplete(mobilityProgress(plan, mobilityChecks ?? [])) }] : []),
+    ...(strength?.slots ?? []).flatMap((slot) => {
+      const done = !started || isComplete(slotSetProgress(plan, slot, logs?.sets ?? [], layout?.removed));
+      return slot.exercises.map((e) => ({ key: `${slot.slotId}-${e.exercise.id}`, category: exerciseCategory(plan, e.exercise.id), done }));
+    }),
+  ];
+  // "Mobilitet, ben og hofte, core": kun det første med stort.
+  const areas = [...new Set(segments.map((p) => CATEGORY_LABEL[p.category]))].map((l, i) => (i ? l.toLowerCase() : l)).join(', ');
+  const illustration = first && illustrationFor(first.exercise.id, first.exercise.name);
+  const titleId = `pas-${session.id}-${scheduled.plannedDay}`;
+
+  const Main = look === 'hero' ? PrimaryButton : SecondaryButton;
+  const action = !workouts ? (
+    // Status kendes først, når ugens træninger er læst. Knappen holder pladsen, så intet hopper.
+    <Main disabled>Start session</Main>
+  ) : status === 'sprunget-over' ? (
+    <p className="text-secondary text-ink-2">Sprunget over{workout?.skip_reason && ` · ${workout.skip_reason}`}</p>
+  ) : status === 'lavet' ? (
+    <div className="flex flex-col gap-3">
+      <p className="flex items-center gap-3 text-body">
+        <span className="inline-flex items-center gap-1.5 font-semibold">
+          <Check size={18} weight="bold" className="text-status-green" aria-hidden="true" /> Lavet
+        </span>
+        {light && <StatusLight light={light} />}
+      </p>
+      <SecondaryButton onClick={() => void open()} disabled={busy}>
+        Vis session
+      </SecondaryButton>
+    </div>
+  ) : (
+    <Main onClick={() => void open()} disabled={busy}>
+      {fromWatch ? 'Giv smerte og RPE' : started ? (yoga ? 'Fortsæt rutinen' : 'Fortsæt session') : yoga ? 'Start yoga' : 'Start session'}
+    </Main>
+  );
+
+  const watch = fromWatch && (
+    <div className="rounded-field bg-fill p-3">
+      <p className="text-footnote text-ink-2">Hentet fra uret</p>
+      <p className="num text-secondary font-semibold">{watchLine(fromWatch)}</p>
+    </div>
+  );
+  const allButton = 'relative block w-full text-left before:absolute before:-inset-x-2 before:-inset-y-1.5';
+  const title = (
+    <>
+      <h2 id={titleId} className={look === 'extra' ? 'text-title' : 'text-card-title'}>
+        {sessionTitle(session)}
+      </h2>
+      {detail && <p className="num mt-0.5 text-secondary text-ink-2">{detail}</p>}
+    </>
+  );
 
   return (
-    <Card flush className="mb-3">
-      <div className="p-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-title">{sessionTitle(session)}</h2>
-          {!yoga && about(session.durationMin) && <span className="shrink-0 text-secondary text-ink-2">{about(session.durationMin)}</span>}
-        </div>
-        {detail && <p className="num text-secondary text-ink-2">{detail}</p>}
-        {hero && <HeroNumber className="mt-4" label={hero.label} value={hero.value} unit={hero.unit} />}
-        {(session.kind === 'løb' || session.kind === 'cardio') && !scheduled.targetKm && <p className="num mt-3 text-body">{session.mainSet}</p>}
-        {fromWatch && (
-          <div className="mt-4 rounded-[10px] bg-surface-2 p-3">
-            <p className="text-footnote text-ink-2">Hentet fra uret</p>
-            <p className="num text-secondary font-semibold">{watchLine(fromWatch)}</p>
+    <>
+      <section aria-labelledby={titleId} className={look === 'extra' ? 'rounded-card bg-surface p-4' : `glass-hero rounded-hero p-4 ${look === 'calm' ? 'glass-neutral' : ''}`}>
+        {look === 'hero' ? (
+          <div className="flex flex-col gap-3">
+            <div className="flex justify-between">
+              <div className="min-w-0 flex-1 pt-0.5">
+                {title}
+                {hero && <HeroNumber className="mt-5" label={hero.label} value={hero.value} unit={hero.unit} />}
+              </div>
+              {illustration && (
+                <span className="-mr-3.5 -ml-2.5 w-[min(196px,60%)] shrink-0 self-center md:mr-4" style={GEAR}>
+                  <Figure illustration={illustration} label="" className="block h-auto w-full" />
+                </span>
+              )}
+            </div>
+            {cardio && (
+              <div>
+                <p className="text-footnote text-ink-2">Hovedsæt</p>
+                <p className={`num ${hero ? 'text-body' : 'text-title'}`}>{cardio.mainSet}</p>
+                {cardio.targetPace && <p className="num text-secondary text-ink-2">{cardio.targetPace}</p>}
+              </div>
+            )}
+            {watch}
+            {strength && segments.length > 0 && (
+              <button type="button" onClick={() => setOverview(true)} aria-label="Se hele træningen" className={allButton}>
+                <SegmentBar parts={segments} />
+                <span className="mt-2 flex items-center justify-between gap-2 text-footnote text-ink-2">
+                  {areas}
+                  <CaretRight size={12} weight="bold" className="shrink-0" aria-hidden="true" />
+                </span>
+              </button>
+            )}
+            {action}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3.5">
+            <div className="flex items-center justify-between gap-3">
+              {strength ? (
+                <button type="button" onClick={() => setOverview(true)} aria-describedby={titleId} aria-label="Se hele træningen" className={`${allButton} min-w-0 flex-1`}>
+                  {title}
+                </button>
+              ) : (
+                <div className="min-w-0 flex-1">
+                  {title}
+                  {cardio && <p className="num mt-1 text-secondary">{cardio.mainSet}</p>}
+                </div>
+              )}
+              {illustration && look === 'calm' && <Figure illustration={illustration} label="" className="h-24 w-[120px] shrink-0" />}
+            </div>
+            {watch}
+            {action}
           </div>
         )}
-        <div className="mt-5">
-          {status === 'sprunget-over' ? (
-            <p className="text-secondary text-ink-2">Sprunget over{workout?.skip_reason && ` · ${workout.skip_reason}`}</p>
-          ) : status === 'lavet' ? (
-            <>
-              <p className="mb-3 flex items-center gap-3 text-body">
-                <span className="inline-flex items-center gap-1.5 font-semibold">
-                  <Check size={18} weight="bold" className="text-status-green" aria-hidden="true" /> Lavet
-                </span>
-                {light && <StatusLight light={light} />}
-              </p>
-              <SecondaryButton onClick={() => void open()} disabled={busy} className="md:w-auto md:min-w-60">
-                Vis session
-              </SecondaryButton>
-            </>
-          ) : (
-            <PrimaryButton onClick={() => void open()} disabled={busy || !workouts} className="md:w-auto md:min-w-60">
-              {fromWatch ? 'Giv smerte og RPE' : status === 'i-gang' ? (yoga ? 'Fortsæt rutinen' : 'Fortsæt session') : yoga ? 'Start yoga' : 'Start session'}
-            </PrimaryButton>
-          )}
-        </div>
-      </div>
+      </section>
 
-      {strength && exercises.length > 0 && (
-        <div className="border-t-[0.5px] border-separator">
-          <div className="flex items-center justify-between gap-3 px-4 py-1.5">
-            <button type="button" onClick={() => setExpanded((o) => !o)} aria-expanded={expanded} className="flex min-h-11 flex-1 items-center gap-2 text-left text-headline">
-              Øvelser
-              <span className="num text-secondary font-normal text-ink-2">{exercises.length}</span>
-              <CaretDown size={16} weight="bold" className={`text-ink-3 transition-transform duration-200 ease-ios ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
-            </button>
-            <button type="button" onClick={() => setOverview(true)} aria-label="Se hele træningen" className={textLink}>
-              Se hele<span className="hidden min-[360px]:inline">&nbsp;træningen</span>
-            </button>
-          </div>
-          {expanded && (
-            <InsetList inset={TILE_INSET} className="rounded-none border-t-[0.5px] border-separator">
-              {exercises.map((e) => {
-                const r = lastResult(last.get(e.exercise.id), e.exercise.kind);
-                return (
-                  <ExerciseRow
-                    key={e.exercise.id}
-                    category={exerciseCategory(plan, e.exercise.id)}
-                    name={e.label}
-                    detail={[formatDose(e.exercise, e.planned.dose), formatIntensity(e.planned.dose)].filter(Boolean).join(', ')}
-                    value={r ? `${r.value} ${r.unit}` : '–'}
-                    sub={r?.sub}
-                    href={`/historik/oevelse/${e.exercise.id}`}
-                  />
-                );
-              })}
-            </InsetList>
-          )}
-        </div>
+      {desktop && look !== 'extra' && exercises.length > 0 && (
+        <InsetList inset={TILE_INSET} label={`Øvelser i ${sessionTitle(session)}`}>
+          {exercises.map((e) => {
+            const r = lastResult(last.get(e.exercise.id), e.exercise.kind);
+            return (
+              <ExerciseRow
+                key={e.exercise.id}
+                category={exerciseCategory(plan, e.exercise.id)}
+                name={e.label}
+                detail={[formatDose(e.exercise, e.planned.dose), formatIntensity(e.planned.dose)].filter(Boolean).join(', ')}
+                value={r ? `${r.value} ${r.unit}` : '–'}
+                sub={r?.sub}
+                href={`/historik/oevelse/${e.exercise.id}`}
+              />
+            );
+          })}
+        </InsetList>
       )}
 
       {strength && (
@@ -179,10 +266,10 @@ export function TodayCard({
           weekNo={week.weekNo}
           workoutUuid={workout && !workout.skipped_at ? workout.uuid : undefined}
           sets={logs?.sets}
-          mobilityChecks={warmup ? rounds?.filter((c) => c.round === 'morgen') : logs?.mobility}
-          layout={workout && !workout.skipped_at ? parseLayout(workout.layout) : undefined}
+          mobilityChecks={mobilityChecks}
+          layout={layout}
         />
       )}
-    </Card>
+    </>
   );
 }

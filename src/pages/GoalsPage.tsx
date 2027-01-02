@@ -5,21 +5,21 @@
 import { CalendarDots, Plus } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { Link, useLocation, useRoute, useSearch } from 'wouter';
-import { dayLabel, GOAL_KIND_LABEL, PRIORITIES } from '../../shared/goals';
-import type { GoalSummary } from '../../shared/progress';
+import { dayLabel } from '../../shared/goals';
+import type { GoalSummary, ProgressData } from '../../shared/progress';
 import { AthletePicker, useViewedAthlete } from '../components/AthletePicker';
-import { CorosAgeLine, GoalProposalBanner, PainFirst, SavedAtLine, StateLabel, valueText } from '../components/GoalBits';
-import { CHARTS, chartsFor, ChartById, ChartCard, chartTitle, hasData, type ChartId } from '../components/GoalCharts';
+import { CorosAgeLine, GoalProposalBanner, PainFirst, SavedAtLine, sourceText, StateLabel } from '../components/GoalBits';
+import { CHARTS, chartsFor, ChartById, ChartCard, chartTitle, GoalMetricChart, hasData, type ChartId } from '../components/GoalCharts';
 import { GoalDetailView } from '../components/GoalDetailView';
 import { TimelineGrid, TimelineList, timelineRange } from '../components/GoalTimeline';
 import { MilestoneSheet } from '../components/MilestoneSheet';
-import { Stat } from '../components/dashboard/DashCard';
+import { GoalHero, Road } from '../components/goals/GoalHero';
 import { ProgressionCards } from '../components/Progression';
-import { useCharts, useGoalDetail, useGoalOverview, useTimeline } from '../data/goals';
-import { useMe } from '../lib/auth';
+import { useCharts, useGoalDetail, useGoalMilestones, useGoalOverview, useMetricSeries, useTimeline } from '../data/goals';
 import { todayIso } from '../lib/dates';
 import { useDesktop } from '../lib/media';
-import { Avatar } from '../ui/Avatar';
+import { trendTitle } from '../logic/conclusion';
+import { MeAvatar } from '../ui/Avatar';
 import { ButtonLink, SmallButton, textLink } from '../ui/Button';
 import { Card, Group, InsetList, InsetRow, RowText } from '../ui/InsetList';
 import { Muted, Screen } from '../ui/Screen';
@@ -31,8 +31,18 @@ export function useGoalAthlete() {
   return { slug: viewed.slug, name: viewed.name, own: viewed.own, readOnly: viewed.role !== 'ejer', query: viewed.own ? '' : `?atlet=${viewed.slug}` };
 }
 
-function Accessory() {
-  return <Avatar name={useMe().user.name} />;
+/** Nyt mål og vejen til Indstillinger. */
+function Accessory({ readOnly }: { readOnly: boolean }) {
+  return (
+    <div className="flex items-center gap-2">
+      {!readOnly && (
+        <Link href="/maal/ny" aria-label="Nyt mål" className="glass-float grid size-11 place-items-center rounded-full text-ink transition-transform duration-100 ease-ios active:scale-[.97]">
+          <Plus size={20} weight="bold" aria-hidden="true" />
+        </Link>
+      )}
+      <MeAvatar />
+    </div>
+  );
 }
 
 export function GoalsPage() {
@@ -42,6 +52,7 @@ export function GoalsPage() {
   const today = overview?.today ?? todayIso();
   const range = timelineRange(today);
   const { timeline } = useTimeline(who.slug, who.own, range.from, range.to, data);
+  const milestones = useGoalMilestones(who.slug, who.own, overview?.next?.goal.uuid, data);
   const desktop = useDesktop();
   const [selected, setSelected] = useState<string>();
   const sel = selected ?? overview?.next?.goal.uuid ?? overview?.active[0]?.goal.uuid;
@@ -51,35 +62,29 @@ export function GoalsPage() {
   const rest = overview?.active.filter((s) => s.goal.uuid !== overview.next?.goal.uuid) ?? [];
 
   return (
-    <Screen title="Mål" wide accessory={<Accessory />}>
+    <Screen title="Mål" wide accessory={<Accessory readOnly={who.readOnly} />}>
       <AthletePicker value={who.slug} />
       {who.readOnly && <ReadOnlyNote name={who.name} />}
       <SavedAtLine savedAt={savedAt} offline={offline} />
       {overview && <PainFirst pain={overview.pain} />}
-      {who.own && <GoalProposalBanner className="mb-6" />}
       {/* En gammel eller manglende måling står øverst; er den frisk, er den en fodnote under tallene. */}
       {overview && !fresh && <CorosAgeLine coros={overview.coros} className="mb-4" />}
       {!overview && <Muted>{offline ? 'Ingen forbindelse og ingen gemt kopi endnu.' : 'Henter …'}</Muted>}
 
-      {overview?.next && <Hero summary={overview.next} href={`/maal/${overview.next.goal.uuid}${who.query}`} />}
+      {overview?.next && (
+        <div className="mb-3 grid items-start gap-3 lg:mb-10 lg:grid-cols-2">
+          <GoalHero summary={overview.next} milestones={milestones} today={today} href={`/maal/${overview.next.goal.uuid}${who.query}`} />
+          <TrendCard summary={overview.next} slug={who.slug} own={who.own} data={data} today={today} />
+        </div>
+      )}
+      {empty && <NoGoals readOnly={who.readOnly} name={who.name} today={today} />}
+      {overview && who.own && <GoalProposalBanner className="mb-3 lg:mb-10" />}
+      {overview && !empty && !desktop && <GoalGroups active={rest} paused={overview.paused} closed={overview.closed} hrefOf={(s) => `/maal/${s.goal.uuid}${who.query}`} />}
+
       {overview && charts?.progression && (
         <Group title="Her er du nu" footer={fresh ? <CorosAgeLine coros={overview.coros} className="-mx-1" inline /> : undefined}>
           <ProgressionCards charts={charts} slug={who.slug} own={who.own} readOnly={who.readOnly} query={who.query} />
         </Group>
-      )}
-
-      {empty && (
-        <Card className="mb-10">
-          <h2 className="text-title">Ingen mål endnu</h2>
-          <Muted className="mt-1">
-            {who.readOnly ? `${who.name} har ingen mål endnu. Mål kommer ind som forslag fra Claude eller oprettes af ${who.name} i appen.` : 'Tryk på Sæt mål på et kort ovenfor, opret et her, eller bed Claude foreslå et.'}
-          </Muted>
-          {!who.readOnly && (
-            <ButtonLink href="/maal/ny" variant="primary" className="mt-4">
-              Nyt mål
-            </ButtonLink>
-          )}
-        </Card>
       )}
 
       {empty && !desktop && charts && <ChartCarousel charts={charts} query={who.query} />}
@@ -87,7 +92,6 @@ export function GoalsPage() {
       {overview && !empty && !desktop && (
         <>
           {charts && <ChartCarousel charts={charts} query={who.query} />}
-          <GoalGroups active={rest} paused={overview.paused} closed={overview.closed} hrefOf={(s) => `/maal/${s.goal.uuid}${who.query}`} />
           <InsetList className="mb-10">
             <InsetRow href={`/maal/tidslinje${who.query}`}>
               <span className="grid size-9 shrink-0 place-items-center rounded-tile bg-surface-2 text-ink" aria-hidden="true">
@@ -99,14 +103,6 @@ export function GoalsPage() {
               <RowText title="Forslag fra Claude" detail="Ventende og tidligere målforslag" />
             </InsetRow>
           </InsetList>
-          {!who.readOnly && (
-            <ButtonLink href="/maal/ny">
-              <span className="inline-flex items-center gap-2">
-                <Plus size={18} weight="bold" aria-hidden="true" />
-                Nyt mål
-              </span>
-            </ButtonLink>
-          )}
         </>
       )}
 
@@ -154,14 +150,9 @@ export function GoalsPage() {
             </Group>
           )}
           {!who.readOnly && (
-            <div className="flex gap-3">
-              <ButtonLink href="/maal/ny" small>
-                Nyt mål
-              </ButtonLink>
-              <ButtonLink href="/maal/forslag" small>
-                Forslag fra Claude
-              </ButtonLink>
-            </div>
+            <ButtonLink href="/maal/forslag" small>
+              Forslag fra Claude
+            </ButtonLink>
           )}
         </>
       )}
@@ -180,7 +171,7 @@ function TimelineActions({ readOnly, goals, query, full = false }: { readOnly: b
       )}
       {!readOnly && (
         <>
-          <SmallButton onClick={() => setOpen(true)}>Milepæl</SmallButton>
+          <SmallButton variant={full ? 'glass' : 'secondary'} onClick={() => setOpen(true)}>Milepæl</SmallButton>
           {open && <MilestoneSheet open onClose={() => setOpen(false)} milestone={null} goalUuid={null} defaultDate={todayIso()} goals={goals} />}
         </>
       )}
@@ -188,37 +179,37 @@ function TimelineActions({ readOnly, goals, query, full = false }: { readOnly: b
   );
 }
 
-/** Det næste A-mål øverst: hvor længe der er til, hvor du er nu, og hvor du skal hen. */
-function Hero({ summary, href }: { summary: GoalSummary; href: string }) {
-  const { goal, progress } = summary;
+/** Målets egen kurve mod målet. Overskriften er konklusionen, når målingerne bærer den. */
+function TrendCard({ summary: { goal, progress }, slug, own, data, today }: { summary: GoalSummary; slug: string; own: boolean; data?: ProgressData; today: string }) {
+  const series = useMetricSeries(slug, own, goal.metric_key, data);
   const c = progress.criterion;
-  const days = progress.daysLeft;
+  if (!c || !series?.points.length) return null;
+  const title = trendTitle(series.key, series.points, series.unit);
+  const source = series.points.at(-1)!.source;
   return (
-    <Link href={href} className="mb-10 block rounded-card bg-surface p-4 transition-colors duration-150 hover:bg-hover active:bg-surface-2">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-footnote font-semibold text-brand-ink">Næste A-mål</p>
-        <StateLabel progress={progress} />
-      </div>
-      {/* Telefon: navnet, så tallene under. Tablet og computer: side om side. */}
-      <div className="md:flex md:items-end md:justify-between md:gap-8">
-        <div className="min-w-0">
-          <h2 className="mt-0.5 text-title">{goal.title}</h2>
-          <p className="num text-secondary text-ink-2">{dayLabel(goal.target_date)}</p>
-        </div>
-        <div className="mt-4 grid shrink-0 grid-cols-3 gap-3 md:mt-0 md:gap-10">
-          <Stat label={days === 1 ? 'Dag igen' : 'Dage igen'} value={Math.max(0, days)} />
-          {c && (
-            <>
-              <Stat label="Nu" value={progress.latest ? valueText(c.metricKey, progress.latest.value, c.unit) : '–'} />
-              <Stat label="Mål" value={valueText(c.metricKey, c.target, c.unit)} />
-            </>
-          )}
-        </div>
-      </div>
-      <p className="num mt-3 text-footnote text-ink-2">
-        {c ? `${c.text} · ${progress.latest ? `senest målt ${dayLabel(progress.latest.date, false)}` : 'ingen målinger endnu'}` : 'Fremdriften vises af procesmålene.'}
-      </p>
-    </Link>
+    <Card>
+      <h2 className="text-[20px] leading-[26px] font-bold">{title ?? series.name}</h2>
+      <p className="num mb-2 text-footnote text-ink-2">{[title && series.name, `senest ${dayLabel(series.points.at(-1)!.date, false)}`, sourceText(source)].filter(Boolean).join(' · ')}</p>
+      <GoalMetricChart series={series} trend={null} direction={c.direction} target={c.target} tolerance={c.tolerance} targetDate={goal.target_date} today={today} zoom />
+    </Card>
+  );
+}
+
+/** Ingen mål: vejen, som den ser ud, før der står noget på den, og knappen til at sætte det første. */
+function NoGoals({ readOnly, name, today }: { readOnly: boolean; name: string; today: string }) {
+  return (
+    <section aria-labelledby="ingen-maal" className="glass-hero mb-10 rounded-hero px-4 pt-[18px] pb-4 lg:max-w-xl">
+      <Road empty stops={[{ kind: 'i-dag', date: today, title: 'I dag', at: 0.06, label: 'I dag' }, { kind: 'mål', date: today, title: 'Mål', at: 1, label: 'Mål' }]} />
+      <h2 id="ingen-maal" className="mt-2 text-title">
+        Ingen mål endnu
+      </h2>
+      <p className="mt-1 text-secondary text-ink-2">{readOnly ? `Mål kommer ind som forslag fra Claude eller oprettes af ${name} i appen.` : 'Sæt et mål med en dato, så vises vejen dertil her. Claude kan også foreslå et.'}</p>
+      {!readOnly && (
+        <ButtonLink href="/maal/ny" variant="primary" className="mt-4">
+          Nyt mål
+        </ButtonLink>
+      )}
+    </section>
   );
 }
 
@@ -261,27 +252,19 @@ function GoalGroups({
   onSelect?: (uuid: string) => void;
 }) {
   const row = (s: GoalSummary) => (
-    <InsetRow key={s.goal.uuid} href={hrefOf?.(s)} onClick={onSelect ? () => onSelect(s.goal.uuid) : undefined} current={selected === s.goal.uuid} className={selected === s.goal.uuid ? 'bg-surface-2' : ''}>
-      <span className={`grid size-7 shrink-0 place-items-center rounded-full text-footnote font-bold ${s.goal.priority === 'A' ? 'bg-brand-red text-on-brand' : 'bg-fill text-ink'}`} aria-label={`Prioritet ${s.goal.priority}`}>
-        {s.goal.priority}
-      </span>
+    <InsetRow key={s.goal.uuid} href={hrefOf?.(s)} onClick={onSelect ? () => onSelect(s.goal.uuid) : undefined} current={selected === s.goal.uuid} className={`min-h-16 ${selected === s.goal.uuid ? 'bg-surface-2' : ''}`}>
       {/* På en smal skærm rykker tilstanden ned under teksten. */}
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
-        <span className="flex min-w-0 flex-1 basis-56"><RowText title={s.goal.title} detail={`${GOAL_KIND_LABEL[s.goal.kind]} · ${dayLabel(s.goal.target_date)}${s.progress.criterion ? ` · ${s.progress.criterion.text}` : ''}`} /></span>
+        <span className="flex min-w-0 flex-1 basis-44">
+          <RowText title={s.goal.title} detail={`${s.goal.priority}-mål · ${dayLabel(s.goal.target_date)}`} />
+        </span>
         {s.goal.status === 'aktiv' ? <StateLabel progress={s.progress} /> : <span className="shrink-0 text-footnote text-ink-2">{s.goal.status}</span>}
       </span>
     </InsetRow>
   );
   return (
     <>
-      {PRIORITIES.map((p) => {
-        const list = active.filter((s) => s.goal.priority === p);
-        return list.length ? (
-          <Group key={p} title={`${p}-mål`} small>
-            <InsetList>{list.map(row)}</InsetList>
-          </Group>
-        ) : null;
-      })}
+      {active.length > 0 && <InsetList className="mb-10" label={onSelect ? 'Mål' : 'Andre mål'}>{active.map(row)}</InsetList>}
       {paused.length > 0 && (
         <Group title="Pauset" small>
           <InsetList>{paused.map(row)}</InsetList>

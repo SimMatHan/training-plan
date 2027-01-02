@@ -23,7 +23,7 @@ export function Spark({ points, band, label, color = 'var(--ink-2)', height = 36
   return (
     <div ref={ref} style={{ height }}>
       <svg width={width} height={height} role="img" aria-label={label} className="block overflow-visible">
-        {band && <rect x={0} y={y(band.high)} width={width} height={Math.max(1, y(band.low) - y(band.high))} rx={3} fill="var(--fill)" />}
+        {band && <rect x={0} y={y(band.high)} width={width} height={Math.max(1, y(band.low) - y(band.high))} rx={6} fill={color} opacity={0.14} />}
         {runs.map((r, i) =>
           r.length > 1 ? (
             <polyline key={i} points={r.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ')} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
@@ -38,15 +38,15 @@ export function Spark({ points, band, label, color = 'var(--ink-2)', height = 36
 }
 
 /** Søjler fra nul, én pr. dag; en dag uden data er en kort grå streg. */
-export function MiniBars({ points, label, color, height = 44, format }: { points: MiniPoint[]; label: string; color: string; height?: number; format: (v: number) => string }) {
+export function MiniBars({ points, label, color, height = 44, wide = false, format }: { points: MiniPoint[]; label: string; color: string; height?: number; /** Få søjler med luft imellem. */ wide?: boolean; format: (v: number) => string }) {
   const max = Math.max(1, ...points.map((p) => p.value ?? 0));
   return (
-    <div role="img" aria-label={label} className="flex items-end gap-[3px]" style={{ height }}>
+    <div role="img" aria-label={label} className={`flex items-end ${wide ? 'gap-[7px]' : 'gap-[3px]'}`} style={{ height }}>
       {points.map((p, i) => (
         <span
           key={p.date}
           title={`${p.date.slice(8)}/${p.date.slice(5, 7)}: ${p.value == null ? 'ingen data' : format(p.value)}`}
-          className="min-w-0 flex-1 rounded-t-[3px]"
+          className={`min-w-0 flex-1 ${wide ? 'rounded-[4px]' : 'rounded-t-[3px]'}`}
           style={p.value == null ? { height: 2, background: 'var(--ink-3)' } : { height: `${Math.max(4, (p.value / max) * 100)}%`, background: color, opacity: i === points.length - 1 ? 1 : 0.45 }}
         />
       ))}

@@ -294,3 +294,18 @@ export const painYellow: PainScore[] = (() => {
   const last = [...pain].filter((p) => p.kind === 'under').sort((a, b) => a.date.localeCompare(b.date)).at(-1)!;
   return pain.map((p) => (p.uuid === last.uuid ? { ...p, score: 4 } : p));
 })();
+
+/** De seneste morgenscorer, ældste først; resten af historikken er uændret. */
+const lastMornings = (scores: number[]): PainScore[] => {
+  const last = [...pain].filter((p) => p.kind === 'morgen').sort((a, b) => a.date.localeCompare(b.date)).slice(-scores.length);
+  return pain.map((p) => {
+    const i = last.findIndex((l) => l.uuid === p.uuid);
+    return i < 0 ? p : { ...p, score: scores[i] };
+  });
+};
+/** Varianter til I dag: gul og rød morgenscore efter ugens sidste løb. */
+export const painYellowMorning = lastMornings([1, 2, 1, 2, 3]);
+export const painRedMorning = lastMornings([1, 2, 1, 2, 6]);
+
+/** Et forslag til planen, der venter på godkendelse. */
+export const planProposals = [{ id: 7, createdAt: '2026-11-01T19:00:00.000Z', summary: 'Flyt Styrke B til fredag, så der er en dag mellem tærskel og ben', rationale: 'Eksempel.', status: 'afventer', decidedAt: null, baseVersion: 1 }];

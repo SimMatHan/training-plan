@@ -1,7 +1,7 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
-/** Fælles udseende for felter: --fill, radius 10, 44 px. */
-export const fieldClass = 'num min-h-11 w-full min-w-0 rounded-[10px] bg-fill px-3 text-body text-ink disabled:opacity-50';
+/** Fælles udseende for felter, 44 px: hvide direkte på siden, grå på et kort eller i et ark (--field i tokens.css). */
+export const fieldClass = 'num min-h-11 w-full min-w-0 rounded-field bg-field px-3 text-body text-ink disabled:opacity-50';
 
 export function TextField({ label, hint, className = '', ...rest }: InputHTMLAttributes<HTMLInputElement> & { label?: ReactNode; hint?: ReactNode }) {
   const id = useId();
@@ -18,8 +18,9 @@ export function TextField({ label, hint, className = '', ...rest }: InputHTMLAtt
   );
 }
 
-export function TextArea({ label, className = '', ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: ReactNode }) {
+export function TextArea({ label, slim = false, className = '', ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; slim?: boolean }) {
   const id = useId();
+  if (slim) return <textarea aria-label={label} rows={1} className={`${fieldClass} block field-sizing-content resize-none py-[11px] ${className}`} {...rest} placeholder={rest.placeholder ?? label} />;
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-footnote text-ink-2">
@@ -93,7 +94,7 @@ export function ChoiceGrid<T extends string | number>({
               type="button"
               aria-pressed={selected}
               onClick={() => onChange(o)}
-              className={`num min-h-11 rounded-[10px] px-1 text-body transition-colors duration-150 ${selected ? 'bg-ink font-semibold text-surface' : 'bg-fill text-ink'}`}
+              className={`num min-h-11 rounded-field px-1 text-body transition-colors duration-150 ${selected ? 'bg-ink font-semibold text-surface' : 'bg-fill text-ink'}`}
             >
               {format(o)}
             </button>

@@ -40,6 +40,12 @@ type Scenario = {
   emptyWeek?: boolean;
   /** Lysken gul ved seneste session (fixtures.painYellow). */
   painYellow?: boolean;
+  /** Morgenscoren efter ugens sidste løb er gul eller rød. */
+  morning?: 'gul' | 'rød';
+  /** Et forslag til planen venter på godkendelse. */
+  proposal?: boolean;
+  /** Atleten har ikke et COROS-ur. */
+  noWatch?: boolean;
   viewport?: { width: number; height: number };
   /** Computer: 1440 × 900, mus i stedet for finger, ingen safe-area. */
   desktop?: boolean;
@@ -60,7 +66,7 @@ async function playYoga(page: Page, sec: number, pause = false) {
 async function openMobility(page: Page) {
   await page.clock.setFixedTime(new Date(Date.parse(f.NOW) + 86_400_000));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start mobilitet' }).click();
+  await page.getByRole('button', { name: /^Start mobilitet/ }).click();
   await page.getByRole('group', { name: 'Vis mobilitetsblokken som' }).waitFor();
 }
 
@@ -73,12 +79,33 @@ async function startSession(page: Page) {
 /** I dag på en løbedag (onsdag i uge 6), med eller uden dagens løb fra uret. */
 async function runDay(page: Page, measured = true) {
   await page.clock.setFixedTime(new Date(Date.parse(f.NOW) + 2 * 86_400_000 + 9 * 3_600_000));
-  const all = measured ? [f.todaysRun, ...f.corosActivities] : f.corosActivities;
+  await watchRuns(page, measured ? [f.todaysRun, ...f.corosActivities] : f.corosActivities);
+  await page.goto('/');
+}
+
+/** Uret har målt `all`; som standard også et løb i dag (onsdag), der ikke er logget. */
+async function watchRuns(page: Page, all = [f.todaysRun, ...f.corosActivities]) {
   await page.route('**/coros/activities*', (r) => {
     const date = new URL(r.request().url()).searchParams.get('date');
     return r.fulfill({ json: all.filter((a) => !date || a.date === date) });
   });
+}
+
+/** I dag med dagens styrke. Start skal kunne ses over fanebjælken uden at rulle. */
+async function today(page: Page) {
   await page.goto('/');
+  const start = page.getByRole('button', { name: 'Start session' });
+  await start.waitFor();
+  await page.waitForTimeout(600);
+  const button = (await start.boundingBox())!;
+  const bar = (await page.getByRole('navigation', { name: 'Hovedmenu' }).boundingBox())!;
+  if (button.y + button.height > bar.y) throw new Error(`Start session ligger bag fanebjælken (${button.y + button.height} > ${bar.y})`);
+}
+
+/** I dag, `days` dage efter mandag i uge 6. */
+async function atDay(page: Page, days: number, path = '/') {
+  await page.clock.setFixedTime(new Date(Date.parse(f.NOW) + days * 86_400_000));
+  await page.goto(path);
 }
 
 async function toFirstExercise(page: Page) {
@@ -88,12 +115,41 @@ async function toFirstExercise(page: Page) {
   await page.getByText('50 kg × 8').first().waitFor();
 }
 
+/** Logningen med mobiliteten lavet før: første øvelse står lige under scenen, som i designet. */
+async function readyToLift(page: Page) {
+  await startSession(page);
+  await page.getByRole('checkbox').first().waitFor({ state: 'attached' });
+  for (const box of await page.getByRole('checkbox').all()) await box.check({ force: true });
+  await page.waitForTimeout(300);
+  await page.reload();
+  await page.getByText('50 kg × 8').first().waitFor();
+}
+
+/** Trykker ✓ på alle sæt, der mangler, og springer pauserne over. */
+async function finishAllSets(page: Page) {
+  const skip = page.getByRole('button', { name: 'Spring over' });
+  for (;;) {
+    const open = page.locator('button[aria-label$="færdigt"][aria-pressed="false"]');
+    if ((await open.count()) === 0) break;
+    await open.first().click();
+    if (await skip.isVisible()) await skip.click();
+  }
+}
+
+/** iPhones tastatur: den synlige viewport bliver 336 px lavere, mens et felt har fokus. */
+const fakeKeyboard = `{
+  const vv = window.visualViewport;
+  const open = () => document.activeElement?.matches('input[type=text], textarea');
+  Object.defineProperty(vv, 'height', { get: () => window.innerHeight - (open() ? 336 : 0) });
+  for (const e of ['focusin', 'focusout']) document.addEventListener(e, () => setTimeout(() => vv.dispatchEvent(new Event('resize'))));
+}`;
+
 /** En øvelse på logningssiden (kortet), scrollet op under topbjælken. */
 async function toExercise(page: Page, name: RegExp) {
   await toFirstExercise(page);
   const card = page.getByRole('article', { name });
   await card.evaluate((e) => e.scrollIntoView({ block: 'start' }));
-  await page.evaluate('window.scrollBy(0, -96)');
+  await page.evaluate('window.scrollBy(0, -128)');
   return card;
 }
 
@@ -123,6 +179,41 @@ const scenarios: Scenario[] = [
       await p.getByRole('timer').waitFor();
     },
   },
+  { name: '2b-logning-klar', run: readyToLift },
+  {
+    // Som designet: første sæt er lavet, og pausen kører.
+    name: '3b-logning-pause-klar',
+    run: async (p) => {
+      await readyToLift(p);
+      await p.getByRole('button', { name: 'Sæt 1 færdigt' }).first().click();
+      await p.clock.setFixedTime(new Date(Date.parse(f.NOW) + 20_000));
+      await p.getByText('1:10').waitFor();
+    },
+  },
+  {
+    // Pausen dækker aldrig næste sæt, heller ikke som den store ring.
+    name: '3c-logning-pause-stor',
+    run: async (p) => {
+      await readyToLift(p);
+      await p.getByRole('button', { name: 'Sæt 1 færdigt' }).first().click();
+      await p.getByRole('button', { name: /^Vis pausen stort/ }).click();
+      // Kaster, hvis næste sæt ikke er rullet fri af pausen.
+      await p.waitForFunction(`document.querySelector('[data-next-set]').getBoundingClientRect().bottom <= document.querySelector('[role=timer]').getBoundingClientRect().top`);
+      await p.waitForTimeout(400);
+    },
+  },
+  {
+    name: '3d-logning-tastatur',
+    run: async (p) => {
+      await readyToLift(p);
+      await p.evaluate(fakeKeyboard);
+      await p.getByRole('button', { name: 'Sæt 1 færdigt' }).first().click();
+      await p.getByRole('textbox', { name: 'Sæt 2, kg' }).first().click();
+      await p.waitForTimeout(500);
+      // Hvor tastaturet ligger på telefonen.
+      await p.evaluate(`document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:auto 0 0;height:336px;background:#8e8e93;z-index:99"></div>')`);
+    },
+  },
   {
     name: '4-logning-rekord',
     run: async (p) => {
@@ -132,7 +223,7 @@ const scenarios: Scenario[] = [
       await p.getByText('Ny rekord').waitFor();
       await p.getByRole('button', { name: 'Spring over' }).click();
       await card.evaluate((e) => e.scrollIntoView({ block: 'start' }));
-      await p.evaluate('window.scrollBy(0, -96)');
+      await p.evaluate('window.scrollBy(0, -128)');
     },
   },
   {
@@ -158,8 +249,8 @@ const scenarios: Scenario[] = [
       const card = await toExercise(p, /Bulgarian split squat/);
       await card.getByRole('button', { name: /^Sæt 1 færdigt/ }).click();
       await p.getByRole('button', { name: 'Spring over' }).click();
-      await p.getByText('1/17', { exact: true }).waitFor();
-      console.log('  runde logget på begge sider (1/17 sæt)');
+      await p.getByText(/· 1 af 17 sæt/).waitFor();
+      console.log('  runde logget på begge sider (1 af 17 sæt)');
     },
   },
   {
@@ -210,12 +301,12 @@ const scenarios: Scenario[] = [
     name: '4l-eller-oevelse',
     run: async (p) => {
       await p.goto('/uge');
-      await p.getByRole('button', { name: 'Start Styrke B' }).click();
-      await p.waitForURL(/\/session\//);
+      await p.getByRole('link', { name: /Styrke B/ }).first().click();
+      await p.getByRole('button', { name: 'Start session' }).click();
       const card = p.getByRole('article', { name: /Kabelrows/ }).first();
       await card.getByRole('button', { name: 'Håndvægtsrows', exact: true }).click();
       await card.evaluate((e) => e.scrollIntoView({ block: 'start' }));
-      await p.evaluate('window.scrollBy(0, -96)');
+      await p.evaluate('window.scrollBy(0, -128)');
       await p.waitForTimeout(300);
     },
   },
@@ -249,25 +340,46 @@ const scenarios: Scenario[] = [
   { name: '5-logning-afslut', run: async (p) => {
       await startSession(p);
       await p.getByRole('button', { name: 'Afslut', exact: true }).click();
-      await p.getByRole('heading', { name: 'Afslut' }).waitFor();
+      await p.getByRole('heading', { name: 'Afslut Styrke A' }).waitFor();
     } },
+  {
+    // Alt er lavet, og ét sæt slog rekorden.
+    name: '5b-logning-afslut-rekord',
+    run: async (p) => {
+      await readyToLift(p);
+      await p.getByRole('article', { name: /Bulgarian split squat/ }).getByRole('textbox', { name: 'Sæt 1, kg' }).fill('14');
+      await finishAllSets(p);
+      await p.clock.setFixedTime(new Date(Date.parse(f.NOW) + 41 * 60_000));
+      await p.getByRole('button', { name: 'Afslut', exact: true }).click();
+      await p.getByRole('heading', { name: 'Styrke A er i hus' }).waitFor();
+      await p.getByText('Ny rekord').waitFor();
+      await p.waitForTimeout(900);
+    },
+  },
+  {
+    name: '5c-logning-afslut-valgt',
+    full: true,
+    run: async (p) => {
+      await startSession(p);
+      await p.getByRole('button', { name: 'Afslut', exact: true }).click();
+      const plus = p.getByRole('button', { name: 'Én højere' });
+      for (let i = 0; i < 4; i++) await plus.click();
+      await p.getByRole('button', { name: 'RPE 7,5' }).click();
+      await p.getByText(/^Gul:/).waitFor();
+    },
+  },
   {
     // Definition of done: en hel Styrke A logget med ✓ alene (sidste gangs tal), uden at tastaturet åbnes.
     name: '13-hel-styrke-a',
     run: async (p) => {
       await startSession(p);
-      await p.evaluate(`window.__keyboard = 0; addEventListener('focusin', (e) => { if (e.target.matches('input, textarea')) window.__keyboard++; });`);
+      await p.getByRole('checkbox').first().waitFor({ state: 'attached' });
+      await p.evaluate(`window.__keyboard = 0; addEventListener('focusin', (e) => { if (e.target.matches('input[type=text], textarea')) window.__keyboard++; });`);
       for (const box of await p.getByRole('checkbox').all()) await box.check({ force: true });
-      const skip = p.getByRole('button', { name: 'Spring over' });
-      for (;;) {
-        const open = p.locator('button[aria-label$="færdigt"][aria-pressed="false"]');
-        if ((await open.count()) === 0) break;
-        await open.first().click();
-        if (await skip.isVisible()) await skip.click();
-      }
+      await finishAllSets(p);
       await p.getByRole('button', { name: 'Afslut', exact: true }).click();
-      await p.getByRole('group', { name: /Venstre lyske under/ }).getByRole('button', { name: '1', exact: true }).click();
-      await p.getByRole('button', { name: 'Afslut session' }).click();
+      await p.getByRole('group', { name: /venstre lyske under/ }).getByRole('button', { name: 'Én højere' }).click();
+      await p.getByRole('button', { name: 'Gem og afslut' }).click();
       await p.waitForURL((u) => u.pathname === '/');
       await p.getByRole('button', { name: 'Vis session' }).waitFor();
       const keyboard = await p.evaluate('window.__keyboard');
@@ -304,8 +416,16 @@ const scenarios: Scenario[] = [
       await p.getByRole('dialog').getByText('Ny øvelse').waitFor();
     },
   },
-  { name: '6-i-dag', run: (p) => p.goto('/').then(() => p.getByRole('button', { name: /Start session/ }).waitFor()) },
+  { name: '6-i-dag', coros: 'forbundet', rounds: true, run: (p) => today(p) },
   { name: '6-i-dag-hele', full: true, run: (p) => p.goto('/').then(() => p.getByRole('button', { name: /Start session/ }).waitFor()) },
+  // I dag i de tilstande, der ændrer siden.
+  { name: '6c-i-dag-gul', coros: 'forbundet', rounds: true, morning: 'gul', run: (p) => today(p) },
+  { name: '6d-i-dag-roed', coros: 'forbundet', rounds: true, morning: 'rød', run: (p) => today(p) },
+  { name: '6e-i-dag-hviledag', coros: 'forbundet', rounds: true, run: (p) => atDay(p, 1).then(() => p.getByRole('heading', { name: 'Hviledag' }).waitFor()) },
+  { name: '6f-i-dag-forslag', coros: 'forbundet', rounds: true, proposal: true, run: (p) => today(p) },
+  { name: '6g-i-dag-uden-ur', noWatch: true, proposal: true, run: (p) => today(p) },
+  { name: '6h-i-dag-loebedag', coros: 'forbundet', rounds: true, run: (p) => atDay(p, 2).then(() => p.getByRole('button', { name: 'Start session' }).waitFor()) },
+  { name: '6i-i-dag-morgenscore', coros: 'forbundet', rounds: true, rising: true, run: (p) => p.goto('/').then(() => p.getByRole('group', { name: /i morges/ }).waitFor()) },
   { name: '7-historik', run: (p) => p.goto('/historik').then(() => p.getByText('Rumænsk dødløft (RDL)').first().waitFor()) },
   {
     name: '7-historik-uger',
@@ -334,10 +454,28 @@ const scenarios: Scenario[] = [
     },
   },
   { name: '8-historik-oevelse', run: (p) => p.goto('/historik/oevelse/enbens-rdl').then(() => p.getByText('Bedste resultat').waitFor()) },
+  { name: '8b-historik-oevelse-valgt', run: (p) => p.goto('/historik/oevelse/enbens-rdl').then(() => p.getByRole('button', { name: /5\. oktober/ }).click()).then(() => p.evaluate('scrollTo(0, 0)')) },
   { name: '8-historik-oevelse-hele', full: true, run: (p) => p.goto('/historik/oevelse/enbens-rdl').then(() => p.getByText('Bedste resultat').waitFor()) },
   { name: '9-uge', run: (p) => p.goto('/uge').then(() => p.getByText('Styrke A').first().waitFor()) },
   { name: '9-uge-hele', full: true, run: (p) => p.goto('/uge').then(() => p.getByText('Styrke A').first().waitFor()) },
-  { name: '9-uge-forrige', run: (p) => p.goto('/uge?uge=5').then(() => p.getByText('Styrke A').first().waitFor()) },
+  { name: '9-uge-forrige', run: (p) => p.goto('/uge?uge=5').then(() => p.getByRole('heading', { name: /Uge 5/ }).waitFor()) },
+  { name: '9b-uge-onsdag', coros: 'forbundet', run: (p) => atDay(p, 2, '/uge').then(() => p.getByText('Styrke A').first().waitFor()) },
+  {
+    name: '9c-uge-menu',
+    run: async (p) => {
+      await p.goto('/uge');
+      await p.getByRole('button', { name: 'Flyt eller spring over: Styrke B' }).first().click();
+      await p.getByRole('dialog').waitFor();
+    },
+  },
+  // Et planlagt pas, der ikke er begyndt.
+  { name: '9d-pas-styrke', run: (p) => p.goto('/session/styrke-b?uge=6&dag=4').then(() => p.getByRole('button', { name: 'Start session' }).waitFor()) },
+  { name: '9e-pas-loeb', run: (p) => p.goto('/session/t2?uge=6&dag=3').then(() => p.getByRole('button', { name: 'Log løbet' }).waitFor()) },
+  // Log: med et løb fra uret, uden ur, og uden plan.
+  { name: '9i-pas-loeb-meter', run: (p) => p.goto('/session/i-a?uge=9&dag=3').then(() => p.getByText('6 × 800 m').waitFor()) },
+  { name: '9f-log', coros: 'forbundet', run: (p) => watchRuns(p).then(() => atDay(p, 2, '/log')).then(() => p.getByText('Log det').waitFor()) },
+  { name: '9g-log-uden-ur', noWatch: true, run: (p) => p.goto('/log').then(() => p.getByRole('heading', { name: 'Kroppen' }).waitFor()) },
+  { name: '9h-log-loeb', rounds: true, run: (p) => atDay(p, 2, '/log').then(() => p.getByRole('button', { name: /Løb/ }).first().click()).then(() => p.getByText('Planens løb i dag').waitFor()) },
   { name: '17-kalender', run: (p) => p.goto('/kalender').then(() => p.getByText('November i tal').waitFor()) },
   { name: '17b-kalender-forrige', full: true, run: (p) => p.goto('/kalender?m=2026-10').then(() => p.getByText('Oktober i tal').waitFor()) },
   {
@@ -357,7 +495,7 @@ const scenarios: Scenario[] = [
     rising: true,
     run: async (p) => {
       await p.goto('/');
-      const q = p.getByRole('heading', { name: 'Hvordan er venstre lyske i morges?' });
+      const q = p.getByRole('group', { name: 'Hvordan er venstre lyske i morges?' });
       await q.evaluate((e) => e.scrollIntoView({ block: 'start' }));
       await p.evaluate('window.scrollBy(0, -80)');
     },
@@ -449,7 +587,7 @@ const scenarios: Scenario[] = [
     run: async (p) => {
       await p.clock.setFixedTime(new Date(Date.parse(f.NOW) + 86_400_000));
       await p.goto('/');
-      await p.getByRole('button', { name: 'Start mobilitet' }).waitFor();
+      await p.getByRole('button', { name: /^Start mobilitet/ }).waitFor();
     },
   },
   {
@@ -459,7 +597,7 @@ const scenarios: Scenario[] = [
     run: async (p) => {
       await p.clock.setFixedTime(new Date(Date.parse(f.NOW) + 86_400_000));
       await p.goto('/');
-      await p.getByRole('button', { name: 'Start mobilitet' }).click();
+      await p.getByRole('button', { name: /^Start mobilitet/ }).click();
       await p.getByRole('button', { name: 'Start rutinen' }).waitFor();
     },
   },
@@ -525,7 +663,7 @@ const scenarios: Scenario[] = [
     },
   },
   { name: '30k-maal-forslag', goals: true, run: (p) => p.goto('/maal/forslag/30000000-0000-4000-8000-000000000001').then(() => p.getByRole('button', { name: 'Godkend' }).waitFor()) },
-  { name: '30l-i-dag-maalforslag', goals: true, full: true, run: (p) => p.goto('/').then(() => p.getByText('Claude foreslår en ændring til dine mål').waitFor()) },
+  { name: '30l-i-dag-maalforslag', goals: true, full: true, run: (p) => p.goto('/').then(() => p.getByRole('list', { name: 'Forslag fra Claude' }).waitFor()) },
   {
     name: '30m-indstillinger-coros',
     goals: true,
@@ -624,7 +762,8 @@ const scenarios: Scenario[] = [
   { name: '40n-desktop-uger', desktop: true, run: (p) => p.goto('/historik').then(() => p.getByRole('button', { name: 'Uger' }).click()).then(() => p.getByText('Uge 5').first().waitFor()) },
   { name: '40o-desktop-dialog', desktop: true, goals: true, run: (p) => p.goto('/maal').then(() => p.getByRole('button', { name: 'Indtast vægt' }).click()).then(() => p.getByRole('dialog').waitFor()) },
   { name: '41a-ny-i-dag', full: true, run: (p) => newUser(p, '/').then(() => p.getByText('Din første plan').waitFor()) },
-  { name: '41b-ny-uge', run: (p) => newUser(p, '/uge').then(() => p.getByRole('button', { name: 'Log træning' }).waitFor()) },
+  { name: '41b-ny-uge', run: (p) => newUser(p, '/uge').then(() => p.getByRole('heading', { name: 'Plan', exact: true }).waitFor()) },
+  { name: '41g-ny-log', run: (p) => newUser(p, '/log').then(() => p.getByRole('heading', { name: 'Kroppen' }).waitFor()) },
   { name: '41c-ny-kalender', run: (p) => newUser(p, '/kalender').then(() => p.getByText('i tal').first().waitFor()) },
   { name: '41d-ny-historik', run: (p) => newUser(p, '/historik').then(() => p.getByRole('button', { name: 'Log træning' }).waitFor()) },
   {
@@ -641,7 +780,8 @@ const scenarios: Scenario[] = [
   { name: '40k-desktop-login', desktop: true, loggedOut: true, run: (p) => p.goto('/').then(() => p.getByRole('button').first().waitFor()) },
 ];
 
-async function api(route: Route, session: { pulled: boolean }, loggedOut: boolean, yoga: boolean, rounds = false, rising = false, noMobilitySession = false, goals = false, painYellow = false, coros?: Scenario['coros'], emptyWeek = false, withings?: Scenario['withings']) {
+async function api(route: Route, session: { pulled: boolean }, scenario: Scenario) {
+  const { loggedOut, yoga, rounds, rising, noMobilitySession, goals, painYellow, morning, coros, emptyWeek, withings } = scenario;
   const url = new URL(route.request().url());
   const p = url.pathname.replace(/^\/api/, '').replace(/^\/a\/simon/, '');
   const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -657,7 +797,7 @@ async function api(route: Route, session: { pulled: boolean }, loggedOut: boolea
   if (p === '/plan/active') return json({ meta: f.meta, plan: emptyWeek ? f.planEmptyWeek : yoga ? f.planWithYoga : noMobilitySession ? f.planWithoutMobilitySession : rounds ? f.planWithRounds : f.plan });
   if (p === '/plan/versions' && route.request().method() === 'POST') return json({ meta: { ...f.meta, version: 2 }, plan: f.plan, diff: [] });
   if (p === '/plan/versions') return json([f.meta]);
-  if (p === '/profile') return json(f.profile);
+  if (p === '/profile') return json(scenario.noWatch ? { ...f.profile, usesCoros: false, claudeCoros: false } : f.profile);
   if (p === '/sync/push') return json({});
   if (p === '/sync/pull') {
     if (url.searchParams.has('since') || session.pulled) return json({ changes: {}, cursor: null });
@@ -667,7 +807,7 @@ async function api(route: Route, session: { pulled: boolean }, loggedOut: boolea
         workouts: rising ? [...f.workouts, f.sundayRun] : f.workouts,
         set_logs: f.sets,
         exercise_notes: f.notes,
-        pain_scores: rising ? f.painRising : painYellow ? f.painYellow : f.pain,
+        pain_scores: rising ? f.painRising : painYellow ? f.painYellow : morning === 'gul' ? f.painYellowMorning : morning === 'rød' ? f.painRedMorning : f.pain,
         mobility_measurements: f.measurements,
         ...(coros && { metric_snapshots: f.dailySnapshots }),
         ...(goals && { goals: f.goals, goal_milestones: f.milestones, metric_snapshots: coros ? [...f.snapshots.filter((s) => !['hvilepuls', 'hrv_nat', 'traeningsbelastning_7d'].includes(s.metric_key)), ...f.dailySnapshots] : f.snapshots }),
@@ -676,7 +816,7 @@ async function api(route: Route, session: { pulled: boolean }, loggedOut: boolea
       cursor: '2026-11-02T07:00:00.000Z',
     });
   }
-  if (p.startsWith('/proposals')) return json([]);
+  if (p.startsWith('/proposals')) return json(scenario.proposal ? f.planProposals : []);
   if (p.startsWith('/goal-proposals/')) return json(f.goalProposal);
   if (p === '/goal-proposals') return json(goals ? [f.goalProposal] : []);
   if (p === '/goals/timeline')
@@ -722,12 +862,13 @@ try {
       });
       await context.clock.setFixedTime(new Date(f.NOW));
       const session = { pulled: false };
-      await context.route('**/api/**', (r) => api(r, session, !!s.loggedOut, !!s.yoga, !!s.rounds, !!s.rising, !!s.noMobilitySession, !!s.goals, !!s.painYellow, s.coros, !!s.emptyWeek, s.withings));
-      // SF Pro findes ikke på Linux: Inter er den nærmeste stedfortræder.
+      await context.route('**/api/**', (r) => api(r, session, s));
+      // SF Pro findes ikke på Linux: Inter er den nærmeste stedfortræder. Chromium uden skærm kan ikke sløre over ca.
+      // 12 px i 2× (teksten bag glasset står skarpt igennem, også i en tom testside); appens egne værdier er 20–32 px.
       await context.addInitScript({
         content: `addEventListener('DOMContentLoaded', () => {
           const style = document.createElement('style');
-          style.textContent = ':root { --font-sans: Inter, sans-serif !important; } * { caret-color: transparent; }${s.desktop ? '' : ' .pb-safe { padding-bottom: 34px !important; } .pb-tabbar { padding-bottom: calc(34px + 6rem) !important; }'}';
+          style.textContent = ':root { --font-sans: Inter, sans-serif !important; } * { caret-color: transparent; }${s.desktop ? '' : ' :root { --safe-bottom: 34px !important; }'} :root:not([data-solid]) :is(.glass-bar, .glass-float, .glass-sheet, .glass-hero) { backdrop-filter: blur(12px) saturate(180%) !important; }';
           document.head.append(style);
         });`,
       });

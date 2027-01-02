@@ -1,14 +1,13 @@
-import { CaretRight, type Icon } from '@phosphor-icons/react';
+import { CaretRight } from '@phosphor-icons/react';
 import { useId, type ReactNode } from 'react';
 import { Link } from 'wouter';
 
-/** Kompakt kort på I dag: lille overskrift med ikon, evt. dato til højre, og indholdet. Hele overskriften er linket. */
-export function DashCard({ title, icon: Glyph, note, href, children, className = '' }: { title: string; icon: Icon; note?: ReactNode; href?: string; children: ReactNode; className?: string }) {
+/** Kompakt kort på I dag: overskrift, evt. dato til højre, og indholdet. Hele overskriften er linket. */
+export function DashCard({ title, note, href, children, className = '' }: { title: string; note?: ReactNode; href?: string; children: ReactNode; className?: string }) {
   const id = useId();
   const head = (
     <>
-      <Glyph size={18} weight="fill" className="shrink-0 text-brand-red" aria-hidden="true" />
-      <h2 id={id} className="min-w-0 flex-1 truncate text-secondary font-semibold">
+      <h2 id={id} className="min-w-0 flex-1 truncate text-headline">
         {title}
       </h2>
       {note && <span className="num shrink-0 text-footnote text-ink-2">{note}</span>}
