@@ -783,10 +783,11 @@ og det vigtigste tal (sidste gangs tal) står stort i gradient.
   øverst skifter dag; en øvelse åbner dens historik og graf.
 - **Øvelsesillustrationer:** hver øvelse og hvert mobilitetspunkt har en tændstiksmand (`src/logic/illustrations.ts`),
   defineret som led-vinkler for en start- og en slutstilling (`src/logic/figure.ts`). Figuren bevæger sig blødt mellem
-  dem, lemmerne bevarer deres længde, og et valgt led (fx foden) står fast. En miniature står ved navnet i
-  logningen, på historikken og i mobilitetslisten; tryk viser bevægelsen. Nye øvelser i en plan får en figur på id
-  eller genkendes på navnet; en test fejler, hvis en af planens øvelser mangler en (både `plan.v1.json` og listen over
-  Simons nuværende plan i `test/design.test.ts`). `/dev/figurer` (dev-build) viser
+  dem, lemmerne bevarer deres længde, og et valgt led (fx foden) står fast. `pins` holder flere hænder og fødder på
+  deres sted, `short` forkorter led, der peger mod den, der kigger, og `curve` runder ryggen. En miniature står ved
+  navnet i logningen, på historikken og i mobilitetslisten; tryk viser bevægelsen. Nye øvelser i en plan får en figur på
+  id eller genkendes på navnet; en test fejler, hvis en af planens øvelser mangler en (både `plan.v1.json` og listen over
+  Simons nuværende plan i `test/design.test.ts`), eller hvis en figur går gennem gulvet. `/dev/figurer` (dev-build) viser
   dem alle med start og slut; `?vis=rdl,sideplanke` viser udvalgte større.
 - **Logo** i `brand/` (kilde: `brand/icon.svg`); `npm run icons` laver resten.
 - **Screenshots:** `npm run screenshots` starter Vite, svarer selv på `/api` med fem ugers falsk historik

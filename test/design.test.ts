@@ -6,7 +6,7 @@ import planJson from '../plan/plan.v1.json';
 import { PlanSchema } from '../shared/plan.schema';
 import { resolveStrengthSession } from '../shared/resolve';
 import { CATEGORY_LABEL, categoryOf, exerciseCategory, sessionCategory, type Category } from '../src/logic/category';
-import { blend, LEN, pingPong, solve } from '../src/logic/figure';
+import { blend, pingPong, segmentLength, solve } from '../src/logic/figure';
 import { ILLUSTRATIONS, illustrationFor } from '../src/logic/illustrations';
 import { roundTarget, sidesDiffer, toRounds } from '../src/logic/rounds';
 import { bestScore, nearestIndex, setScore, weightStep, wheelValues } from '../src/logic/wheel';
@@ -161,7 +161,7 @@ describe('øvelsesillustrationer', () => {
       ['Nedadvendt hund med hælpres', 'nedadgaaende-hund'],
       ['Lavt udfald, knæ i gulvet', 'lavt-udfald'],
       ['Halv spagat (hamstring-pyramide)', 'halv-split'],
-      ['Dyb hukstilling med støtte', 'malasana'],
+      ['Dyb hukstilling med støtte', 'hukstilling-stoette'],
       ['Tråd nålen (liggende figur-4)', 'liggende-figur-4'],
       ['Ben op ad væg med mavevejrtrækning', 'ben-op-ad-vaeggen'],
       ['Adduktorklem, liggende', 'adduktorklem'],
@@ -184,11 +184,22 @@ describe('øvelsesillustrationer', () => {
       ['Liggende lændevrid', 'liggende-twist'],
       ['Psoas release med psoas-værktøj', 'psoas-release-vaerktoej'],
       ['Bulgarsk split squat', 'bulgarian-split-squat'],
+      // Særlige udgaver må ikke falde tilbage til den brede: cossack er ikke en almindelig squat, pull-up ikke en pulldown.
+      ['Cossack squat', 'cossack-squat'],
+      ['Pull-up uden hjælp', 'pull-up'],
+      ['Pull-up på chin assist', 'pull-up-elastik'],
+      ['Lat pulldown', 'lat-pulldown'],
+      ['Mavebøjning (crunch)', 'crunch'],
+      ['Hip airplane, opvarmning', 'hip-airplane'],
+      ['90/90 hofteskift', 'hofteskift-90-90'],
+      ['90/90 udadrotation, pres i gulvet', 'hofte-9090-udadrotation-pres'],
+      ['90/90 indadrotation, fodløft', 'hofte-9090-indadrotation-loeft'],
+      ['Abductor weight shift, knælende', 'knaelende-hofteskub'],
     ];
     for (const [name, id] of expected) expect(illustrationFor('ukendt-id', name), name).toBe(ILLUSTRATIONS[id]);
   });
 
-  it('findes for alle øvelser og mobilitetspunkter i Simons plan (version 19–25)', () => {
+  it('findes for alle øvelser og mobilitetspunkter i Simons plan (version 19–34)', () => {
     // [id, navn] som planen har dem (list_ovelser og mobility.items).
     const v19: [string, string][] = [
       ['adduktorklem', 'Adduktorklem'], ['hip-thrust', 'Hip thrust'], ['dead-bug', 'Dead bug'], ['lat-pulldown', 'Lat pulldown'],
@@ -217,6 +228,11 @@ describe('øvelsesillustrationer', () => {
       ['bulgarsk-split-squat', 'Bulgarsk split squat'], ['suitcase-carry', 'Suitcase carry (skridt pr. side)'],
       ['rygstraek-45', 'Rygstræk på 45°-bænk'], ['daglig-knaelende-sidestraek', 'Knælende sidestræk (side af ryggen)'],
       ['daglig-laendevrid', 'Liggende lændevrid'], ['daglig-psoas-release', 'Psoas release med psoas-værktøj'],
+      // Kommet til frem mod version 34.
+      ['cossack-squat', 'Cossack squat'], ['hip-airplane-opv', 'Hip airplane, opvarmning'], ['pull-up', 'Pull-up uden hjælp'],
+      ['crunch', 'Mavebøjning (crunch)'], ['hofte-9090-udadrotation-pres', '90/90 udadrotation, pres i gulvet'],
+      ['hofte-9090-indadrotation-loeft', '90/90 indadrotation, fodløft'], ['daglig-hofte-9090', '90/90 hofteskift'],
+      ['daglig-abductor-weight-shift', 'Abductor weight shift, knælende'], ['daglig-hip-airplane', 'Hip airplane'],
     ];
     expect(v19.filter(([id, name]) => !illustrationFor(id, name)).map(([id]) => id)).toEqual([]);
   });
@@ -226,13 +242,29 @@ describe('øvelsesillustrationer', () => {
       for (const t of [0, 0.25, 0.5, 0.75, 1]) {
         const pose = blend(ill.from, ill.to, t);
         const s = solve(pose);
-        expect(dist(s.hip, s.kneeN)).toBeCloseTo(LEN.thigh, 6);
-        expect(dist(s.kneeN, s.ankleN)).toBeCloseTo(LEN.shin, 6);
-        expect(dist(s.shoulder, s.elbowF)).toBeCloseTo(LEN.upperArm, 6);
+        expect(dist(s.hip, s.kneeN)).toBeCloseTo(segmentLength(pose, 'thN'), 6);
+        expect(dist(s.kneeN, s.ankleN)).toBeCloseTo(segmentLength(pose, 'shN'), 6);
+        expect(dist(s.shoulder, s.elbowF)).toBeCloseTo(segmentLength(pose, 'uaF'), 6);
+        expect(dist(s.elbowF, s.wristF)).toBeCloseTo(segmentLength(pose, 'laF'), 6);
         expect(s[pose.anchor][0]).toBeCloseTo(pose.at[0], 6);
         expect(s[pose.anchor][1]).toBeCloseTo(pose.at[1], 6);
       }
     }
+  });
+
+  it('holder fastholdte hænder og fødder på deres punkt', () => {
+    const { from, to } = ILLUSTRATIONS['bulgarian-split-squat'];
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) expect(dist(solve(blend(from, to, t)).ankleF, [56, 112])).toBeLessThan(0.01);
+  });
+
+  it('går aldrig gennem gulvet', () => {
+    const below: string[] = [];
+    for (const [id, ill] of Object.entries(ILLUSTRATIONS))
+      for (const t of [0, 0.25, 0.5, 0.75, 1])
+        for (const [joint, [, y]] of Object.entries(solve(blend(ill.from, ill.to, t))))
+          // Gulvet er y = 150; stregen er 6 bred (midten højst 147) og hovedets radius 8. Halvanden enhed kan ikke ses.
+          if (y > (joint === 'head' ? 143.5 : 148.5)) below.push(`${id} ${joint} ${t}`);
+    expect(below).toEqual([]);
   });
 
   it('bevæger sig blødt frem og tilbage med ophold i enderne', () => {
