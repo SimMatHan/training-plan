@@ -224,7 +224,7 @@ export function describePlanChange(before: Plan, after: Plan): string[] {
     ['goals', 'Mål'],
     ['readingNotes', 'Læsevejledning'],
     ['runNotes', 'Løbenoter'],
-    ['groin', 'Lyskeregler'],
+    ['groin', 'Smerteregler'],
     ['mobility', 'Mobilitetsblokken'],
   ];
   for (const [key, label] of top) if (!same(before[key], after[key])) lines.push(`${label} ændret`);

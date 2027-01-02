@@ -223,7 +223,7 @@ const messages = (r: { success: boolean; error?: { issues: { message: string }[]
 export function draftProblems(g: GoalDraft, processGoals: Pick<Goal, 'status'>[]): string[] {
   const p = messages(GoalRecord.safeParse({ ...PLACEHOLDER, ...g, uuid: g.uuid ?? PLACEHOLDER.uuid }));
   if (g.status === 'aktiv' && g.kind !== 'proces' && g.metric_key === null && !processGoals.some((c) => c.status === 'aktiv'))
-    p.push('Et mål uden tal skal have et procesmål, der viser fremdriften (fx lysken grøn i 85 % af sessionerne)');
+    p.push('Et mål uden tal skal have et procesmål, der viser fremdriften (fx smertefri (grøn) i 85 % af sessionerne)');
   return p;
 }
 

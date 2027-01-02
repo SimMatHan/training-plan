@@ -25,7 +25,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
     const pages = [
       ...DESTINATIONS.map((d) => entry('Sider', d.href, d.label)),
       entry('Sider', '/maal/tidslinje', 'Tidslinje', ['mål', 'milepæl', 'blok']),
-      entry('Sider', '/mobilitet', 'Mobilitetstests', ['knee-to-wall', 'måling']),
+      entry('Sider', '/mobilitet', 'Mobilitetstests', ['bevægelighed', 'måling']),
       entry('Sider', '/forslag', 'Forslag fra Claude'),
       entry('Sider', '/datakilder', 'Datakilder', ['coros', 'withings', 'vægt', 'synkronisering', 'ur']),
       entry('Sider', '/indstillinger', 'Indstillinger'),

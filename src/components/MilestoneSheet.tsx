@@ -67,7 +67,7 @@ export function MilestoneSheet({
             </option>
           ))}
         </Select>
-        <TextField label="Titel" value={draft.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder={draft.kind === 'blokering' ? 'Skiferie' : draft.kind === 'løb' ? 'Prag halvmaraton' : '5 km test'} />
+        <TextField label="Titel" value={draft.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder={draft.kind === 'blokering' ? 'Skiferie' : draft.kind === 'løb' ? 'Halvmaraton' : '5 km test'} />
         <div className="grid grid-cols-2 gap-3">
           <TextField label={draft.kind === 'blokering' ? 'Fra' : 'Dato'} type="date" value={draft.date} onChange={(e) => set({ date: e.target.value })} />
           {draft.kind === 'blokering' && <TextField label="Til og med" type="date" value={draft.end_date ?? ''} onChange={(e) => set({ end_date: e.target.value || null })} />}

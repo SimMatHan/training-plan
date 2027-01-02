@@ -123,7 +123,7 @@ export function TodayCard({
                 <span className="inline-flex items-center gap-1.5 font-semibold">
                   <Check size={18} weight="bold" className="text-status-green" aria-hidden="true" /> Lavet
                 </span>
-                {light && <StatusLight light={light} label="Lysken" />}
+                {light && <StatusLight light={light} />}
               </p>
               <SecondaryButton onClick={() => void open()} disabled={busy} className="md:w-auto md:min-w-60">
                 Vis session

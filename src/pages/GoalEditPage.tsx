@@ -183,7 +183,7 @@ function GoalForm({ existing, data, preset }: { existing?: Goal; data: ProgressD
     <Screen title={existing ? 'Ret mål' : 'Nyt mål'} back={{ href: existing ? `/maal/${existing.parent_uuid ?? existing.uuid}` : '/maal', label: existing ? 'Mål' : 'Mål' }}>
       <div className="space-y-4">
         {parent && <Muted>Procesmål for {parent.title}.</Muted>}
-        <TextField label="Titel" value={form.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder="Fx Prag halvmaraton" />
+        <TextField label="Titel" value={form.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder="Fx 10 km under 50 min" />
         {!parent && (
           <Select label="Type" value={form.kind} onChange={(e) => set({ kind: e.target.value as GoalKind, metric: '', param: '', direction: null, target: '', tolerance: '' })}>
             {GOAL_KINDS.map((k) => (
@@ -217,7 +217,7 @@ function GoalForm({ existing, data, preset }: { existing?: Goal; data: ProgressD
         </Group>
 
         {needsProcess && (
-          <Group title="Procesmål" small description="Et mål uden tal skal have et procesmål, fx at lysken er grøn i 85 % af sessionerne.">
+          <Group title="Procesmål" small description="Et mål uden tal skal have et procesmål, fx at smerten er grøn i 85 % af sessionerne.">
             <Card className="space-y-4">
               <TextField label="Titel (valgfri)" value={proc.title} maxLength={120} onChange={(e) => setProc((p) => ({ ...p, title: e.target.value }))} placeholder={`${metricDef(proc.metric)?.name ?? 'Procesmål'} for ${form.title || 'målet'}`} />
               <CriterionFields data={data} form={proc} set={(patch) => setProc((p) => ({ ...p, ...patch }))} allowNone={false} exercises={exercises} monitors={monitors} tests={tests} kindOverride="proces" />
