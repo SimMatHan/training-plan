@@ -12,6 +12,7 @@ import { GoalProposalBanner } from '../components/GoalBits';
 import { MobilityCards } from '../components/MobilityCards';
 import { MobilityRounds } from '../components/MobilityRounds';
 import { MorningPainCards } from '../components/MorningPainCard';
+import { PlanlessLog } from '../components/PlanlessLog';
 import { ProposalBanner } from '../components/ProposalBanner';
 import { useSessionOpener } from '../components/SessionAction';
 import { SyncBadge } from '../components/SyncBadge';
@@ -276,15 +277,17 @@ function NoPlanYet() {
       <MorningPainCards />
       <ProposalBanner />
       <GoalProposalBanner />
-      <Card className="mb-10">
+      <Card className="mb-3">
         <h2 className="mb-2 text-title">Din første plan</h2>
         <p className="mb-3 text-body text-ink-2">
-          Appen venter på din første træningsplan. Bed Claude om at lave den i dit claude.ai-projekt. Planen dukker op her som et forslag, som du godkender — derefter kan du logge din første session.
+          Appen venter på din første træningsplan. Bed Claude om at lave den i dit claude.ai-projekt. Planen dukker op her som et forslag, som du selv godkender. Indtil da kan du logge løb og anden træning.
         </p>
         <p className="text-footnote text-ink-2">
           Forbindelsen til Claude: <span className="num break-all text-ink">{`${location.origin}/mcp/${slug}`}</span> (se Indstillinger → Claude).
         </p>
+        <p className="mt-3 text-footnote text-ink-2">Vil du følge smerte eller bevægelighed? Tilføj det under Indstillinger → Overvågning.</p>
       </Card>
+      <PlanlessLog />
       <MobilityCards />
     </Screen>
   );

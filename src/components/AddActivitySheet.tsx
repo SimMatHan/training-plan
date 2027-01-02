@@ -10,9 +10,10 @@ import { ChoiceGrid, TextField } from '../ui/Field';
 import { Sheet } from '../ui/Sheet';
 
 const ANDET = 'Andet …';
+const RUN = 'Løb';
 const DEFAULTS = ['Padel', 'Fodbold', 'Cykling', 'Svømning', 'Gåtur', 'Yoga'];
 
-/** Tilføj en aktivitet uden for planen, fx padel. */
+/** Tilføj en aktivitet uden for planen, fx padel eller et løb. */
 export function AddActivitySheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { active } = usePlan();
   const [, navigate] = useLocation();
@@ -21,7 +22,7 @@ export function AddActivitySheet({ open, onClose }: { open: boolean; onClose: ()
   const [custom, setCustom] = useState(false);
   const [date, setDate] = useState(todayIso);
   const [busy, setBusy] = useState(false);
-  const choices = [...new Set([...recent, ...DEFAULTS])].slice(0, 8);
+  const choices = [...new Set([RUN, ...recent, ...DEFAULTS])].slice(0, 8);
 
   // Frisk start hver gang arket åbnes.
   useEffect(() => {
@@ -46,8 +47,8 @@ export function AddActivitySheet({ open, onClose }: { open: boolean; onClose: ()
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Anden aktivitet">
-      <p className="mb-4 text-secondary text-ink-2">Træning uden for planen. Du logger tid, puls, RPE og lysken bagefter.</p>
+    <Sheet open={open} onClose={onClose} title={active ? 'Anden aktivitet' : 'Log træning'}>
+      <p className="mb-4 text-secondary text-ink-2">{active && 'Træning uden for planen. '}Du logger tid, puls, RPE og evt. smerte bagefter.</p>
       <ChoiceGrid
         label="Aktivitet"
         columns={3}

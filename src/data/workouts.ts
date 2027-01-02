@@ -201,11 +201,11 @@ export function useLastTime(exerciseId: string, currentWorkoutUuid: string, vari
 
 // ─── Aktiviteter uden for planen (padel o.l.) ───────────────────────────────
 
-/** Starter en aktivitet uden for planen. Logges som cardio (tid, puls, evt. distance) med sportens navn. */
+/** Starter en aktivitet uden for planen. "Løb" gemmes som løb, resten som cardio (tid, puls, evt. distance) med sportens navn. */
 export async function startActivity(opts: { name: string; date: string; weekNo: number | null; planVersion: number | null }): Promise<string> {
   const draft = emptyWorkout({
     date: opts.date,
-    type: 'cardio',
+    type: opts.name.trim().toLowerCase() === 'løb' ? 'løb' : 'cardio',
     activity: opts.name.trim(),
     week_no: opts.weekNo,
     plan_version: opts.planVersion,

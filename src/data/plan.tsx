@@ -29,6 +29,12 @@ interface PlanState {
   refresh: () => Promise<void>;
 }
 
+/**
+ * Står i stedet for planen hos en atlet, der ikke har en endnu, så dage, kalender og logning virker. Kun til visning:
+ * den er tom og opfylder ikke PlanSchema.
+ */
+export const NO_PLAN: Plan = { schemaVersion: 1, title: '', startDate: '', readingNotes: [], exercises: [], sessions: [], weeks: [], runNotes: [], goals: [] };
+
 const PlanContext = createContext<PlanState | null>(null);
 const PLAN_KEY = 'activePlan';
 const PROFILE_KEY = 'profile';
@@ -91,7 +97,13 @@ export function usePlan(): PlanState {
   return ctx;
 }
 
-/** Aktive monitors (fx "Venstre lyske") for egen atlet, i visningsrækkefølge. */
+/** Planen til visning: den aktive, NO_PLAN når der ingen er endnu, og undefined mens den hentes. */
+export function useShownPlan(): Plan | undefined {
+  const { active, none } = usePlan();
+  return active?.plan ?? (none ? NO_PLAN : undefined);
+}
+
+/** Aktive monitors (fx "Højre knæ") for egen atlet, i visningsrækkefølge. */
 export function useMonitors() {
   return (usePlan().profile?.monitors ?? []).filter((m) => m.active);
 }

@@ -14,7 +14,7 @@ import { useDayActivities, useThresholdHr } from '../data/coros';
 import { useRunDays } from '../data/runDays';
 import { useSyncState } from '../data/sync';
 import { useWorstLights } from '../data/health';
-import { useMonitors, usePlan } from '../data/plan';
+import { useMonitors, usePlan, useShownPlan } from '../data/plan';
 import { useWeekWorkouts } from '../data/workouts';
 import { formatShort, todayIso, weekday, WEEKDAYS } from '../lib/dates';
 import { sessionDetail } from '../lib/sessions';
@@ -117,8 +117,8 @@ export function DayPage() {
   const monitors = useMonitors();
   const week = active ? weekForDate(active.plan, date) : undefined;
   const weekWorkouts = useWeekWorkouts(week);
-  if (!active) return <PlanStatus title="Dag" />;
-  const plan = active.plan;
+  const plan = useShownPlan();
+  if (!plan) return <PlanStatus title="Dag" />;
   const today = todayIso();
   const back = backFrom(search, date);
   const query = search.get('tilbage') ? `?tilbage=${encodeURIComponent(search.get('tilbage')!)}` : '';
@@ -216,7 +216,7 @@ function DayContent({
       {nothing && (
         <Card className="mb-3">
           <h2 className="text-title">{inPlan ? 'Hviledag' : 'Ingen træning'}</h2>
-          <Muted className="mt-0.5">{inPlan ? 'Intet planlagt eller logget denne dag.' : 'Dagen ligger uden for planen, og intet er logget.'}</Muted>
+          <Muted className="mt-0.5">{inPlan ? 'Intet planlagt eller logget denne dag.' : !plan.weeks.length ? 'Intet er logget denne dag.' : 'Dagen ligger uden for planen, og intet er logget.'}</Muted>
         </Card>
       )}
 
