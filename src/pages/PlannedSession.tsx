@@ -3,10 +3,13 @@ import type { Plan, ScheduledSession, Session, Week } from '../../shared/plan.sc
 import type { Workout } from '../../shared/records.schema';
 import { dateOfDay } from '../../shared/resolve';
 import { effectiveSessions } from '../../shared/schedule';
+import { AREA_SHORT, routineSeconds } from '../../shared/yoga';
 import { CoachNotes } from '../components/CoachNotes';
+import { MobilityContent } from '../components/MobilityContent';
 import { PlannedOptions } from '../components/plan/PlannedOptions';
 import { PainRuleNote, RunPlan } from '../components/RunPlan';
 import { useSessionOpener } from '../components/SessionAction';
+import { RoutineList } from '../components/RoutineList';
 import { SessionOutline } from '../components/SessionOverview';
 import { useCoachNotes } from '../data/notes';
 import { useUsesCoros } from '../data/plan';
@@ -62,6 +65,17 @@ export function PlannedSession({ plan, week, scheduled, session, workouts, back 
             <RunPlan session={run} scheduled={scheduled} />
             {run.kind === 'løb' && <PainRuleNote />}
           </>
+        ) : yoga ? (
+          <>
+            <p className="num text-secondary text-ink-2">
+              {[`${Math.round(routineSeconds(yoga) / 60)} min`, `${yoga.poses.length} stillinger`, yoga.areas.length > 0 && `fokus på ${yoga.areas.map((a) => AREA_SHORT[a]).join(', ')}`]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            <RoutineList routine={yoga} />
+          </>
+        ) : session.kind === 'mobilitet' ? (
+          <MobilityContent plan={plan} />
         ) : (
           <SessionOutline bare plan={plan} session={session} weekNo={week.weekNo} />
         )}
@@ -69,7 +83,7 @@ export function PlannedSession({ plan, week, scheduled, session, workouts, back 
       {!skipped && (
         <div className="sticky bottom-[max(18px,calc(var(--safe-bottom)-10px))] z-10 mt-3">
           <PrimaryButton onClick={() => void open()} disabled={busy}>
-            {run ? 'Log løbet' : yoga ? 'Start yoga' : 'Start session'}
+            {run ? (run.kind === 'løb' ? 'Log løbet' : `Log ${sessionTitle(run).toLowerCase()}`) : yoga ? 'Start yoga' : session.kind === 'mobilitet' ? 'Start mobilitet' : 'Start session'}
           </PrimaryButton>
         </div>
       )}

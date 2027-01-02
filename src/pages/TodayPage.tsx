@@ -31,8 +31,9 @@ import { usePlan } from '../data/plan';
 import { useWeekOverrides } from '../data/schedule';
 import { statusOf, useWeekWorkouts, type SessionStatus } from '../data/workouts';
 import { useMe } from '../lib/auth';
+import { withBack } from '../lib/back';
 import { formatLong, todayIso, weekday, WEEKDAYS, WEEKDAYS_SHORT } from '../lib/dates';
-import { sessionDetail, sessionTitle } from '../lib/sessions';
+import { sessionDetail, sessionHref, sessionTitle } from '../lib/sessions';
 import { isAlert } from '../logic/today';
 import { Avatar } from '../ui/Avatar';
 import { Card, Group, InsetList, InsetRow, RowText } from '../ui/InsetList';
@@ -118,7 +119,9 @@ export function TodayPage() {
   );
   const sources = data && <SourcesCard data={data} coros={coros} withings={withings} slug={slug} />;
   const date = formatLong(today).replace(/^./, (c) => c.toUpperCase());
-  const next = rest[0] && `Næste: ${sessionTitle(getSession(plan, rest[0].sessionId)!)} ${WEEKDAYS[rest[0].day]}`;
+  // Passets side, hvor man kan se, hvad det går ud på, uden at starte det.
+  const passHref = (s: (typeof sessions)[number]) => withBack(sessionHref(s.sessionId, week!.weekNo, s.plannedDay), '/');
+  const next = rest[0] && { text: `Næste: ${sessionTitle(getSession(plan, rest[0].sessionId)!)} ${WEEKDAYS[rest[0].day]}`, href: passHref(rest[0]) };
 
   return (
     <Screen title="I dag" wide={!!week} subtitle={week ? `${date} · uge ${week.weekNo} af ${plan.weeks.length}` : date} accessory={accessory}>
@@ -132,7 +135,7 @@ export function TodayPage() {
               {painPart}
               {todays.length === 0 ? (
                 <>
-                  <RestCard title={sessions.length ? 'Hviledag' : 'Ingen planlagt træning'} next={next} plan={plan} session={mobility || undefined} week={week} workouts={workouts} />
+                  <RestCard title={sessions.length ? 'Hviledag' : 'Ingen planlagt træning'} next={next} plan={plan} />
                   {!sessions.length && (
                     <Card>
                       <Muted>Planen har ingen faste pas i denne uge.{week.focus ? ` ${week.focus}` : ''}</Muted>
@@ -158,7 +161,7 @@ export function TodayPage() {
               )}
               {!alert && tiles}
               {/* Mobiliteten kan tages hver dag, også ved siden af løb og styrke, når den ikke allerede står som dagens session. */}
-              {todays.length > 0 && mobility && !todays.some((s) => s.sessionId === mobility.id) && <MobilityRow plan={plan} session={mobility} week={week} workouts={workouts} instead={alert} />}
+              {todays.length > 0 && mobility && !todays.some((s) => s.sessionId === mobility.id) && <MobilityRow plan={plan} instead={alert} />}
               {rounds && <MobilityRounds plan={plan} date={today} className="" />}
               {alert && tiles}
               {alert && <WeekStrip />}
@@ -180,7 +183,7 @@ export function TodayPage() {
                         const session = getSession(plan, s.sessionId)!;
                         const { status } = workouts ? statusOf(workouts, { week, sessionId: s.sessionId, plannedDay: s.plannedDay }, today) : { status: undefined };
                         return (
-                          <InsetRow key={`${s.sessionId}-${s.plannedDay}`} href="/uge" chevron={false}>
+                          <InsetRow key={`${s.sessionId}-${s.plannedDay}`} href={passHref(s)}>
                             <span className="w-10 shrink-0 text-secondary text-ink-2">{WEEKDAYS_SHORT[s.day].replace(/^./, (c) => c.toUpperCase())}</span>
                             <RowText title={sessionTitle(session)} detail={sessionDetail(s, session) || undefined} />
                             <StatusIcon status={status} />
@@ -211,6 +214,8 @@ export function TodayPage() {
               Planen løber fra {formatLong(plan.startDate)} til {formatLong(plan.raceDate ?? planEndDate(plan))}.
             </Muted>
           </Card>
+          {/* Mobiliteten hører til dagen og kan tages, før planen begynder. */}
+          {mobility && <MobilityRow plan={plan} />}
           {rounds && today >= plan.startDate && today <= planEndDate(plan) && <MobilityRounds plan={plan} date={today} className="" />}
           {tiles}
           {body}

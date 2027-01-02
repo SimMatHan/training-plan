@@ -1,5 +1,6 @@
-import { CaretRight, Check } from '@phosphor-icons/react';
-import { useState, type CSSProperties } from 'react';
+import { CaretDown, CaretRight, Check } from '@phosphor-icons/react';
+import { useId, useState, type CSSProperties } from 'react';
+import { Link } from 'wouter';
 import type { CorosActivity } from '../../shared/coros';
 import type { ExerciseHistoryEntry } from '../../shared/history';
 import type { PainAssessment } from '../../shared/pain';
@@ -8,10 +9,12 @@ import type { EffectiveSession } from '../../shared/schedule';
 import { warmupRound } from '../../shared/mobility';
 import { useRoundChecks, useWorkoutLogs } from '../data/workouts';
 import { todayIso } from '../lib/dates';
+import { withBack } from '../lib/back';
+import { useExercisesFolded } from '../lib/folded';
 import { useDesktop } from '../lib/media';
 import type { Workout } from '../../shared/records.schema';
 import { formatDose, formatIntensity, formatRange, resolveStrengthSession } from '../../shared/resolve';
-import { plannedKm, sessionDetail, sessionTitle } from '../lib/sessions';
+import { plannedKm, sessionDetail, sessionHref, sessionTitle } from '../lib/sessions';
 import { CATEGORY_LABEL, exerciseCategory, type Category } from '../logic/category';
 import { illustrationFor } from '../logic/illustrations';
 import { formatDecimal } from '../logic/numbers';
@@ -58,7 +61,8 @@ function SegmentBar({ parts }: { parts: { key: string; category: Category; done:
 /**
  * Dagens session. `hero`: sidens ene glaskort med heltetallet (sidste gangs tal på første øvelse, eller løbets mål), figuren
  * og én stor knap. `calm` (gult eller rødt lys): det samme kort, lavt og med neutral knap, så smertekortet fører.
- * `extra`: dagens næste pas, en almindelig flade. Hele træningen åbnes fra linjen med øvelserne.
+ * `extra`: dagens næste pas, en almindelig flade. Titlen åbner passets side, uden at noget startes, og hele træningen
+ * åbnes fra linjen med øvelserne.
  */
 export function TodayCard({
   plan,
@@ -87,6 +91,8 @@ export function TodayCard({
   const [overview, setOverview] = useState(false);
   // Computer: der er plads til øvelserne under kortet. Telefon: de ligger i "Hele træningen".
   const desktop = useDesktop();
+  const [folded, toggleFolded] = useExercisesFolded();
+  const listId = useId();
   const logs = useWorkoutLogs(workout?.uuid);
   // Med en morgenrunde i planen er sessionens mobilitet dagens morgenrunde.
   const warmup = session.kind === 'styrke' && warmupRound(plan);
@@ -172,11 +178,17 @@ export function TodayCard({
       <p className="num text-secondary font-semibold">{watchLine(fromWatch)}</p>
     </div>
   );
+  const opener = 'relative transition-transform duration-100 ease-ios has-[a:active]:scale-[.97]';
   const allButton = 'relative block w-full text-left before:absolute before:-inset-x-2 before:-inset-y-1.5';
+  const href = workout && !workout.skipped_at ? `/session/${workout.uuid}` : withBack(sessionHref(session.id, week.weekNo, scheduled.plannedDay), '/');
+  // Linket dækker hele den øverste del af kortet (til nærmeste `relative`), ikke kun teksten.
   const title = (
     <>
       <h2 id={titleId} className={look === 'extra' ? 'text-title' : 'text-card-title'}>
-        {sessionTitle(session)}
+        <Link href={href} className="inline-flex items-center gap-1.5 after:absolute after:-inset-2 after:rounded-card">
+          <span data-title>{sessionTitle(session)}</span>
+          <CaretRight size={18} weight="bold" className="shrink-0 text-ink-3" aria-hidden="true" />
+        </Link>
       </h2>
       {detail && <p className="num mt-0.5 text-secondary text-ink-2">{detail}</p>}
     </>
@@ -187,7 +199,7 @@ export function TodayCard({
       <section aria-labelledby={titleId} className={look === 'extra' ? 'rounded-card bg-surface p-4' : `glass-hero rounded-hero p-4 ${look === 'calm' ? 'glass-neutral' : ''}`}>
         {look === 'hero' ? (
           <div className="flex flex-col gap-3">
-            <div className="flex justify-between">
+            <div className={`${opener} flex justify-between`}>
               <div className="min-w-0 flex-1 pt-0.5">
                 {title}
                 {hero && <HeroNumber className="mt-5" label={hero.label} value={hero.value} unit={hero.unit} />}
@@ -219,17 +231,11 @@ export function TodayCard({
           </div>
         ) : (
           <div className="flex flex-col gap-3.5">
-            <div className="flex items-center justify-between gap-3">
-              {strength ? (
-                <button type="button" onClick={() => setOverview(true)} aria-describedby={titleId} aria-label="Se hele træningen" className={`${allButton} min-w-0 flex-1`}>
-                  {title}
-                </button>
-              ) : (
-                <div className="min-w-0 flex-1">
-                  {title}
-                  {cardio && <p className="num mt-1 text-secondary">{cardio.mainSet}</p>}
-                </div>
-              )}
+            <div className={`${opener} flex items-center justify-between gap-3`}>
+              <div className="min-w-0 flex-1">
+                {title}
+                {cardio && <p className="num mt-1 text-secondary">{cardio.mainSet}</p>}
+              </div>
               {illustration && look === 'calm' && <Figure illustration={illustration} label="" className="h-24 w-[120px] shrink-0" />}
             </div>
             {watch}
@@ -239,25 +245,40 @@ export function TodayCard({
       </section>
 
       {desktop && look !== 'extra' && exercises.length > 0 && (
-        <InsetList inset={TILE_INSET} label={`Øvelser i ${sessionTitle(session)}`}>
-          {exercises.map((e) => {
-            const r = lastResult(last.get(e.exercise.id), e.exercise.kind);
-            return (
-              <ExerciseRow
-                key={e.exercise.id}
-                category={exerciseCategory(plan, e.exercise.id)}
-                name={e.label}
-                detail={[formatDose(e.exercise, e.planned.dose), formatIntensity(e.planned.dose)].filter(Boolean).join(', ')}
-                value={r ? `${r.value} ${r.unit}` : '–'}
-                sub={r?.sub}
-                href={`/historik/oevelse/${e.exercise.id}`}
-              />
-            );
-          })}
-        </InsetList>
+        <section aria-label={`Øvelser i ${sessionTitle(session)}`} className="overflow-hidden rounded-card bg-surface">
+          <button
+            type="button"
+            onClick={toggleFolded}
+            aria-expanded={!folded}
+            aria-controls={listId}
+            className="flex min-h-14 w-full items-center gap-2 px-4 text-left transition-colors duration-150 hover:bg-hover active:bg-surface-2"
+          >
+            <span className="text-headline">Øvelser</span>
+            <span className="num text-secondary text-ink-2">{exercises.length}</span>
+            <CaretDown size={18} weight="bold" className={`ml-auto text-ink-3 transition-transform duration-200 ease-ios ${folded ? '' : 'rotate-180'}`} aria-hidden="true" />
+          </button>
+          <div id={listId} hidden={folded}>
+            <InsetList inset={TILE_INSET} className="rounded-none border-t-[0.5px] border-separator">
+              {exercises.map((e) => {
+                const r = lastResult(last.get(e.exercise.id), e.exercise.kind);
+                return (
+                  <ExerciseRow
+                    key={e.exercise.id}
+                    category={exerciseCategory(plan, e.exercise.id)}
+                    name={e.label}
+                    detail={[formatDose(e.exercise, e.planned.dose), formatIntensity(e.planned.dose)].filter(Boolean).join(', ')}
+                    value={r ? `${r.value} ${r.unit}` : '–'}
+                    sub={r?.sub}
+                    href={`/historik/oevelse/${e.exercise.id}`}
+                  />
+                );
+              })}
+            </InsetList>
+          </div>
+        </section>
       )}
 
-      {strength && (
+      {strength && look === 'hero' && (
         <SessionOverview
           open={overview}
           onClose={() => setOverview(false)}

@@ -3,19 +3,18 @@ import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import type { Session } from '../../shared/plan.schema';
 import type { Workout } from '../../shared/records.schema';
-import { AREA_SHORT, catalogPose, poseCue, poseName, poseSides, SIDE_LABEL } from '../../shared/yoga';
+import { AREA_SHORT } from '../../shared/yoga';
 import { NoteField } from '../components/NoteField';
+import { RoutineList } from '../components/RoutineList';
 import { clockText, RoutineBar, useLandscape, YogaStage } from '../components/YogaStage';
 import { finishWorkout, patchWorkout } from '../data/workouts';
 import { useCast, useCueSound, useTimeline, useYogaPlayer } from '../data/yoga';
 import { MOBILITY_VIEW_OPTIONS } from '../lib/mobilityView';
 import { useWakeLock } from '../lib/wakeLock';
 import { hasDanishVoice, loadSoundPrefs, previewSound, saveSoundPrefs, unlockYogaAudio, type SoundPrefs } from '../lib/yogaSound';
-import { illustrationFor } from '../logic/illustrations';
 import { PrimaryButton, SecondaryButton, smallButton, TextButton } from '../ui/Button';
 import { Switch } from '../ui/Field';
-import { Figure } from '../ui/Figure';
-import { Card, Group, InsetList } from '../ui/InsetList';
+import { Card } from '../ui/InsetList';
 import { Muted } from '../ui/Screen';
 import { Segmented } from '../ui/Segmented';
 import { Sheet } from '../ui/Sheet';
@@ -262,36 +261,7 @@ function Overview({
         <Muted className="mt-3">Lyd ved hvert skift, så du ikke behøver kigge. Telefonen holder skærmen tændt.</Muted>
       </section>
 
-      <Group title="Rutinen">
-        <InsetList inset={84}>
-          {routine.poses.map((p, i) => {
-            const ill = illustrationFor(p.poseId, poseName(p));
-            const sides = poseSides(p);
-            const time =
-              sides.length === 1
-                ? `${p.seconds} s`
-                : sides[0].seconds === sides[1].seconds
-                  ? `${p.seconds} s/side`
-                  : sides.map((s) => `${s.side === 'H' ? 'H' : 'V'} ${s.seconds} s`).join(' · ');
-            return (
-              <li key={`${p.poseId}-${i}`} className="flex min-h-16 items-center gap-3 px-4 py-2">
-                <span className="grid h-12 w-[60px] shrink-0 place-items-center overflow-hidden rounded-tile bg-fill">
-                  {ill && <Figure illustration={ill} label={poseName(p)} className="h-12 w-[60px]" />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-row">{poseName(p)}</span>
-                  {/* Punkter fra mobilitetsblokken (ikke i yogakataloget): doseringen, fx "2 × 8/side". */}
-                  {!catalogPose(p.poseId) && poseCue(p) && <span className="block truncate text-footnote text-ink-2">{poseCue(p)}</span>}
-                  {sides.length > 1 && sides[0].seconds !== sides[1].seconds && (
-                    <span className="block text-footnote text-ink-2">Start med {SIDE_LABEL[sides[0].side!]} (strammest)</span>
-                  )}
-                </span>
-                <span className="num shrink-0 text-secondary text-ink-2">{time}</span>
-              </li>
-            );
-          })}
-        </InsetList>
-      </Group>
+      <RoutineList routine={routine} />
     </div>
   );
 }

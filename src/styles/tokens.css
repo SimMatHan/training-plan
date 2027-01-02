@@ -103,6 +103,7 @@
   --run-deep: #b85c00;
   --tile-run: linear-gradient(145deg, #b85c00, #a34a00);
   --tile-activity: linear-gradient(145deg, #0a6fd6, #0755a8);
+  --tile-spinning: linear-gradient(145deg, #0b757c, #07565c);
   --tile-mobility: linear-gradient(145deg, #1a8038, #126229);
   --tile-yoga: linear-gradient(145deg, #8a3ab8, #682a8d);
 

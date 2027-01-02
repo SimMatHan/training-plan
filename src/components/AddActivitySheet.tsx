@@ -11,7 +11,7 @@ import { Sheet } from '../ui/Sheet';
 
 const ANDET = 'Andet …';
 const RUN = 'Løb';
-const DEFAULTS = ['Padel', 'Fodbold', 'Cykling', 'Svømning', 'Gåtur', 'Yoga'];
+const DEFAULTS = ['Padel', 'Spinning', 'Fodbold', 'Cykling', 'Svømning', 'Gåtur', 'Yoga'];
 
 /**
  * Tilføj en aktivitet uden for planen, fx padel eller et løb. `preset` er valgt på forhånd; med `only` er der ikke andet at

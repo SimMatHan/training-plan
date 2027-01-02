@@ -41,3 +41,9 @@ export function lastPain(scores: readonly { monitor_id: number; date: string; ki
     .sort((a, b) => a.date.localeCompare(b.date) || a.updated_at.localeCompare(b.updated_at))
     .at(-1);
 }
+
+/** Slagsen for en aktivitet uden for planen: løb tæller i km, mobilitet som en mobilitetsdag, resten er kondition. */
+export function activityType(name: string): 'løb' | 'mobilitet' | 'cardio' {
+  const n = name.trim().toLowerCase();
+  return n === 'løb' || n === 'mobilitet' ? n : 'cardio';
+}

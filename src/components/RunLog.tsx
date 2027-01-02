@@ -31,6 +31,8 @@ export function RunLog({ workout, session, scheduled }: { workout: Workout; sess
   const pace = formatPace(workout.duration_sec, workout.distance_km);
   // Distance er kun påkrævet for løb.
   const cardio = workout.type !== 'løb';
+  // Mobilitet uden en plan: kun tid og puls.
+  const still = workout.type === 'mobilitet';
   const save = (patch: Partial<Workout>) => void patchWorkout(workout.uuid, patch);
   const watch = useWatchRun(usePlan().slug, workout);
   const thresholdHr = useThresholdHr();
@@ -55,10 +57,12 @@ export function RunLog({ workout, session, scheduled }: { workout: Workout; sess
         <>
           {!cardio && <WatchNotice watch={watch} open={!workout.finished_at} onUsed={() => setEditing(false)} />}
           <div className="grid grid-cols-2 gap-3">
-            <label className="col-span-2 flex flex-col gap-1 text-footnote text-ink-2">
-              Distance (km){cardio && ' — valgfri'}
-              <NumberField decimal label="Distance i km" value={workout.distance_km} placeholder={scheduled?.targetKm ? formatRange(scheduled.targetKm) : ''} onValue={(v) => save({ distance_km: v })} />
-            </label>
+            {!still && (
+              <label className="col-span-2 flex flex-col gap-1 text-footnote text-ink-2">
+                Distance (km){cardio && ' — valgfri'}
+                <NumberField decimal label="Distance i km" value={workout.distance_km} placeholder={scheduled?.targetKm ? formatRange(scheduled.targetKm) : ''} onValue={(v) => save({ distance_km: v })} />
+              </label>
+            )}
             <label className="flex flex-col gap-1 text-footnote text-ink-2">
               Tid, min
               <NumberField label="Tid, minutter" value={min} placeholder={scheduled?.targetMin ? formatRange(scheduled.targetMin) : ''} onValue={(v) => save({ duration_sec: joinDuration(v, sec) })} />
@@ -67,17 +71,19 @@ export function RunLog({ workout, session, scheduled }: { workout: Workout; sess
               sek
               <NumberField label="Tid, sekunder" value={sec} onValue={(v) => save({ duration_sec: joinDuration(min, v == null ? null : Math.min(v, 59)) })} />
             </label>
-            <label className="flex flex-col gap-1 text-footnote text-ink-2">
+            <label className={`flex flex-col gap-1 text-footnote text-ink-2 ${still ? 'col-span-2' : ''}`}>
               Gns. puls
               <NumberField label="Gennemsnitspuls" value={workout.avg_hr} onValue={(v) => save({ avg_hr: v != null && v >= 30 && v <= 250 ? v : null })} />
             </label>
-            <div className="flex flex-col gap-1 text-footnote text-ink-2">
-              Tempo
-              <output className="num flex h-14 items-center justify-center rounded-field bg-surface text-title text-ink" aria-label="Tempo, minutter pr. km">
-                {pace ? `${pace}` : '–'}
-                {pace && <span className="ml-1 text-secondary font-normal text-ink-2">/km</span>}
-              </output>
-            </div>
+            {!still && (
+              <div className="flex flex-col gap-1 text-footnote text-ink-2">
+                Tempo
+                <output className="num flex h-14 items-center justify-center rounded-field bg-surface text-title text-ink" aria-label="Tempo, minutter pr. km">
+                  {pace ? `${pace}` : '–'}
+                  {pace && <span className="ml-1 text-secondary font-normal text-ink-2">/km</span>}
+                </output>
+              </div>
+            )}
           </div>
         </>
       )}

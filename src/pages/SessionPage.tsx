@@ -1,11 +1,11 @@
 import { PencilSimple, Plus, X } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useRoute, useSearch } from 'wouter';
-import type { Exercise, MobilityRound, Plan } from '../../shared/plan.schema';
+import type { Exercise, Plan } from '../../shared/plan.schema';
 import { newExerciseId } from '../../shared/planEdit';
 import type { MobilityCheck } from '../../shared/records.schema';
 import { warmupRound } from '../../shared/mobility';
-import { itemsDone, routineFromMobility } from '../../shared/mobilityRoutine';
+import { routineFromMobility } from '../../shared/mobilityRoutine';
 import { getExercise, getSession, resolveStrengthSession } from '../../shared/resolve';
 import { scheduledOf } from '../../shared/schedule';
 import { CoachNotes } from '../components/CoachNotes';
@@ -26,7 +26,7 @@ import { savePlanEdit, usePlan, useShownPlan } from '../data/plan';
 import { deleteRecord } from '../data/records';
 import { skipTimer, startTimer, useTimer } from '../data/timer';
 import { useDayTone } from '../data/today';
-import { patchWorkout, setMobilityCheck, setRoundCheck, upsertSet, useRoundChecks, useWorkout, useWorkoutLogs } from '../data/workouts';
+import { patchWorkout, saveMobilityItems, setMobilityCheck, setRoundCheck, upsertSet, useRoundChecks, useWorkout, useWorkoutLogs } from '../data/workouts';
 import { OfflineError } from '../lib/api';
 import { EXTRA_STEP, extraSlots, plannedExerciseIds } from '../logic/extras';
 import { moveSlot, orderSlots, parseLayout, serializeLayout, withRemoved, type Layout } from '../logic/layout';
@@ -51,12 +51,6 @@ const slotDomId = (slotId: string) => `plads-${slotId}`;
 /** Topbaren med den lave scene under er så høj; det, der rulles til, lægger sig under den. */
 const BAR = 112;
 const SCROLL_MARGIN = 'scroll-mt-32';
-
-/** Runden, en afspillet mobilitetsblok tæller som: aften efter kl. 14, hvis planen har en aftenrunde, ellers den første. */
-function roundNow(schedule: MobilityRound[] | undefined): MobilityRound | undefined {
-  if (!schedule?.length) return undefined;
-  return schedule.includes('aften') && new Date().getHours() >= 14 ? 'aften' : schedule[0];
-}
 
 /**
  * Logningen: hele træningen på én side. Øverst scenen med figuren for den øvelse, man er nået til, og fremdriftslinjen;
@@ -173,12 +167,7 @@ export function SessionPage() {
         session={{ ...session, yoga: mobilityRoutine! }}
         slug={slug}
         onChecklist={() => setMobilityView('tjekliste')}
-        onSave={async (reached, complete) => {
-          const done = itemsDone(plan, reached, complete);
-          // Med runder (morgen/aften) krydses også dagens runde af, så den står som lavet på I dag.
-          const round = roundNow(plan.mobility?.schedule);
-          await Promise.all(done.flatMap((id) => [setMobilityCheck(workout.uuid, id, true), ...(round ? [setRoundCheck(workout.date, round, id, true)] : [])]));
-        }}
+        onSave={(reached, complete) => saveMobilityItems(plan, workout.uuid, workout.date, reached, complete)}
       />
     );
 

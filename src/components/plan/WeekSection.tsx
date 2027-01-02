@@ -8,6 +8,7 @@ import { plannedKm } from '../../../shared/progress';
 import { useCoachNotes } from '../../data/notes';
 import { withBack } from '../../lib/back';
 import { formatLong, formatShort, fromIsoDate, weekday, WEEKDAYS_SHORT } from '../../lib/dates';
+import { sessionHref } from '../../lib/sessions';
 import type { DayEntry } from '../../logic/calendar';
 import { formatDecimal } from '../../logic/numbers';
 import { toneOfEntry, type Tone } from '../../logic/today';
@@ -22,9 +23,6 @@ export const STRIPE: Record<Tone, string> = { strength: 'var(--cat-legs)', run: 
 
 /** "Tærskelfase: fokus for ugen" under ugens pas. */
 export const weekNote = (week: Week) => [week.phase.replace(/(fase)?$/, 'fase'), week.focus].filter(Boolean).join(': ');
-
-/** Siden for et pas, der ikke er begyndt: samme adresse som kalenderens links. */
-const passHref = (e: DayEntry) => `/session/${e.session!.id}?uge=${e.weekNo}&dag=${e.plannedDay}`;
 
 /** Et pas: dagen, farven for slagsen, navnet og tallet. Hele rækken åbner passet; menuen flytter det eller springer det over. */
 function PassRow({ entry: e, week, today, light, showDay, onOptions }: { entry: DayEntry; week: Week; today: string; light: PainAssessment['light'] | undefined; showDay: boolean; onOptions: () => void }) {
@@ -51,7 +49,7 @@ function PassRow({ entry: e, week, today, light, showDay, onOptions }: { entry: 
         style={isToday ? { background: `color-mix(in srgb, ${color} 12%, transparent)` } : undefined}
       >
         <Link
-          href={withBack(open ? `/session/${e.workout!.uuid}` : passHref(e), `/uge?uge=${week.weekNo}`)}
+          href={withBack(open ? `/session/${e.workout!.uuid}` : sessionHref(e.session!.id, e.weekNo!, e.plannedDay!), `/uge?uge=${week.weekNo}`)}
           aria-current={isToday ? 'date' : undefined}
           className={`flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-field py-1 pl-2 min-[360px]:gap-3 transition-transform duration-100 ease-ios active:scale-[.97] ${planned && !open ? '' : 'pr-3'}`}
         >

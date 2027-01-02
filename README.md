@@ -950,6 +950,12 @@ vigtigste tal står stort i en pink-til-rød gradient. Lys og mørk følger tele
   sig (valget huskes pr. øvelse på telefonen). Menuen har også "Samme som sidst", alternativet, historikken og **Flyt
   op/ned** (dagens rækkefølge, fx flere øvelser ved samme maskine i træk; et superset flyttes samlet). Slår et
   sæt rekorden (vægt × reps), får øvelsen "Ny rekord".
+- **Se et pas uden at starte det:** titlen på dagens kort, rækkerne under "Resten af ugen", Plan og dagssiden åbner passets side
+  (`/session/<sessionId>?uge=<n>&dag=<d>`, `sessionHref` i `src/lib/sessions.ts`). Den viser øvelser, blokke eller stillinger, og
+  træningen oprettes først med knappen nederst. På computer kan øvelseslisten på I dag foldes sammen; valget huskes på enheden.
+- **Mobilitet** har sin egen side (`/session/mobilitet`, `src/pages/MobilitySessionPage.tsx`) med planens indledning og hver øvelses
+  figur, dosering og udførelse. Den startes i afspilleren eller logges med **Jeg har lavet den**. Mobiliteten hører til dagen, ikke
+  ugen, så den kan også tages, før planen begynder. Uden en mobilitetsblok i planen logges den som en aktivitet med tid.
 - **Hele træningen:** "Se hele træningen" i dagens kort på I dag viser hele sessionen i ét ark: figur, dosering, sidste
   gang og fremskridt pr. øvelse, talt i runder.
 - **Måned** (i Plan, `/kalender?m=YYYY-MM`): måneden mandag–søndag med planens ugenummer i venstre side og en prik
@@ -1011,6 +1017,7 @@ vigtigste tal står stort i en pink-til-rød gradient. Lys og mørk følger tele
 - **Spring over:** samme ark kan markere en session som sprunget over med en årsag
   (fx "Lyske/smerte") og en note. Den gemmes som en træning med `skipped_at` og `skip_reason` og vises i
   ugen og historikken i stedet for "Misset". Den kan fortrydes.
+- **Spinning** har sin egen flise på **Log**. Står spinning i ugens plan, tilbydes planens pas først.
 - **Anden aktivitet** (padel, fodbold …) logges under **Log** eller på I dag: en træning uden for planen med `type = 'cardio'` og sportens
   navn i `workouts.activity`. Du logger tid, puls, evt. distance, RPE, note og smerte. Den tæller med i
   trafiklyset men ikke som en planlagt session.

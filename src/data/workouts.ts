@@ -1,8 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { MobilityRound, Session, Side, Week } from '../../shared/plan.schema';
+import { itemsDone } from '../../shared/mobilityRoutine';
+import type { MobilityRound, Plan, Session, Side, Week } from '../../shared/plan.schema';
 import type { ExerciseNote, MobilityCheck, MobilityRoundCheck, SetLog, Workout, WorkoutType } from '../../shared/records.schema';
 import { assignToOccurrences, inPlanWeek, occurrenceKey } from '../../shared/schedule';
 import { todayIso } from '../lib/dates';
+import { activityType } from '../logic/log';
 import { pickLastTime, type LastTime } from '../logic/lastTime';
 import { deterministicUuid } from '../logic/uuid';
 import { db } from './db';
@@ -41,11 +43,25 @@ function findWorkout(workouts: Workout[], o: Occurrence, today: string): Workout
   ).get(occurrenceKey(o.sessionId, day))?.[0];
 }
 
-/** Starter (eller genåbner) ugens træning for en planlagt session. Datoen er i dag. */
-export async function startSession(opts: { session: Session; week: Week; plannedDay?: number; planVersion: number }): Promise<string> {
+const mobilityOn = async (date: string) => (await db.workouts.where('date').equals(date).toArray()).find((w) => alive(w) && w.planned_session_id === MOBILITY_SESSION) ?? null;
+
+/** Dagens mobilitet, også uden for planens uger. undefined mens den indlæses, null når den ikke er begyndt. */
+export function useMobilityToday(): Workout | null | undefined {
   const today = todayIso();
-  const weekWorkouts = await db.workouts.where('week_no').equals(opts.week.weekNo).toArray();
-  const existing = findWorkout(weekWorkouts, { week: opts.week, sessionId: opts.session.id, plannedDay: opts.plannedDay }, today);
+  return useLiveQuery(() => mobilityOn(today), [today]);
+}
+
+/**
+ * Starter (eller genåbner) ugens træning for en planlagt session. Datoen er i dag. Kun mobiliteten kan startes uden en uge:
+ * den tages pr. dag, også før planen begynder og efter den slutter.
+ */
+export async function startSession(opts: { session: Session; week: Week | undefined; plannedDay?: number; planVersion: number }): Promise<string> {
+  const today = todayIso();
+  const { week } = opts;
+  const existing =
+    opts.session.id === MOBILITY_SESSION
+      ? await mobilityOn(today)
+      : week && findWorkout(await db.workouts.where('week_no').equals(week.weekNo).toArray(), { week, sessionId: opts.session.id, plannedDay: opts.plannedDay }, today);
   if (existing) return existing.uuid;
   const draft = emptyWorkout({
     date: today,
@@ -53,7 +69,7 @@ export async function startSession(opts: { session: Session; week: Week; planned
     planned_session_id: opts.session.id,
     planned_day: opts.session.id === MOBILITY_SESSION ? null : (opts.plannedDay ?? null),
     plan_version: opts.planVersion,
-    week_no: opts.week.weekNo,
+    week_no: week?.weekNo ?? null,
   });
   await saveRecord('workouts', draft);
   return draft.uuid;
@@ -162,6 +178,24 @@ export async function setRoundCheck(date: string, round: MobilityRound, itemId: 
   return upsertRecord('mobility_round_checks', uuid, { uuid, date, round, item_id: itemId, done }, { done, deleted_at: null });
 }
 
+/** Runden, en gennemført mobilitetsblok tæller som: aften efter kl. 14, hvis planen har en aftenrunde, ellers den første. */
+function roundNow(schedule: MobilityRound[] | undefined): MobilityRound | undefined {
+  if (!schedule?.length) return undefined;
+  return schedule.includes('aften') && new Date().getHours() >= 14 ? 'aften' : schedule[0];
+}
+
+/** Krydser mobilitetens gennemførte øvelser af. Med runder (morgen/aften) også dagens runde, så den står som lavet på I dag. */
+export async function saveMobilityItems(plan: Plan, workoutUuid: string, date: string, reached: number, complete: boolean) {
+  const round = roundNow(plan.mobility?.schedule);
+  await Promise.all(itemsDone(plan, reached, complete).flatMap((id) => [setMobilityCheck(workoutUuid, id, true), ...(round ? [setRoundCheck(date, round, id, true)] : [])]));
+}
+
+/** Logger hele mobiliteten som lavet uden afspilleren. */
+export async function finishMobility(plan: Plan, workoutUuid: string, date: string) {
+  await saveMobilityItems(plan, workoutUuid, date, plan.mobility?.items.length ?? 0, true);
+  await finishWorkout(workoutUuid);
+}
+
 /** Dagens afkrydsninger i mobilitetsrunderne. undefined mens de indlæses. */
 export function useRoundChecks(date: string | undefined): MobilityRoundCheck[] | undefined {
   return useLiveQuery(async () => (date ? (await db.mobility_round_checks.where('date').equals(date).toArray()).filter(alive) : []), [date]);
@@ -205,7 +239,7 @@ export function useLastTime(exerciseId: string, currentWorkoutUuid: string, vari
 export async function startActivity(opts: { name: string; date: string; weekNo: number | null; planVersion: number | null }): Promise<string> {
   const draft = emptyWorkout({
     date: opts.date,
-    type: opts.name.trim().toLowerCase() === 'løb' ? 'løb' : 'cardio',
+    type: activityType(opts.name),
     activity: opts.name.trim(),
     week_no: opts.weekNo,
     plan_version: opts.planVersion,
