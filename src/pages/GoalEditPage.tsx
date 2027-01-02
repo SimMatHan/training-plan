@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useLocation, useRoute, useSearch } from 'wouter';
 import { dayLabel, GOAL_KIND_LABEL, GOAL_KINDS, GOAL_STATUSES, PRIORITIES, type Direction, type Goal, type GoalKind, type GoalStatus, type Priority } from '../../shared/goals';
-import { defaultDirection, formatMetric, METRICS, metricKey, parseMetricKey, type MetricDef } from '../../shared/metrics';
+import { defaultDirection, formatMetric, METRICS, metricKey, metricsForAthlete, parseMetricKey, type MetricDef } from '../../shared/metrics';
 import { latestValue, type ProgressData } from '../../shared/progress';
 import { deleteGoal, draftProblems, saveGoals, useProgressData, type GoalDraft } from '../data/goals';
 import { usePlan } from '../data/plan';
@@ -58,7 +58,7 @@ function fromGoal(g: Goal): Form {
 /** Metrikken valgt i formularen (uden parameter; getMetric kræver øvelsen, testen eller monitoren med). */
 const metricDef = (key: string) => METRICS.find((m) => m.key === key);
 
-const metricsFor = (kind: GoalKind) => METRICS.filter((m) => (kind === 'andet' ? true : m.goalKinds.includes(kind)) && m.key !== 'kropsvaegt_7d_snit');
+const metricsFor = (kind: GoalKind, usesCoros?: boolean) => metricsForAthlete(usesCoros).filter((m) => (kind === 'andet' ? true : m.goalKinds.includes(kind)) && m.key !== 'kropsvaegt_7d_snit');
 
 /** Formularen → et mål-udkast (med parametre, enhed og baseline). */
 function toDraft(f: Form, prev: Goal | undefined, data: ProgressData | undefined, mobilityUnit: (id: number) => string | null, parent: string | null): GoalDraft {
@@ -265,7 +265,7 @@ function CriterionFields({
   kindOverride?: GoalKind;
 }) {
   const kind = kindOverride ?? form.kind;
-  const options = metricsFor(kind);
+  const options = metricsFor(kind, data.usesCoros);
   const def: MetricDef | undefined = form.metric && form.metric !== 'none' ? metricDef(form.metric) : undefined;
   const key = def ? (def.param ? (form.param ? metricKey(def.key, def.param === 'exercise' ? form.param : Number(form.param)) : null) : def.key) : null;
   const hint = key ? inputHint(key) : null;

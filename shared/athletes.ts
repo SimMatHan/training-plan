@@ -45,6 +45,8 @@ export interface Profile {
   followedExercises?: string[];
   /** COROS på atletens Claude-konto er atletens eget ur, så Claude må gemme målinger derfra. Mangler i en ældre kopi. */
   claudeCoros?: boolean;
+  /** False: atleten bruger ikke COROS, og intet om COROS vises. Mangler i en ældre kopi (så vises det). */
+  usesCoros?: boolean;
 }
 
 export interface AccessEntry {

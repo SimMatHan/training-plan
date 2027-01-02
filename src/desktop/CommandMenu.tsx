@@ -5,9 +5,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, type KeyboardEvent } from 'react';
 import { useLocation } from 'wouter';
 import { DESTINATIONS } from '../components/navigation';
-import { SECTIONS } from '../components/settingsSections';
+import { visibleSections } from '../components/settingsSections';
 import { db } from '../data/db';
-import { usePlan } from '../data/plan';
+import { usePlan, useUsesCoros } from '../data/plan';
 import { useMe } from '../lib/auth';
 
 type Entry = SearchableItem<{ href: string; group: string; keywords?: string[] }>;
@@ -18,6 +18,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
   const [, navigate] = useLocation();
   const { active, slug } = usePlan();
   const { user } = useMe();
+  const coros = useUsesCoros();
   const goals = useLiveQuery(() => db.goals.filter((g) => !g.deleted_at).toArray(), [slug]);
   const plan = active?.plan;
 
@@ -27,7 +28,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
       entry('Sider', '/maal/tidslinje', 'Tidslinje', ['mål', 'milepæl', 'blok']),
       entry('Sider', '/mobilitet', 'Mobilitetstests', ['bevægelighed', 'måling']),
       entry('Sider', '/forslag', 'Forslag fra Claude'),
-      entry('Sider', '/datakilder', 'Datakilder', ['coros', 'withings', 'vægt', 'synkronisering', 'ur']),
+      entry('Sider', '/datakilder', 'Datakilder', [...(coros ? ['coros', 'ur'] : []), 'withings', 'vægt', 'synkronisering']),
       entry('Sider', '/indstillinger', 'Indstillinger'),
     ];
     const all = createStaticSource<Entry>(
@@ -35,14 +36,12 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
         ...pages,
         ...(goals ?? []).map((g) => entry('Mål', `/maal/${g.uuid}`, g.title)),
         ...(plan?.exercises ?? []).map((e) => entry('Øvelser', `/historik/oevelse/${encodeURIComponent(e.id)}`, e.name)),
-        ...Object.values(SECTIONS)
-          .filter((s) => user.isAdmin || s.id !== 'brugere')
-          .map((s) => entry('Indstillinger', `/indstillinger#${s.id}`, s.title)),
+        ...visibleSections({ admin: user.isAdmin, coros }).map((s) => entry('Indstillinger', `/indstillinger#${s.id}`, s.title)),
       ],
       { keywords: (i) => i.auxiliaryData?.keywords ?? [] },
     );
     return { search: all.search, bootstrap: () => pages };
-  }, [goals, plan, user.isAdmin]);
+  }, [goals, plan, user.isAdmin, coros]);
 
   // Astryx vælger intet på forhånd. Enter efter en søgning går til det øverste resultat, som man er vant til.
   async function openFirst(e: KeyboardEvent) {

@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import { dayLabel, MILESTONE_EMOJI, type Goal, type GoalMilestone } from '../../shared/goals';
 import { GoalOp, GoalProposalInput, MAX_COROS_BYTES, MAX_COROS_ROWS, MAX_GOAL_OPS, MAX_GOAL_OPS_BYTES, MetricKey } from '../../shared/goals.schema';
-import { formatMetric, METRICS, SOURCE_LABEL, STALE_AFTER_DAYS, type PointSource } from '../../shared/metrics';
+import { formatMetric, metricsForAthlete, SOURCE_LABEL, STALE_AFTER_DAYS, type PointSource } from '../../shared/metrics';
 import { IsoDate } from '../../shared/plan.schema';
 import { addDays, goalDetail, goalOverview, type GoalProgress, type GoalSummary, type PainNow, type ProgressData } from '../../shared/progress';
 import { listMobilityTests, listMonitors } from '../services/athletes';
@@ -75,7 +75,7 @@ function processOut(data: ProgressData, goal: Goal) {
 }
 
 const corosOut = (c: ReturnType<typeof goalOverview>['coros']) =>
-  c ? { dato: c.date, dageGammel: c.ageDays, ...(c.stale && { besked: `Nyeste COROS-måling er ${c.ageDays} dage gammel (over ${STALE_AFTER_DAYS})` }) } : 'ingen målinger fra COROS endnu';
+  c === undefined ? undefined : c ? { dato: c.date, dageGammel: c.ageDays, ...(c.stale && { besked: `Nyeste COROS-måling er ${c.ageDays} dage gammel (over ${STALE_AFTER_DAYS})` }) } : 'ingen målinger fra COROS endnu';
 
 const MetricKeyIn = MetricKey.describe('Nøgle fra list_metrikker, fx "vo2max", "km_uge" eller "e1rm:hip-thrust"');
 
@@ -197,7 +197,7 @@ export const GOAL_TOOLS: ToolDef[] = [
     async run({ db, athlete }) {
       const [active, monitors, tests] = await Promise.all([findActivePlan(db, athlete.id), listMonitors(db, athlete.id), listMobilityTests(db, athlete.id)]);
       return {
-        metrikker: METRICS.map((m) => ({
+        metrikker: metricsForAthlete(athlete.uses_coros === 1).map((m) => ({
           nøgle: m.param ? `${m.key}:<${{ exercise: 'exerciseId', mobilityTest: 'testId', monitor: 'monitorId' }[m.param]}>` : m.key,
           navn: m.name,
           enhed: m.unit || 'testens enhed',

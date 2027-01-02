@@ -45,7 +45,8 @@ export interface ChartsData {
   recovery: { hrv: MetricSeries; restingHr: MetricSeries };
   /** Fremgang: km mod planen, de fulgte øvelser og vægten. */
   progression: ProgressionData;
-  coros: CorosAge | null;
+  /** Mangler, når atleten ikke bruger COROS. */
+  coros?: CorosAge | null;
 }
 
 const WEEKS_BACK = 12;

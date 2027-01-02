@@ -3,6 +3,7 @@ import { Scales, Sparkle } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { dayLabel, type ProgressState } from '../../shared/goals';
 import { formatMetric, SOURCE_LABEL, STALE_AFTER_DAYS, type PointSource } from '../../shared/metrics';
+import { useUsesCoros } from '../data/plan';
 import type { CorosAge, GoalProgress, PainNow } from '../../shared/progress';
 import { saveManualMeasurement, useLastWeight, usePendingGoalProposals } from '../data/goals';
 import { todayIso } from '../lib/dates';
@@ -133,6 +134,7 @@ export function WeightButton() {
 
 export function WeightSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const last = useLastWeight();
+  const usesCoros = useUsesCoros();
   const [value, setValue] = useState<number | null>(null);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -156,7 +158,7 @@ export function WeightSheet({ open, onClose }: { open: boolean; onClose: () => v
   return (
     <Sheet open={open} onClose={onClose} title="Vægt i dag">
       <p className="mb-3 text-secondary text-ink-2">
-        {dayLabel(today)}. Én vejning pr. dag; en ny i dag erstatter den forrige. Har Withings eller COROS også en vægt i dag, bruges din.
+        {dayLabel(today)}. Én vejning pr. dag; en ny i dag erstatter den forrige. Har Withings{usesCoros && ' eller COROS'} også en vægt i dag, bruges din.
       </p>
       <div className="mx-auto flex max-w-[220px] items-center gap-3">
         <Wheel className="flex-1" values={WEIGHTS} value={shown} onChange={(v) => setValue(v)} label="Vægt i kg" decimal format={(v) => (v == null ? '–' : kg1(v))} />

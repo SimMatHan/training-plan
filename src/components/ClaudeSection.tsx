@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { McpAuditEntry } from '../../shared/proposals';
-import { usePlan } from '../data/plan';
+import { usePlan, useUsesCoros } from '../data/plan';
 import { athleteApi, OfflineError } from '../lib/api';
 import { useMe } from '../lib/auth';
 import { ButtonLink, smallButton } from '../ui/Button';
@@ -25,6 +25,7 @@ const ERRORS: Record<NonNullable<McpAuditEntry['error']>, string> = {
  */
 export function ClaudeSection() {
   const me = useMe();
+  const usesCoros = useUsesCoros();
   const { slug, profile, refresh } = usePlan();
   const [audit, setAudit] = useState<McpAuditEntry[]>();
   const [error, setError] = useState<string>();
@@ -80,7 +81,7 @@ export function ClaudeSection() {
           );
         })}
       </ul>
-      {profile?.claudeCoros !== undefined && (
+      {profile?.claudeCoros !== undefined && usesCoros && (
         <>
           <Subheading>COROS</Subheading>
           <div className="mb-2 rounded-card bg-surface px-4 py-1.5">

@@ -266,8 +266,7 @@ export const TOOLS: ToolDef[] = [
             }
           : null,
         milepaeleNaeste14Dage: upcomingMilestones(goalData).map((m) => `${MILESTONE_EMOJI[m.kind]} ${dayLabel(m.date, false)}${m.end_date ? `–${dayLabel(m.end_date, false)}` : ''} ${m.title}`),
-        corosSenest: coros?.date ?? null,
-        corosDirekte: directText(direct),
+        ...(athlete.uses_coros && { corosSenest: coros?.date ?? null, corosDirekte: directText(direct) }),
         withingsDirekte: directText(withings),
         ...(coros?.stale && {
           corosBesked:
@@ -900,7 +899,7 @@ export const TOOLS: ToolDef[] = [
 ];
 
 const notOwnWatch = (athlete: Pick<Athlete, 'name'>) =>
-  `COROS på denne Claude-konto er ikke sat som ${genitive(athlete.name)} ur, så intet derfra kan gemmes her. ${athlete.name} kan ændre det i appen under Indstillinger → Claude`;
+  `COROS på denne Claude-konto er ikke sat som ${genitive(athlete.name)} ur, så intet derfra kan gemmes her`;
 
 /**
  * Værktøjerne forbindelsen viser. Flere atleter kan dele én Claude-konto, hvor COROS er den enes ur: for de andre vises

@@ -156,7 +156,8 @@ describe('mål via MCP', () => {
     await call('gem_coros_data', COROS);
     await approveGoalProposal(db, w.simon.athleteId, (await call('foreslaa_maal', PRAG)).json.id, '2026-12-21');
     const k = (await callAs('karo', 'ejer', 'hent_maal')).json;
-    expect(k).toMatchObject({ atlet: { slug: w.karo.slug }, naesteAMaal: 'intet aktivt A-mål', corosSenest: 'ingen målinger fra COROS endnu' });
+    expect(k).toMatchObject({ atlet: { slug: w.karo.slug }, naesteAMaal: 'intet aktivt A-mål' });
+    expect(k).not.toHaveProperty('corosSenest'); // hun bruger ikke COROS
     expect(k.aktive).toBeUndefined();
     expect((await callAs('karo', 'ejer', 'hent_metrik', { metricKey: 'vo2max' })).json.punkter).toBeUndefined();
     expect((await callAs('karo', 'ejer', 'hent_maalfremdrift')).json.maal).toContain('Intet aktivt A-mål');

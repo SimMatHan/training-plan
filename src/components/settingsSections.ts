@@ -31,5 +31,9 @@ export const SECTIONS = {
   app: section('app', 'App', DeviceMobile, 'Version og opdateringer.'),
 } satisfies Record<string, SettingsSection>;
 
+/** Sektionerne, brugeren ser: Brugere kun for admin, og COROS kun for en atlet, der bruger det. */
+export const visibleSections = (who: { admin: boolean; coros: boolean }): SettingsSection[] =>
+  Object.values(SECTIONS).filter((s) => (who.admin || s.id !== 'brugere') && (who.coros || s.id !== 'coros'));
+
 /** Props til <Group> for en sektion. */
 export const groupProps = (s: SettingsSection) => ({ id: s.id, title: s.title, icon: s.icon, description: s.description });

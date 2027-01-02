@@ -14,7 +14,16 @@ export interface Athlete {
   followed_exercises: string | null;
   /** 1 når COROS på den Claude-konto, atleten bruger, er atletens eget ur (migration 0020). */
   claude_coros: number;
+  /** 1 når atleten bruger COROS: på Claude-kontoen, forbundet i appen, eller med data derfra. Ellers vises COROS ingen steder. */
+  uses_coros: number;
 }
+
+/** Atletens felter fra `athletes a`. */
+const ATHLETE_COLUMNS = `a.id, a.slug, a.name, a.threshold_hr, a.followed_exercises, a.claude_coros,
+  (a.claude_coros = 1
+    OR EXISTS (SELECT 1 FROM coros_connections c WHERE c.athlete_id = a.id)
+    OR EXISTS (SELECT 1 FROM coros_activities c WHERE c.athlete_id = a.id)
+    OR EXISTS (SELECT 1 FROM metric_snapshots m WHERE m.athlete_id = a.id AND m.source = 'coros')) AS uses_coros`;
 
 export interface Access {
   userId: number;
@@ -27,11 +36,11 @@ export const AthleteSlug = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, 'Ugyldig a
 
 export async function getAthleteBySlug(db: D1Database, slug: string): Promise<Athlete | null> {
   if (!AthleteSlug.safeParse(slug).success) return null;
-  return db.prepare('SELECT id, slug, name, threshold_hr, followed_exercises, claude_coros FROM athletes WHERE slug = ?').bind(slug).first<Athlete>();
+  return db.prepare(`SELECT ${ATHLETE_COLUMNS} FROM athletes a WHERE a.slug = ?`).bind(slug).first<Athlete>();
 }
 
 export async function getAthlete(db: D1Database, athleteId: number): Promise<Athlete> {
-  const a = await db.prepare('SELECT id, slug, name, threshold_hr, followed_exercises, claude_coros FROM athletes WHERE id = ?').bind(athleteId).first<Athlete>();
+  const a = await db.prepare(`SELECT ${ATHLETE_COLUMNS} FROM athletes a WHERE a.id = ?`).bind(athleteId).first<Athlete>();
   if (!a) throw new NotFoundError('Atleten findes ikke');
   return a;
 }
@@ -66,7 +75,7 @@ export async function listAthletesForUser(db: D1Database, userId: number): Promi
 /** Brugerens egen atlet (rollen ejer), hvis der er en. */
 export async function ownAthlete(db: D1Database, userId: number): Promise<Athlete | null> {
   return db
-    .prepare("SELECT a.id, a.slug, a.name, a.threshold_hr, a.followed_exercises, a.claude_coros FROM athlete_access x JOIN athletes a ON a.id = x.athlete_id WHERE x.user_id = ? AND x.role = 'ejer' ORDER BY a.id LIMIT 1")
+    .prepare(`SELECT ${ATHLETE_COLUMNS} FROM athlete_access x JOIN athletes a ON a.id = x.athlete_id WHERE x.user_id = ? AND x.role = 'ejer' ORDER BY a.id LIMIT 1`)
     .bind(userId)
     .first<Athlete>();
 }
@@ -175,6 +184,7 @@ export async function getProfile(db: D1Database, access: Pick<Access, 'athlete' 
     mobilityTests,
     followedExercises: followedExercises(access.athlete),
     claudeCoros: access.athlete.claude_coros === 1,
+    usesCoros: access.athlete.uses_coros === 1,
   };
 }
 

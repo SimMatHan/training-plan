@@ -29,7 +29,7 @@ export function useProgressData(): ProgressData | undefined {
   const monitors = profile?.monitors ?? [];
   const tests = profile?.mobilityTests ?? [];
   const followed = profile?.followedExercises ?? [];
-  const key = JSON.stringify([active?.meta.version, monitors.map((m) => [m.id, m.active, m.thresholds]), tests.map((t) => t.id), followed]);
+  const key = JSON.stringify([active?.meta.version, monitors.map((m) => [m.id, m.active, m.thresholds]), tests.map((t) => t.id), followed, profile?.usesCoros]);
   return useLiveQuery(
     async () => {
       const [workouts, sets, painScores, measurements, snapshots, goals, milestones, overrides, notes] = await Promise.all([
@@ -59,6 +59,7 @@ export function useProgressData(): ProgressData | undefined {
         overrides: live(overrides).filter((o) => !active?.startedAt || o.updated_at >= active.startedAt),
         notes: live(notes),
         followedExercises: followed,
+        usesCoros: profile?.usesCoros,
       } satisfies ProgressData;
     },
     [today, key],
@@ -157,7 +158,7 @@ export function useTimeline(slug: string, own: boolean, from: string, to: string
   };
 }
 
-export const useCorosOverview = (slug: string) => useRemote<CorosOverview>(slug, '/coros');
+export const useCorosOverview = (slug: string | undefined) => useRemote<CorosOverview>(slug, '/coros');
 
 // ─── Claudes målforslag ─────────────────────────────────────────────────────
 

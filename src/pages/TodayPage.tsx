@@ -88,7 +88,7 @@ export function TodayPage() {
     </>
   );
   // Kroppen i dag: to kort ved siden af hinanden på tablet, under hinanden på telefon og i computerens sidespalte.
-  const body = data && (
+  const body = data && coros.uses && (
     <section aria-labelledby="kroppen" className="mb-10">
       {/* I computerens sidespalte flugter kortene med dagens pas, så der er overskriften kun til skærmlæsere. */}
       <h2 id="kroppen" className="mb-3 px-1 text-title xl:sr-only">
@@ -119,7 +119,7 @@ export function TodayPage() {
       {week ? (
         <>
           <Columns
-            asideLabel="Kroppen og resten af ugen"
+            asideLabel={coros.uses ? 'Kroppen og resten af ugen' : 'Resten af ugen'}
             main={
               <>
                 {first}

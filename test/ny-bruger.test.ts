@@ -58,8 +58,16 @@ it('fra invitation til godkendt plan og første log, med Simon som træner', asy
   // Tom: ingen plan, monitors, tests eller mål, og intet fra Simon.
   const empty = await counts(karo.athleteId);
   expect(Object.entries(empty).filter(([, n]) => n).map(([t]) => t).sort()).toEqual(['athlete_access']);
+  // Karo bruger ikke COROS, og intet i hendes forbindelse nævner det eller lysketrenden; kun instruktionen advarer mod det fra Claude-kontoen.
+  const tools = (await mcpCall(w, 'karo', claude, 'tools/list', {})).json as unknown as { result: { tools: { name: string }[] } };
+  expect(JSON.stringify(tools)).not.toMatch(/coros|lysketrend/i);
+  expect(tools.result.tools).toHaveLength(21);
+  for (const name of ['hent_status', 'hent_profil', 'hent_maal', 'hent_maalfremdrift', 'list_metrikker']) expect(JSON.stringify((await tool(claude, name)).data), name).not.toMatch(/coros/i);
   const profile = await json(call(w, karo, '/api/a/karo/profile'));
-  expect(profile).toMatchObject({ monitors: [], mobilityTests: [], claudeCoros: false });
+  expect(profile).toMatchObject({ monitors: [], mobilityTests: [], claudeCoros: false, usesCoros: false });
+  expect(await json(call(w, karo, '/api/a/karo/goals'))).not.toHaveProperty('coros');
+  expect(await json(call(w, w.simon, '/api/a/simon/profile'))).toMatchObject({ usesCoros: true });
+  expect(await json(call(w, w.simon, '/api/a/simon/goals'))).toHaveProperty('coros');
   for (const name of ['hent_status', 'hent_plan', 'list_ovelser']) {
     const r = await tool(claude, name);
     expect(r.error, name).toBe(false);

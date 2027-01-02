@@ -99,7 +99,7 @@ async function toExercise(page: Page, name: RegExp) {
 
 /** En ny bruger: ingen plan, logs, monitors, tests eller mål. */
 async function newUser(page: Page, path: string) {
-  const empty: Record<string, unknown> = { '/plan/active': null, '/plan/versions': [], '/sync/pull': { changes: {}, cursor: null }, '/profile': { ...f.profile, monitors: [], mobilityTests: [], thresholdHr: null, claudeCoros: false } };
+  const empty: Record<string, unknown> = { '/plan/active': null, '/plan/versions': [], '/sync/pull': { changes: {}, cursor: null }, '/profile': { ...f.profile, monitors: [], mobilityTests: [], thresholdHr: null, claudeCoros: false, usesCoros: false } };
   for (const [route, json] of Object.entries(empty)) await page.route(`**/api/a/simon${route}*`, (r) => r.fulfill({ json }));
   await page.goto(path);
 }

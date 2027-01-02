@@ -380,9 +380,16 @@ computer, og hav hendes iPhone ved hånden (Bluetooth slået til på begge):
 Forbindelserne har hver sit token. At forbinde, forny eller fjerne den ene ændrer ikke den anden. Slår I den forkerte til i et
 projekt, kan I se det: hvert svar starter med `"atlet"`.
 
-**COROS:** Karos forbindelse har hverken `gem_coros_data` eller `corosActivityId`, så dine målinger ikke kan havne hos hende.
-Får hun sit eget ur, forbindes det i appen under **Datakilder**. Kontakten **COROS på min Claude-konto er mit eget ur**
-(**Indstillinger → Claude**) skal forblive slået fra hos hende, så længe COROS på den fælles Claude-konto er din.
+**COROS:** Karo bruger det ikke, så det vises ingen steder hos hende: ikke i appen (Datakilder, Indstillinger, I dag, Mål) og
+ikke i hendes forbindelses værktøjer eller svar. Kun instruktionen til Claude nævner det, som en advarsel mod at bruge dit ur.
+Det gælder enhver atlet, der hverken har forbundet COROS, har data derfra eller har `claude_coros = 1` (`uses_coros` i
+`worker/services/athletes.ts`). Løbstiden på en løbsdag er hos hende det længste løb, hun logger den dag. Vil hun en dag bruge et
+COROS-ur, så slå det til med denne kommando. Hun forbinder derefter uret under **Datakilder** og slår kontakten under
+**Indstillinger → Claude** fra igen, hvis COROS på den fælles Claude-konto stadig er dit ur:
+
+```bash
+npx wrangler d1 execute traeningsnav --remote --command "UPDATE athletes SET claude_coros = 1 WHERE slug = 'karo'"
+```
 
 ### 5. Tjekliste på begge telefoner
 
@@ -397,6 +404,7 @@ Karos telefon:
 
 - [ ] Passkey er oprettet i Safari, og hun er logget ind med Face ID i appen på hjemmeskærmen.
 - [ ] **I dag** siger "Din første plan", og hun ser intet af dit under Mål, Historik, Overvågning og Datakilder.
+- [ ] COROS står ingen steder i hendes app.
 - [ ] Hun logger et løb i flytilstand. Efter nettet er slået til, står der **Synket**, og løbet er i Kalender.
 - [ ] I projektet Karo svarer `hent_status` med `"navn": "Karo"` og siger, at der ikke er en plan endnu.
 - [ ] Claude sender en plan med `foreslaa_ny_plan`. Forslaget står på **I dag** hos hende. Som træner kan du se det, men ikke
@@ -706,7 +714,7 @@ En træner kan læse og foreslå; kun ejeren kan logge, skrive noter og gemme m�
 | `hent_maal` | Mål med kriterium, prioritet, status, procesmål og milepæle; smerte først | Træner |
 | `hent_maalfremdrift` | Fremdrift pr. mål: baseline, seneste værdi (kilde og alder), tendens over 6 uger (punkter og periode), krævet takt, km-rampe for løbsmål | Træner |
 | `hent_metrik` | Én metriks tidsserie med kilde pr. punkt og uenige kilder (`conflicts`). For `taerskelpuls` også profilens tærskelpuls | Træner |
-| `list_metrikker` | Metrikregistret: gemte (COROS/Withings/manuel) og beregnede metrikker med enhed, interval og måltyper | Træner |
+| `list_metrikker` | Metrikregistret: gemte (COROS/Withings/manuel) og beregnede metrikker med enhed, interval og måltyper. Uden COROS udelades dem, kun uret måler | Træner |
 | `foreslaa_maal` | Nye eller ændrede mål og milepæle (`opret_maal`, `ret_maal`, `saet_status`, `opret_milepael`, `ret_milepael`, `slet_milepael`, højst 50 / 20 KB) → forslag. Aktiverer aldrig noget | Træner |
 | `gem_coros_data` | Målinger fra COROS (højst 500 rækker / 100 KB): kun gemte metrikker, idempotent, svarer med `nye`, `opdaterede`, `uaendrede` og `afviste` med grund. Skriver kun målinger. Findes kun, når **COROS på min Claude-konto er mit eget ur** er slået til | Ejer |
 | `skriv_note` | Note til en uge, en session i en uge, eller generel | Ejer |

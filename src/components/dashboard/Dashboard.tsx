@@ -290,7 +290,7 @@ export function LatestCard({ data, coros, thresholdHr, slug, className }: { data
       )}
       {a ? (
         <ActivityBreakdown activity={a} thresholdHr={thresholdHr} />
-      ) : (
+      ) : coros.uses && (
         <p className="text-footnote text-ink-2">
           {coros.connection?.status === 'aktiv' ? 'Ingen måling fra uret passer til denne træning.' : 'Splits, puls og zoner kræver, at COROS er forbundet.'}
         </p>
@@ -407,7 +407,7 @@ export function SourcesCard({ data, coros, withings, slug, className }: { data: 
   const gaps = coverage(data.snapshots, data.today, DAYS, DAILY_METRICS).flatMap((c) => (c.count < DAYS ? [`${METRIC_SHORT[c.metricKey]} ${DAYS - c.count}`] : []));
   return (
     <DashCard className={className} title="Datakilder" icon={PlugsConnected} href="/datakilder">
-      <ConnectionLine source={coros} today={data.today} />
+      {coros.uses && <ConnectionLine source={coros} today={data.today} />}
       {coros.connection?.lastError && status === 'aktiv' && <p className="mt-1 text-footnote text-ink-2">{coros.connection.lastError}</p>}
       {(status === 'ingen' || status === 'udløbet') && (
         <SmallButton
@@ -429,8 +429,8 @@ export function SourcesCard({ data, coros, withings, slug, className }: { data: 
         </SmallButton>
       )}
       <ErrorText className="mt-2">{error}</ErrorText>
-      {withings.connection && withings.connection.status !== 'ingen' && (
-        <div className="mt-2">
+      {(!coros.uses || (withings.connection && withings.connection.status !== 'ingen')) && (
+        <div className={coros.uses ? 'mt-2' : ''}>
           <ConnectionLine name="Withings" source={withings} today={data.today} />
         </div>
       )}
