@@ -97,6 +97,13 @@ async function toExercise(page: Page, name: RegExp) {
   return card;
 }
 
+/** En ny bruger: ingen plan, logs, monitors, tests eller mål. */
+async function newUser(page: Page, path: string) {
+  const empty: Record<string, unknown> = { '/plan/active': null, '/plan/versions': [], '/sync/pull': { changes: {}, cursor: null }, '/profile': { ...f.profile, monitors: [], mobilityTests: [], thresholdHr: null, claudeCoros: false } };
+  for (const [route, json] of Object.entries(empty)) await page.route(`**/api/a/simon${route}*`, (r) => r.fulfill({ json }));
+  await page.goto(path);
+}
+
 const scenarios: Scenario[] = [
   { name: 'dev-ui', full: true, run: (p) => p.goto('/dev/ui').then(() => undefined) },
   {
@@ -616,6 +623,21 @@ const scenarios: Scenario[] = [
   { name: '40m-desktop-fremgang', desktop: true, run: (p) => p.goto('/historik').then(() => p.getByRole('button', { name: 'Fremgang' }).click()).then(() => p.getByText('Typisk fremgang').first().waitFor()) },
   { name: '40n-desktop-uger', desktop: true, run: (p) => p.goto('/historik').then(() => p.getByRole('button', { name: 'Uger' }).click()).then(() => p.getByText('Uge 5').first().waitFor()) },
   { name: '40o-desktop-dialog', desktop: true, goals: true, run: (p) => p.goto('/maal').then(() => p.getByRole('button', { name: 'Indtast vægt' }).click()).then(() => p.getByRole('dialog').waitFor()) },
+  { name: '41a-ny-i-dag', full: true, run: (p) => newUser(p, '/').then(() => p.getByText('Din første plan').waitFor()) },
+  { name: '41b-ny-uge', run: (p) => newUser(p, '/uge').then(() => p.getByRole('button', { name: 'Log træning' }).waitFor()) },
+  { name: '41c-ny-kalender', run: (p) => newUser(p, '/kalender').then(() => p.getByText('i tal').first().waitFor()) },
+  { name: '41d-ny-historik', run: (p) => newUser(p, '/historik').then(() => p.getByRole('button', { name: 'Log træning' }).waitFor()) },
+  {
+    name: '41e-ny-log-loeb',
+    run: async (p) => {
+      await newUser(p, '/');
+      await p.getByRole('button', { name: 'Log træning' }).click();
+      await p.getByText('Løb', { exact: true }).click();
+      await p.getByRole('button', { name: 'Start Løb' }).click();
+      await p.getByLabel('Distance i km').waitFor();
+    },
+  },
+  { name: '41f-ny-desktop', desktop: true, run: (p) => newUser(p, '/').then(() => p.getByText('Din første plan').waitFor()) },
   { name: '40k-desktop-login', desktop: true, loggedOut: true, run: (p) => p.goto('/').then(() => p.getByRole('button').first().waitFor()) },
 ];
 

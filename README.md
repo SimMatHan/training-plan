@@ -22,18 +22,19 @@ foreslå). Hver bruger er ejer af sin egen atlet og kan give andre trænerrollen
 1. [Deploy første gang](#deploy-første-gang)
 2. [Fase 5: login og flere atleter (udrulning)](#fase-5-login-og-flere-atleter-udrulning)
 3. [Fase 6: mål og COROS (udrulning)](#fase-6-mål-og-coros-udrulning)
-4. [Daglig drift: push til main](#daglig-drift-push-til-main)
-5. [Migrationer](#migrationer)
-6. [Seed](#seed)
-7. [Ny planversion](#ny-planversion)
-8. [Lokal udvikling](#lokal-udvikling)
-9. [Kalenderfeed](#kalenderfeed)
-10. [Claude-connector (MCP)](#claude-connector-mcp)
-11. [Brugere, login og deling](#brugere-login-og-deling)
-12. [Accepttest på iPhone](#accepttest-på-iphone)
-13. [Fejlfinding](#fejlfinding)
-14. [Sådan virker det](#sådan-virker-det)
-15. [Mål og fremdrift](#mål-og-fremdrift)
+4. [To brugere: gør klar til Karo (udrulning)](#to-brugere-gør-klar-til-karo-udrulning)
+5. [Daglig drift: push til main](#daglig-drift-push-til-main)
+6. [Migrationer](#migrationer)
+7. [Seed](#seed)
+8. [Ny planversion](#ny-planversion)
+9. [Lokal udvikling](#lokal-udvikling)
+10. [Kalenderfeed](#kalenderfeed)
+11. [Claude-connector (MCP)](#claude-connector-mcp)
+12. [Brugere, login og deling](#brugere-login-og-deling)
+13. [Accepttest på iPhone](#accepttest-på-iphone)
+14. [Fejlfinding](#fejlfinding)
+15. [Sådan virker det](#sådan-virker-det)
+16. [Mål og fremdrift](#mål-og-fremdrift)
 
 ## Deploy første gang
 
@@ -128,13 +129,14 @@ Der er ingen kodeord. Lav et invitationslink til dig selv fra kommandolinjen:
 npm run invite -- --name Simon --admin --url https://<domæne>
 ```
 
-1. Åbn adressen i **Safari** (ikke Chrome). **Del → Føj til hjemmeskærm → Tilføj.**
-2. Åbn linket fra `npm run invite` i Safari, tryk **Opret adgang med Face ID**. Passkey'en gemmes i iCloud-nøgleringen.
+1. Åbn linket fra `npm run invite` i **Safari** (ikke Chrome), og tryk **Opret adgang med Face ID**. Passkey'en gemmes i
+   iCloud-nøgleringen.
+2. **Del → Føj til hjemmeskærm → Tilføj.**
 3. Åbn appen fra hjemmeskærmen og tryk **Log ind med Face ID**. Første gang henter den planen og alle data. Statussen
    øverst skal vise **Synket**.
 
 `npm run invite` er også nødvejen, hvis alle passkeys er mistet: med et eksisterende navn bliver det en gendannelse
-(ny passkey til samme bruger; al historik bevares).
+(ny passkey til samme bruger; al historik bevares). En anden brugers adgang kan kun gendannes sådan, ikke fra appen.
 
 Kalenderen og Claude sættes op bagefter (se [Kalenderfeed](#kalenderfeed) og [Claude-connector](#claude-connector-mcp)).
 
@@ -174,18 +176,14 @@ Migrationen indeholder selv kontroller (rækketal og at alle rækker har fået e
 npm run invite -- --name Simon --admin --url https://<domæne>
 ```
 
-Åbn linket på iPhone i Safari (eller den installerede app), registrér passkey'en, åbn appen og log ind. Tjek at al
+Åbn linket på iPhone i Safari, registrér passkey'en, åbn appen og log ind. Tjek at al
 historik, alle planversioner og lyske-trafiklyset er som før.
 
 **4. Claude for Simon:** i claude.ai fjern den gamle Træningsnav-connector og tilføj
 `https://<domæne>/mcp/simon` som **Træningsnav – Simon** (se [Claude-connector](#claude-connector-mcp)). Det gamle `/mcp`
 svarer nu 410.
 
-**5. Invitér Karo:** **Indstillinger → Brugere → Opret invitation** (navn Karo). Send linket. Hun installerer PWA'en,
-åbner linket, registrerer en passkey og vælger, om du må være træner. Hun ser en tom app, der venter på sin første plan.
-
-**6. Claude for Karo:** tilføj `https://<domæne>/mcp/karo` som **Træningsnav – Karo** i den claude.ai-konto, hvor Karos
-projekt skal ligge. Hun (eller du som træner, hvis hun har sagt ja) logger ind med passkey, når claude.ai beder om det.
+**5. og 6. Karo og hendes Claude-forbindelse:** se [To brugere](#to-brugere-gør-klar-til-karo-udrulning).
 
 **7. Oprydning, når alt er bekræftet:** flyt `migrations-pending/0007_oprydning.sql` til `migrations/` og push. Den
 fjerner de gamle kolonner (`workouts.groin_during`, `groin_checks`, `mobility_measurements.knee_to_wall_*`), som 0006 har
@@ -266,6 +264,148 @@ eller i Cloudflare: **Workers → traeningsnav → Settings → Variables and Se
 
 Migrationen `0017_foelg_oevelser.sql` (Fremgang i Mål) tilføjer kun kolonnen `athletes.followed_exercises`. Der skal ikke
 gøres andet end at merge.
+
+## To brugere: gør klar til Karo (udrulning)
+
+Karo får sin egen bruger og atleten `karo` i samme app, database og domæne. Ingen af jer kan se den andens data, medmindre
+ejeren selv giver trænerrollen under **Indstillinger → Deling**. Admin giver ikke adgang til træningsdata. Skift ikke domæne
+undervejs: passkeys er bundet til det. Gør det i denne rækkefølge, og erstat `<domæne>` med appens adresse.
+
+### 1. Backup og prøvekørsel
+
+Åbn først appen på din egen telefon, og vent på **Synket**. Hent så branchen med ændringerne i din lokale klon:
+
+```bash
+git fetch origin claude/focused-cori-4uath0 && git checkout claude/focused-cori-4uath0 && npm ci
+```
+
+```bash
+npx wrangler d1 export traeningsnav --remote --output ../traeningsnav-før-karo.sql
+```
+
+Filen er hele din træningshistorik: gem den uden for repoet, og commit den aldrig. Afprøv derefter migrationen på kopien.
+Det sker lokalt og rører ikke produktionen:
+
+```bash
+npm run db:verify-migration -- ../traeningsnav-før-karo.sql
+```
+
+Den skal skrive `Kørte: 0020_claude_coros.sql` og slutte med "Alle rækker i … tabeller og … trafiklys er uændrede". Står der
+flere migrationer, har produktionen ikke fået dem endnu; de bliver kørt med. Slutter den med et rødt ✗, så stop: deploy ikke.
+
+Notér til sidst tidspunktet for Time Travel (D1's indbyggede historik: 30 dage på Workers Paid, 7 dage på gratis):
+
+```bash
+npx wrangler d1 time-travel info traeningsnav
+```
+
+### 2. Migration og deploy
+
+Merge branchen til `main`. Workers Builds kører `0020_claude_coros.sql` og deployer derefter. Migrationen tilføjer én kolonne,
+`athletes.claude_coros`, og sætter den til 1 for en atlet, der allerede har data fra COROS (dig). Den rører ikke andre rækker.
+
+Tjek bagefter:
+
+```bash
+curl https://<domæne>/api/health
+```
+
+```bash
+npx wrangler d1 execute traeningsnav --remote --command "SELECT slug, claude_coros FROM athletes"
+```
+
+`simon` skal stå med 1. Åbn appen, tryk **Opdater** på "Ny version klar", og se, at historik og trafiklys er som før. Din
+Claude-forbindelse fortsætter uden nyt login.
+
+**Tilbagerulning.** Er det kun koden, så rul den tilbage. Den gamle kode virker med den nye kolonne, så databasen skal ikke
+med:
+
+```bash
+npx wrangler rollback
+```
+
+Revert også merget på `main`, ellers kommer koden igen ved næste push. Er data gået tabt, så gendan databasen til
+tidspunktet før deployet. **Det fjerner alt, der er gemt siden, også Karos data:**
+
+```bash
+npx wrangler d1 time-travel restore traeningsnav --timestamp=<tidspunkt, fx 2026-10-07T18:00:00Z>
+```
+
+### 3. Invitér Karo, og installér på hendes iPhone
+
+**Tjek først, om hun findes:** **Indstillinger → Brugere** viser alle brugere.
+
+- **Findes hun ikke:** skriv navnet præcis `Karo` under **Ny invitation**, lad **Admin** være slået fra, og tryk **Opret
+  invitation**. Navnet bestemmer adressen, og den ændres ikke senere: `Karo` giver `/mcp/karo`.
+- **Findes hun allerede** (`karo (ejer)`): en ny invitation fra appen ville lave en ekstra bruger. Har hun brug for en ny
+  passkey, så lav linket fra kommandolinjen. Det knyttes til den eksisterende bruger:
+
+```bash
+npm run invite -- --name Karo --url https://<domæne>
+```
+
+Linket gælder i 7 dage og virker én gang. Den, der åbner det først, bliver Karo: send det kun til hende.
+
+**Linket åbner altid i Safari, ikke i den installerede app.** iOS sender ikke links videre til en app på hjemmeskærmen, og de
+to deler ikke login eller data. Passkey'en ligger derimod i iCloud-nøgleringen og virker begge steder. Derfor denne
+rækkefølge på hendes iPhone:
+
+1. Åbn linket i **Safari**. Åbner det inde i fx Messenger eller Instagram, så vælg **Åbn i Safari**.
+2. Tryk **Opret adgang med Face ID**, og gem passkey'en. Adgangskoder i iCloud skal være slået til.
+3. Udfyld navn og evt. tærskelpuls, og svar på, om Simon må være træner. Intet er valgt på forhånd.
+4. Tryk **Del → Føj til hjemmeskærm → Tilføj**.
+5. Åbn **Træningsnav fra hjemmeskærmen**, og tryk **Log ind med Face ID**. Luk fanen i Safari, og brug kun appen herfra.
+6. I appen: **Indstillinger → Påmindelser**, hvis hun vil have dem. De virker kun i den installerede app.
+
+Appen er tom: ingen plan, smerte-monitors, tests eller mål. Hun kan logge løb og anden træning med det samme og tilføje
+monitors og tests under **Indstillinger → Overvågning**.
+
+### 4. Begge forbindelser på samme Claude-konto
+
+Din egen `/mcp/simon` bliver stående urørt. Den nye skal **Karo** godkende med sin passkey, så den får rollen ejer. Brug en
+computer, og hav hendes iPhone ved hånden (Bluetooth slået til på begge):
+
+1. Åbn et **privat vindue**, og log ind på claude.ai med jeres fælles konto. Så rører I ikke dit login i Træningsnav.
+2. **Indstillinger → Connectors → Tilføj brugerdefineret connector.** Navn: `Træningsnav – Karo`. URL:
+   `https://<domæne>/mcp/karo`. Lad Client ID og Secret være tomme.
+3. Tryk **Forbind**, og i Træningsnav **Log ind med Face ID**. Vælg at bruge en anden enhed, og lad Karo scanne QR-koden med
+   sin iPhone.
+4. Siden skal sige: "Giv Claude adgang til **Karos** træningsdata? Du er logget ind som **Karo**. Din rolle: **ejer (det er
+   dine egne data)**." Står der Simon, så tryk **Skift bruger**. Ellers tryk **Giv adgang**.
+5. Luk det private vindue. Gjorde I det i et almindeligt vindue, så log Karo ud af Træningsnav bagefter.
+6. Lav projektet **Karo**, kopiér teksten fra [`docs/claude-projekt-karo.md`](docs/claude-projekt-karo.md) ind, og slå kun
+   **Træningsnav – Karo** til dér. Slå **COROS** fra i hendes projekt: det er dit ur. I dit eget projekt er kun
+   **Træningsnav – Simon** slået til.
+
+Forbindelserne har hver sit token. At forbinde, forny eller fjerne den ene ændrer ikke den anden. Slår I den forkerte til i et
+projekt, kan I se det: hvert svar starter med `"atlet"`.
+
+**COROS:** Karos forbindelse har hverken `gem_coros_data` eller `corosActivityId`, så dine målinger ikke kan havne hos hende.
+Får hun sit eget ur, forbindes det i appen under **Datakilder**. Kontakten **COROS på min Claude-konto er mit eget ur**
+(**Indstillinger → Claude**) skal forblive slået fra hos hende, så længe COROS på den fælles Claude-konto er din.
+
+### 5. Tjekliste på begge telefoner
+
+Simons telefon:
+
+- [ ] Appen er opdateret, viser **Synket**, og historik, planversioner og trafiklys er som før.
+- [ ] **Indstillinger → Claude**: kontakten for COROS er slået til.
+- [ ] Atletvælgeren i **Uge** viser Karo, hvis hun svarede ja til træner, og ellers ikke.
+- [ ] I projektet Simon svarer `hent_status` med `"navn": "Simon"`, også efter at Karos forbindelse er tilføjet.
+
+Karos telefon:
+
+- [ ] Passkey er oprettet i Safari, og hun er logget ind med Face ID i appen på hjemmeskærmen.
+- [ ] **I dag** siger "Din første plan", og hun ser intet af dit under Mål, Historik, Overvågning og Datakilder.
+- [ ] Hun logger et løb i flytilstand. Efter nettet er slået til, står der **Synket**, og løbet er i Kalender.
+- [ ] I projektet Karo svarer `hent_status` med `"navn": "Karo"` og siger, at der ikke er en plan endnu.
+- [ ] Claude sender en plan med `foreslaa_ny_plan`. Forslaget står på **I dag** hos hende. Som træner kan du se det, men ikke
+      godkende det.
+- [ ] Hun godkender planen og logger sin første session.
+- [ ] Hun fjerner din trænerrolle under **Indstillinger → Deling**. Karo forsvinder fra din app, næste gang den får fokus.
+
+To ting kan kun afprøves her og ikke i testene: Face ID på rigtige iPhones, og at claude.ai tager imod to
+forbindelser til samme domæne på én konto. Afviser claude.ai den anden, så fjern **ikke** din egen; stop og undersøg fejlen.
 
 ## Daglig drift: push til main
 
@@ -430,7 +570,7 @@ npm run dev                           # Vite på :5173, Worker på :8787 (/api, 
 | `npm run icons` | Genererer favicon, hjemmeskærm- og manifestikoner fra `brand/icon.svg` til `brand/` og `public/` |
 | `npm run screenshots [-- <navn>]` | Screenshots af alle skærme i 390 × 844 og på computer (1440 × 900), lys og mørk, til `screenshots/` (se Design) |
 | `npm run invite -- --name <navn> [--admin] [--url …] [--local]` | Invitationslink (ny bruger, eller gendannelse ved et eksisterende navn) |
-| `npm run db:verify-migration -- <backup.sql> [--cleanup]` | Afprøver fase 5-migrationen mod en kopi af produktionen |
+| `npm run db:verify-migration -- <backup.sql> [--cleanup]` | Kører de manglende migrationer på en kopi af produktionen og sammenligner hver række og alle trafiklys (`--cleanup`: kun kopier fra før fase 5) |
 
 Lokal D1 ligger i `.wrangler/` og kan nulstilles med `rm -rf .wrangler`.
 
@@ -524,10 +664,13 @@ Det kan ikke gøres fra mobilappen, men connectoren virker der bagefter.
 2. **Navn:** `Træningsnav – Simon`. **URL:** `https://<domæne>/mcp/simon` (adresserne står i appen under
    **Indstillinger → Claude**). Lad OAuth Client ID/Secret være tomme; Claude registrerer sig selv.
 3. **Tilføj → Forbind.** Er du ikke logget ind i appen i den browser, beder siden om **Log ind med Face ID**. Derefter:
-   "Giv Claude adgang til **Simons** træningsdata? Du logger ind som Simon (dig selv)." Tryk **Giv adgang**.
+   "Giv Claude adgang til **Simons** træningsdata? Du er logget ind som Simon. Din rolle: ejer (det er dine egne data)."
+   Tryk **Giv adgang**. Er det den forkerte bruger, så tryk **Skift bruger**: det logger kun den browser ud og sender dig
+   tilbage til samme side efter login.
 
-Som træner gør du det samme med `https://<domæne>/mcp/karo` (siden siger "Du logger ind som Simon (træner)"). Det
-kræver, at Karo har givet dig trænerrollen under **Indstillinger → Deling**.
+Karos forbindelse godkender hun selv, også når den ligger på samme Claude-konto
+(se [To brugere](#4-begge-forbindelser-på-samme-claude-konto)). En træner kan også oprette en forbindelse til en atlet, men den
+kan kun læse og foreslå.
 
 **3. Slå connectoren til i projektet**
 
@@ -539,30 +682,34 @@ Projektinstruktionerne ligger i [`docs/claude-projekt-simon.md`](docs/claude-pro
 
 ### Værktøjer
 
-| Værktøj | Hvad |
-|---|---|
-| `hent_status` | Fase 6: også `naesteMaal`, `milepaeleNaeste14Dage` og `corosSenest` (med en besked, når den er over 10 dage gammel). Dato, uge X af N, fase, dagens og ugens sessioner med status, trafiklys pr. monitor de sidste 7 dage med tendens (`stigende`) og morgensnit, dage siden måling pr. mobilitetstest, ventende forslag. Uden plan: en henvisning til `foreslaa_ny_plan` |
-| `hent_profil` | Navn, tærskelpuls, monitors med trafiklysets grænser og reglen i ord, mobilitetstests (med id), aktiv planversion og periode, og hvem der har adgang med hvilken rolle |
-| `hent_plan` | Aktiv (eller angivet) planversion kompakt, med JSON Pointer-stier. `sti` giver rå JSON til patches |
-| `hent_uge` | Planlagt vs. lavet, volumen pr. øvelse, løbe-km, trafiklys, smerte, noter |
-| `hent_ovelseshistorik` | Hver gang en øvelse er logget: sæt, RPE, note, "Klar til mere vægt" |
-| `list_ovelser` | Alle `exerciseId` med navn |
-| `hent_smertetrend` | Pr. monitor: grænser, tendens og score under og morgenen efter pr. træning med trafiklys (beregnet ved hvert kald). `hent_lysketrend` er et alias i én version mere |
-| `hent_mobilitet` | Målinger pr. mobilitetstest; for tests pr. side også forskel venstre − højre |
-| `hent_lob` | Løb med distance, tid, tempo, puls, RPE, smerte, note |
-| `foreslaa_planaendring` | JSON Patch mod aktiv version → gemmes som `afventer`. Uden aktiv plan: fejl der henviser til `foreslaa_ny_plan` |
-| `foreslaa_ny_plan` | En komplet plan (første plan eller ny blok), valideret mod plan-skemaet → forslag |
-| `foreslaa_overvaagning` | Tilføj/deaktivér en monitor eller mobilitetstest, eller ændr en monitors trafiklysgrænser (`aendr_graenser`) → forslag |
-| `list_yogastillinger` | Katalog over yogastillinger (med figur i appen) og hvilke områder de gør mere mobile |
-| `foreslaa_yogarutine` | Yogarutine som session i planen: `minutter`, `omraader`, `gangePrUge` (eller `dage`), evt. egne `stillinger` → patch-forslag. Mobilitetstestene giver områder og ekstra tid på den stramme side |
-| `log_lob` | Opretter et løb med `source = 'claude'` og evt. smerte pr. monitor. Med `corosActivityId` dubleres et løb fra uret aldrig (`findesAllerede`). Kræver rollen ejer |
-| `hent_maal` | Mål med kriterium, prioritet, status, procesmål og milepæle; smerte først |
-| `hent_maalfremdrift` | Fremdrift pr. mål: baseline, seneste værdi (kilde og alder), tendens over 6 uger (punkter og periode), krævet takt, km-rampe for løbsmål |
-| `hent_metrik` | Én metriks tidsserie med kilde pr. punkt og uenige kilder (`conflicts`). For `taerskelpuls` også profilens tærskelpuls |
-| `list_metrikker` | Metrikregistret: gemte (COROS/Withings/manuel) og beregnede metrikker med enhed, interval og måltyper |
-| `foreslaa_maal` | Nye eller ændrede mål og milepæle (`opret_maal`, `ret_maal`, `saet_status`, `opret_milepael`, `ret_milepael`, `slet_milepael`, højst 50 / 20 KB) → forslag. Aktiverer aldrig noget |
-| `gem_coros_data` | Målinger fra COROS (højst 500 rækker / 100 KB): kun gemte metrikker, idempotent, svarer med `nye`, `opdaterede`, `uaendrede` og `afviste` med grund. Kun ejer; skriver kun målinger |
-| `skriv_note` | Note til en uge, en session i en uge, eller generel |
+På `/mcp/karo` findes alle værktøjer undtagen `hent_lysketrend` og `gem_coros_data`: 21 i alt. Rollen slås op ved hvert kald.
+En træner kan læse og foreslå; kun ejeren kan logge, skrive noter og gemme målinger.
+
+| Værktøj | Hvad | Mindst rolle |
+|---|---|---|
+| `hent_status` | Fase 6: også `naesteMaal`, `milepaeleNaeste14Dage` og `corosSenest` (med en besked, når den er over 10 dage gammel). Dato, uge X af N, fase, dagens og ugens sessioner med status, trafiklys pr. monitor de sidste 7 dage med tendens (`stigende`) og morgensnit, dage siden måling pr. mobilitetstest, ventende forslag. Uden plan: de seneste 28 dages træninger og en henvisning til `foreslaa_ny_plan` | Træner |
+| `hent_profil` | Navn, tærskelpuls, monitors med trafiklysets grænser og reglen i ord, mobilitetstests (med id), aktiv planversion og periode, og om en træner har adgang (uden navn) | Træner |
+| `hent_plan` | Aktiv (eller angivet) planversion kompakt, med JSON Pointer-stier. `sti` giver rå JSON til patches | Træner |
+| `hent_uge` | Planlagt vs. lavet, volumen pr. øvelse, løbe-km, trafiklys, smerte, noter | Træner |
+| `hent_ovelseshistorik` | Hver gang en øvelse er logget: sæt, RPE, note, "Klar til mere vægt" | Træner |
+| `list_ovelser` | Alle `exerciseId` med navn | Træner |
+| `hent_smertetrend` | Pr. monitor: grænser, tendens og score under og morgenen efter pr. træning med trafiklys (beregnet ved hvert kald). | Træner |
+| `hent_lysketrend` | Gammelt navn for `hent_smertetrend`. Findes kun for en atlet med en lyske-monitor | Træner |
+| `hent_mobilitet` | Målinger pr. mobilitetstest; for tests pr. side også forskel venstre − højre | Træner |
+| `hent_lob` | Løb med distance, tid, tempo, puls, RPE, smerte, note | Træner |
+| `foreslaa_planaendring` | JSON Patch mod aktiv version → gemmes som `afventer`. Uden aktiv plan: fejl der henviser til `foreslaa_ny_plan` | Træner |
+| `foreslaa_ny_plan` | En komplet plan (første plan eller ny blok), valideret mod plan-skemaet → forslag | Træner |
+| `foreslaa_overvaagning` | Tilføj/deaktivér en monitor eller mobilitetstest, eller ændr en monitors trafiklysgrænser (`aendr_graenser`) → forslag | Træner |
+| `list_yogastillinger` | Katalog over yogastillinger (med figur i appen) og hvilke områder de gør mere mobile | Træner |
+| `foreslaa_yogarutine` | Yogarutine som session i planen: `minutter`, `omraader`, `gangePrUge` (eller `dage`), evt. egne `stillinger` → patch-forslag. Mobilitetstestene giver områder og ekstra tid på den stramme side | Træner |
+| `log_lob` | Opretter et løb, også uden en plan, med `source = 'claude'` og evt. smerte pr. monitor. Med `corosActivityId` (samme kontakt som `gem_coros_data`) dubleres et løb fra uret aldrig (`findesAllerede`). | Ejer |
+| `hent_maal` | Mål med kriterium, prioritet, status, procesmål og milepæle; smerte først | Træner |
+| `hent_maalfremdrift` | Fremdrift pr. mål: baseline, seneste værdi (kilde og alder), tendens over 6 uger (punkter og periode), krævet takt, km-rampe for løbsmål | Træner |
+| `hent_metrik` | Én metriks tidsserie med kilde pr. punkt og uenige kilder (`conflicts`). For `taerskelpuls` også profilens tærskelpuls | Træner |
+| `list_metrikker` | Metrikregistret: gemte (COROS/Withings/manuel) og beregnede metrikker med enhed, interval og måltyper | Træner |
+| `foreslaa_maal` | Nye eller ændrede mål og milepæle (`opret_maal`, `ret_maal`, `saet_status`, `opret_milepael`, `ret_milepael`, `slet_milepael`, højst 50 / 20 KB) → forslag. Aktiverer aldrig noget | Træner |
+| `gem_coros_data` | Målinger fra COROS (højst 500 rækker / 100 KB): kun gemte metrikker, idempotent, svarer med `nye`, `opdaterede`, `uaendrede` og `afviste` med grund. Skriver kun målinger. Findes kun, når **COROS på min Claude-konto er mit eget ur** er slået til | Ejer |
+| `skriv_note` | Note til en uge, en session i en uge, eller generel | Ejer |
 
 Værktøjerne er tynde lag over `worker/services/` (ingen SQL i `worker/mcp/`). Svar er kompakt JSON med datoer som
 `YYYY-MM-DD` (dansk tid). Fejl er også JSON: `{"atlet": …, "fejl": "…"}`.
@@ -599,7 +746,7 @@ på sessionen de hører til, til du trykker **Luk**.
   kræver en app-session (passkey). Et token til `/mcp/karo` afvises af `/mcp/simon` (401).
 - Samtykket på `/authorize` kræver, at man er logget ind i appen med passkey og har adgang til atleten.
 - Grant'en bærer `{ userId, athleteId, athleteSlug }`. Ved hvert kald tjekkes, at stiens atlet er grant'ens, og adgangen
-  slås op i `athlete_access`: fjerner Karo Simons trænerrolle, fejler hans næste kald (403).
+  slås op i `athlete_access`: fjerner Karo Simons trænerrolle, giver hans næste kald 404.
 - Kun `https://claude.ai/api/mcp/auth_callback` og `https://claude.com/api/mcp/auth_callback` accepteres som
   `redirect_uri`, både ved registrering og på `/authorize`.
 - Alt input valideres med zod med størrelsesgrænser. Hvert kald logges i `mcp_audit` (værktøj, tidspunkt, ok/fejl,
@@ -640,8 +787,8 @@ med en grund. `foreslaa_maal` laver et forslag, der vises i appen. De samme forl
 
 - **Login:** passkey (Face ID, synkes via iCloud-nøgleringen). Ikke logget ind → "Log ind med Face ID". Intet andet.
 - **Invitationer:** `/invite/<token>`, gyldige i 7 dage og kun én gang; kun SHA-256 af tokenet gemmes. Admin opretter dem
-  under **Indstillinger → Brugere** (ny bruger, eller "gendannelse" = ny passkey til en eksisterende bruger) eller med
-  `npm run invite`. En ny bruger får sin egen atlet og en kort onboarding: navn, tærskelpuls (valgfri) og et aktivt valg
+  under **Indstillinger → Brugere** (en ny bruger, eller en ny passkey til sig selv) eller med `npm run invite`. En anden
+  brugers adgang kan kun gendannes fra kommandolinjen, så admin i appen ikke kan logge ind som en anden. En ny bruger får sin egen atlet og en kort onboarding: navn, tærskelpuls (valgfri) og et aktivt valg
   om inviteren må være træner (ikke forudvalgt).
 - **Sessioner:** cookien `__Host-tn_session` (HttpOnly, Secure, SameSite=Lax), 32 tilfældige bytes, gemt hashet i D1.
   90 dages udløb, forlænges ved brug (højst én skrivning pr. døgn). Mutationer på `/api` kræver, at `Origin` er appens
@@ -655,7 +802,9 @@ med en grund. `foreslaa_maal` laver et forslag, der vises i appen. De samme forl
 - **Atletvælger:** har du adgang til flere atleter, står en vælger øverst i **Uge** og **Historik**. Trænervisningen
   hentes fra serveren (kræver net), er skrivebeskyttet og tydeligt markeret med atletens navn. **I dag** viser altid kun
   din egen atlet.
-- **Log ud** (**Indstillinger → Konto**) sletter sessionen og den lokale database på enheden. Udløber sessionen blot,
+- **Log ud** (**Indstillinger → Konto**) sender først det, der venter, og viser antallet, hvis noget ikke kan sendes. Derefter
+  slettes sessionen, den lokale database, valgene på enheden og påmindelserne. Logger en anden ind på samme enhed, ser de intet
+  fra den forrige. Udløber sessionen blot,
   bliver den lokale database og udbakken liggende og sendes efter næste login.
 
 ## Accepttest på iPhone
@@ -690,7 +839,7 @@ Fase 3 (Claude-connector):
 Fase 5 (login og flere atleter):
 
 - [ ] Log ind med Face ID i den installerede app. Al historik, alle planversioner og lyske-trafiklyset er uændret.
-- [ ] Registrering via invitation og login er testet i den installerede PWA på iPhone (ikke kun i Safari).
+- [ ] Registrering via invitationen i Safari og login i den installerede PWA er testet på iPhone.
 - [ ] Karo logger ind på sin egen telefon og ser en tom app, der venter på hendes første plan.
 - [ ] I Karos claude.ai-projekt laver Claude et program (`foreslaa_ny_plan`); det står som forslag i hendes app, hun
       godkender det og logger sin første session.
@@ -706,6 +855,8 @@ Fase 5 (login og flere atleter):
 | Build fejler på `0006_atleter.sql` med "CHECK constraint failed: ok = 1" | En af migrationens kontroller fandt en afvigelse; intet er ændret. Kør `npm run db:verify-migration` på en frisk backup for detaljer. |
 | Build fejler med "Couldn't find a D1 DB" | `database_id` i `wrangler.jsonc` er ikke sat eller pushet (trin 2). |
 | Passkey-registrering eller login fejler med en origin/rpID-fejl | Appen åbnes på et andet domæne end `APP_ORIGIN`, eller domænet er skiftet. Brug det faste domæne, eller lav en ny invitation (gendannelse). |
+| Karo skal logge ind igen i den installerede app | Det er forventet: Safari og appen på hjemmeskærmen deler ikke login. Samme passkey virker begge steder. |
+| Samtykkesiden viser den forkerte bruger, eller "Ingen adgang" | Browseren er logget ind som den anden. Tryk **Skift bruger**. |
 | "Passkey kendes ikke" ved login | Passkey'en er slettet eller fra et andet domæne. Lav et invitationslink (`npm run invite -- --name <navn>`). |
 | "For mange forsøg" ved login/invitation | Højst 10 forsøg pr. IP pr. 15 minutter. Vent lidt. |
 | "Forkert oprindelse" (403) | Kaldet kom ikke fra appens domæne. Tjek `APP_ORIGIN` (lokalt: `.dev.vars`). |
@@ -800,9 +951,11 @@ og det vigtigste tal (sidste gangs tal) står stort i gradient.
   atletens slug. Der er ingen gem-knap, og intet tabes, hvis appen lukkes.
 - Sync kører efter hver ændring, når nettet kommer tilbage, når appen får fokus og hvert minut:
   `POST /api/a/<atlet>/sync/push` sender hele poster med last-write-wins på `updated_at` (kun ejeren; posterne gemmes på
-  rutens atlet, og en post med samme uuid hos en anden atlet overskrives aldrig).
+  rutens atlet, og en post med samme uuid hos en anden atlet overskrives aldrig: den meldes i `rejected`, bliver i
+  udbakken og vises som en sync-fejl).
   `GET /api/a/<atlet>/sync/pull?since=<cursor>` henter alt ændret siden, inklusive sletninger som tombstones.
-- Sæt, øvelsesnoter og mobilitetstjek har deterministiske uuid'er (træning + øvelse + side + sæt; mobilitetsrunder: dato + runde + punkt),
+- Sæt, øvelsesnoter og mobilitetstjek har deterministiske uuid'er (træning + øvelse + side + sæt; mobilitetsrunder: atlet + dato + runde + punkt;
+  flytninger: atlet + uge + session),
   så hurtige ændringer aldrig giver dubletter.
 - En ny installation henter alt fra D1 ved første sync.
 - Pausetimeren gemmer kun sluttidspunktet, så den er korrekt efter slukket skærm og genstart.
@@ -935,7 +1088,7 @@ atlet) giver **404**, for lav rolle (træner der vil ændre noget) **403**. Muta
 | GET/PATCH/DELETE | `/api/me/passkeys[/:id]` | Passkeys (den sidste kan ikke slettes) |
 | POST | `/api/me/passkeys/options`, `…/verify` | Tilføj passkey |
 | GET | `/api/admin/users` | Brugere og åbne invitationer (admin) |
-| POST | `/api/admin/invites` | `{ name, isAdmin, userId? }` → invitationslink (admin) |
+| POST | `/api/admin/invites` | `{ name, isAdmin, userId? }` → invitationslink (admin). `userId` må kun være ens eget (ellers 403) |
 | GET/PATCH | `/api/a/:slug/profile` | Navn, tærskelpuls, fulgte øvelser, monitors, mobilitetstests, rolle |
 | POST/PATCH | `/api/a/:slug/monitors[/:id]`, `/api/a/:slug/mobility-tests[/:id]` | Overvågning (ejer) |
 | GET/POST/DELETE | `/api/a/:slug/sharing[/:userId]` | Hvem har adgang; giv/fjern trænerrollen (ejer) |
@@ -944,7 +1097,7 @@ atlet) giver **404**, for lav rolle (træner der vil ændre noget) **403**. Muta
 | POST | `/api/a/:slug/plan/versions` | `{ baseVersion, note?, plan }`: planen redigeret i appen bliver en ny aktiv version (ejer; 409 hvis en anden version er aktiv) |
 | POST | `/api/a/:slug/plan/versions/:version/activate` | Skift eller rul tilbage til en version (ejer) |
 | GET | `/api/a/:slug/plan/weeks/:weekNo` | Ugens sessioner med konkret dosering |
-| POST | `/api/a/:slug/sync/push` | Gem poster fra klienten (ejer) |
+| POST | `/api/a/:slug/sync/push` | Gem poster fra klienten (ejer) → `{ received, rejected }` |
 | GET | `/api/a/:slug/sync/pull?since=` | Hent poster ændret siden cursor |
 | GET | `/api/a/:slug/trends/pain?from=YYYY-MM-DD` | Trafiklys pr. monitor og træning |
 | GET | `/api/a/:slug/trends/mobility` | Målinger pr. mobilitetstest |
@@ -1020,10 +1173,11 @@ worker/     Hono-API; forretningslogik i worker/services/; MCP-værktøjer i wor
 shared/     zod-skemaer, plan-resolver og ren logik (historik, trafiklys, progression), brugt begge steder
 migrations/ D1-migrationer (køres automatisk); migrations-pending/ venter på bekræftelse
 plan/       traeningsplan.xlsx, seed- og versionsscripts, genereret plan
-scripts/    invite (invitationslink fra CLI), verify-migration (fase 5 mod en kopi af produktionen), icons og screenshots
+scripts/    invite (invitationslink fra CLI), verify-migration (migrationer mod en kopi af produktionen), icons og screenshots
 brand/      logo og appikoner (kilde: icon.svg)
 test/       vitest; test/d1.ts er en D1-adapter over node:sqlite, test/world.ts to atleter med sessioner,
-            test/authenticator.ts en passkey i software
+            test/authenticator.ts en passkey i software. test/to-atleter.test.ts prøver alle API-ruter og MCP-værktøjer
+            som ejer, træner og fremmed: en ny rute eller et nyt værktøj skal have en række i dens tabel
 ```
 
 ## Mål og fremdrift
