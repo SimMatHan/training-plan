@@ -454,7 +454,7 @@ const scenarios: Scenario[] = [
     },
   },
   { name: '8-historik-oevelse', run: (p) => p.goto('/historik/oevelse/enbens-rdl').then(() => p.getByText('Bedste resultat').waitFor()) },
-  { name: '8b-historik-oevelse-valgt', run: (p) => p.goto('/historik/oevelse/enbens-rdl').then(() => p.getByRole('button', { name: /5\. oktober/ }).click()).then(() => p.evaluate(() => scrollTo(0, 0))) },
+  { name: '8b-historik-oevelse-valgt', run: (p) => p.goto('/historik/oevelse/enbens-rdl').then(() => p.getByRole('button', { name: /5\. oktober/ }).click()).then(() => p.evaluate('scrollTo(0, 0)')) },
   { name: '8-historik-oevelse-hele', full: true, run: (p) => p.goto('/historik/oevelse/enbens-rdl').then(() => p.getByText('Bedste resultat').waitFor()) },
   { name: '9-uge', run: (p) => p.goto('/uge').then(() => p.getByText('Styrke A').first().waitFor()) },
   { name: '9-uge-hele', full: true, run: (p) => p.goto('/uge').then(() => p.getByText('Styrke A').first().waitFor()) },
