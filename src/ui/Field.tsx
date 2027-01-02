@@ -18,8 +18,9 @@ export function TextField({ label, hint, className = '', ...rest }: InputHTMLAtt
   );
 }
 
-export function TextArea({ label, className = '', ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: ReactNode }) {
+export function TextArea({ label, slim = false, className = '', ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; slim?: boolean }) {
   const id = useId();
+  if (slim) return <textarea aria-label={label} rows={1} className={`${fieldClass} block field-sizing-content resize-none py-[11px] ${className}`} {...rest} placeholder={rest.placeholder ?? label} />;
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-footnote text-ink-2">

@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, ChartLineUp, Copy, DotsThreeVertical, Minus, NotePencil, Plus, Swap, Timer, Trash } from '@phosphor-icons/react';
-import { useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ChartLineUp, Copy, DotsThree, Minus, Plus, Swap, Trash } from '@phosphor-icons/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { exerciseChoices } from '../../shared/choices';
 import type { Exercise, Plan } from '../../shared/plan.schema';
@@ -14,8 +14,8 @@ import { extraSetRows, nextSetNo, sidesOf } from '../logic/extras';
 import { ghostFor, previousSet } from '../logic/lastTime';
 import { formatDecimal } from '../logic/numbers';
 import { restAfter } from '../logic/rest';
-import { bestScore, setScore } from '../logic/wheel';
-import { GradientPill } from '../ui/HeroNumber';
+import { bestScore, bestSet, setScore } from '../logic/wheel';
+import { smallButton } from '../ui/Button';
 import { NoteField } from './NoteField';
 import { ExerciseIllustration } from './ExerciseIllustration';
 import { RpePicker } from './RpePicker';
@@ -31,30 +31,30 @@ import { fieldsOf, gridOf, SetRow } from './SetRow';
 /** "1:30", "45 s". */
 const restText = (sec: number) => (sec >= 60 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : `${sec} s`);
 
-const COLUMN: Record<ReturnType<typeof fieldsOf>[number], string> = { weight_kg: 'kg', reps: 'reps', seconds: 'sek' };
+const COLUMN: Record<ReturnType<typeof fieldsOf>[number], string> = { weight_kg: 'Kg', reps: 'Reps', seconds: 'Sek' };
 
-/** Lille pille under øvelsens navn: pause, note, RPE. */
-function Chip({ icon, children, onClick, pressed }: { icon: ReactNode; children: ReactNode; onClick?: () => void; pressed?: boolean }) {
-  const look = 'inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-secondary font-medium whitespace-nowrap';
-  if (!onClick)
-    return (
-      <span className={`${look} bg-fill text-ink-2`}>
-        {icon}
-        {children}
-      </span>
-    );
+/** Øvelsens navn uden det, der står i parentes; parentesen står under tabellen. */
+export const splitLabel = (label: string) => ({ name: label.replace(/\s*\(.*?\)/g, '').trim() || label, aside: [...label.matchAll(/\((.*?)\)/g)].map((m) => m[1]).join(', ') });
+
+/** Lille pille under sættene: note, RPE. */
+function Chip({ children, onClick, pressed }: { children: ReactNode; onClick: () => void; pressed: boolean }) {
   return (
-    <button type="button" onClick={onClick} aria-expanded={pressed} className={`${look} transition-colors duration-150 ${pressed ? 'bg-ink text-surface' : 'bg-fill text-ink'}`}>
-      {icon}
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={pressed}
+      className={`num h-11 rounded-full px-3 text-secondary font-semibold whitespace-nowrap transition-[background-color,transform] duration-100 ease-ios active:scale-[.97] ${pressed ? 'bg-ink text-surface' : 'bg-fill text-ink'}`}
+    >
       {children}
     </button>
   );
 }
 
+const stepButton = 'grid size-11 place-items-center rounded-full text-ink transition-transform duration-100 ease-ios active:scale-[.97] disabled:opacity-30';
+
 /**
- * Én øvelse i logningen, som hos Hevy: figur og navn, pause/note/RPE som piller, og sættene som
- * en tabel (sæt · sidst · kg · reps · ✓) med "Fjern sæt" og "Tilføj sæt" under. Resten (samme som
- * sidst, alternativ, pr. side, flyt op/ned, fjern) ligger i ⋯-menuen. Slår et sæt rekorden, vises "Ny rekord".
+ * Én øvelse i logningen: navnet og målet, sættene som en tabel (sæt · sidst · kg · reps · ✓), og under den antal sæt, note, RPE
+ * og ⋯-menuen med resten (samme som sidst, alternativ, pr. side, flyt op/ned, fjern). Nederst figuren med udførelsen.
  */
 export function ExerciseBlock({
   plan,
@@ -63,6 +63,10 @@ export function ExerciseBlock({
   sets,
   notes,
   supersetFirst,
+  no,
+  count,
+  active,
+  onRecord,
   onRemove,
   removed,
   onRemovedChange,
@@ -76,6 +80,13 @@ export function ExerciseBlock({
   sets: SetLog[];
   notes: ExerciseNote[];
   supersetFirst: boolean;
+  /** Øvelsens nummer i træningen, og hvor mange der er. */
+  no: number;
+  count: number;
+  /** Det er den øvelse, man er nået til: dens næste sæt fremhæves. */
+  active: boolean;
+  /** Et sæt slog lige rekorden. */
+  onRecord?: () => void;
   /** En øvelse ud over planen: fjerner den fra træningen. */
   onRemove?: () => void;
   /** Planlagte sæt fjernet i dag, pr. øvelse. */
@@ -135,12 +146,24 @@ export function ExerciseBlock({
   // Ny rekord: et færdigt sæt i dag slår alle tidligere sæt (vægt × reps, ellers reps/sekunder).
   const doneToday = mine.filter((s) => s.done);
   const before = bestScore((history ?? []).filter((e) => e.workoutUuid !== workoutUuid && (!variant || e.variant === variant)).flatMap((e) => e.sets), exercise.kind);
-  const record = before != null && before > 0 && doneToday.some((s) => setScore(s, exercise.kind) > before);
+  const best = before != null && before > 0 ? bestSet(doneToday, exercise.kind) : undefined;
+  const record = best && setScore(best, exercise.kind) > before! ? best : undefined;
+  // Kun når rekorden bliver sat, ikke når siden åbnes med den.
+  const wasRecord = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (history === undefined) return;
+    if (wasRecord.current === false && record) onRecord?.();
+    wasRecord.current = !!record;
+  }, [history === undefined, !!record]);
 
   const meta = [formatDose(exercise, dose), formatIntensity(dose)].filter(Boolean).join(' · ');
   const intensity = dose.intensity?.kind === 'rpe' ? formatRange(dose.intensity) : undefined;
   const canCopy = !!last && plannedRows.some((r) => !logFor(r.side, r.setNo)?.done && ghostFor(last, r.side, r.setNo));
   const fields = fieldsOf(exercise.kind);
+  const nextRound = active ? rounds.find((r) => !r.optional && !roundLog(r)?.done) : undefined;
+  const { name, aside } = splitLabel(label);
+  const historyHref = `/historik/oevelse/${encodeURIComponent(exercise.id)}`;
+  const cue = !useAlt && resolved.planned.cue;
 
   /**
    * Et sæt mere: er et af planens sæt fjernet i dag, kommer det første af dem tilbage; ellers et
@@ -182,84 +205,108 @@ export function ExerciseBlock({
   };
 
   return (
-    <article aria-label={label} className="overflow-hidden rounded-card bg-surface">
-      <div className="px-3 pt-3">
-        <div className="flex items-center gap-3">
-          <ExerciseIllustration
-            id={exercise.id}
-            name={label}
-            size="sm"
-            details={
-              <div className="flex flex-col gap-1 px-1">
-                <p className="num text-body">{[meta, `pause ${dose.restSec} s`].filter(Boolean).join(' · ')}</p>
-                {(dose.tempo || dose.note) && <p className="text-secondary">{[dose.tempo, dose.note].filter(Boolean).join(' · ')}</p>}
-                {resolved.planned.cue && !useAlt && <p className="text-secondary text-ink-2">{resolved.planned.cue}</p>}
-              </div>
-            }
-          />
-          <div className="min-w-0 flex-1">
-            <h2 className="text-headline">
-              <Link href={`/historik/oevelse/${encodeURIComponent(exercise.id)}`} className="text-brand-ink underline-offset-4 hover:underline">
-                {label}
-              </Link>
-            </h2>
-            <p className="num text-footnote text-ink-2">{meta}</p>
-          </div>
-          <button type="button" onClick={() => setMenu(true)} aria-label={`Mere for ${label}`} className="-mr-1 grid size-11 shrink-0 place-items-center rounded-full text-ink">
-            <DotsThreeVertical size={24} weight="bold" aria-hidden="true" />
-          </button>
+    <article aria-label={label} className="flex flex-col gap-3.5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-card-title break-words max-[389px]:text-[24px] max-[389px]:leading-[30px]">{name}</h2>
+          <p className="num mt-0.5 text-secondary text-ink-2">
+            Øvelse {no} af {count} · {meta}
+          </p>
         </div>
+        <Link href={historyHref} aria-label={`Historik for ${label}`} className={smallButton('secondary', 'shrink-0')}>
+          Historik
+        </Link>
+      </div>
 
-        {choices.length > 0 && (
-          <div className="mt-3">
-            <Segmented
-              label={`Hvilken ${label.toLowerCase()} i dag`}
-              options={choices.map((c) => ({ value: c, label: c }))}
-              value={variant ?? ''}
-              onChange={(v) => void upsertExerciseNote(workoutUuid, exercise.id, { variant: v })}
-            />
-            {!variant && last?.variant && <p className="mt-1 px-1 text-footnote text-ink-2">Sidst: {last.variant}</p>}
+      {choices.length > 0 && (
+        <div>
+          <Segmented
+            label={`Hvilken ${label.toLowerCase()} i dag`}
+            options={choices.map((c) => ({ value: c, label: c }))}
+            value={variant ?? ''}
+            onChange={(v) => void upsertExerciseNote(workoutUuid, exercise.id, { variant: v })}
+          />
+          {!variant && last?.variant && <p className="mt-1 px-1 text-footnote text-ink-2">Sidst: {last.variant}</p>}
+        </div>
+      )}
+      {ready && (
+        <p className="-my-1 flex items-center gap-1.5 text-secondary font-semibold">
+          <ArrowUp size={16} weight="bold" className="text-status-green" aria-hidden="true" /> Klar til mere vægt
+        </p>
+      )}
+
+      <div className="overflow-hidden rounded-card bg-surface">
+        <div aria-hidden="true" className={`grid ${gridOf(exercise.kind)} gap-x-2 px-3 pt-2.5 pb-1 text-footnote text-ink-2`}>
+          <span className="text-center">Sæt</span>
+          <span>Sidst</span>
+          {fields.map((f) => (
+            <span key={f} className="text-center">
+              {COLUMN[f]}
+            </span>
+          ))}
+          {exercise.kind === 'time' && <span className="text-center">Ur</span>}
+        </div>
+        <ul aria-label={`Sæt, ${label}`}>
+          {rounds.map((round) => {
+            const row = round.rows.length > 1 ? { ...round.rows[0], side: null } : round.rows[0];
+            const write = (patch: Parameters<typeof upsertSet>[1]) => {
+              for (const r of round.rows) void upsertSet(key(r.side, r.setNo), patch);
+            };
+            return (
+              <SetRow
+                key={`${exercise.id}-${perSide ? 'side' : 'runde'}-${row.side}-${row.setNo}`}
+                row={{ ...row, optional: round.optional }}
+                kind={exercise.kind}
+                log={roundLog(round)}
+                ghost={ghostFor(last, round.rows[0].side, round.setNo)}
+                previous={previousSet(last, round.rows.map((r) => r.side), round.setNo, exercise.kind)}
+                next={round === nextRound}
+                record={!!record && record.set_no === round.setNo && round.rows.some((r) => r.side === record.side)}
+                onPatch={write}
+                onDone={(done, values) => {
+                  write({ ...values, done });
+                  if (!done) return;
+                  // Pr. side: ingen pause mellem siderne i samme sæt. Runder: pause efter hver runde.
+                  const rest = perSide || !exercise.perSide ? restAfter(rows, rows.indexOf(round.rows[0]), dose, { supersetFirst }) : supersetFirst ? 0 : dose.restSec;
+                  if (rest > 0) startTimer(rest, label, workoutUuid);
+                }}
+              />
+            );
+          })}
+        </ul>
+
+        <div className="flex flex-wrap items-center gap-1.5 px-3 pt-1.5 pb-3">
+          <div role="group" aria-label={`Antal sæt, ${label}`} className="flex items-center rounded-full bg-fill">
+            <button type="button" disabled={!canRemoveSet} onClick={() => void removeSet()} aria-label={`Fjern sæt${lastRow ? ` ${lastRow.setNo}` : ''}, ${label}`} className={stepButton}>
+              <Minus size={16} weight="bold" aria-hidden="true" />
+            </button>
+            <span aria-hidden="true" className="text-secondary font-semibold">
+              Sæt
+            </span>
+            <button type="button" onClick={() => void addSet()} aria-label="Tilføj sæt" className={stepButton}>
+              <Plus size={16} weight="bold" aria-hidden="true" />
+            </button>
           </div>
-        )}
-
-        {(record || ready || (resolved.planned.cue && !useAlt) || dose.tempo || dose.note || last?.note) && (
-          <div className="mt-2 flex flex-col gap-1">
-            {(record || ready) && (
-              <p className="flex flex-wrap items-center gap-2">
-                {record && <GradientPill>Ny rekord</GradientPill>}
-                {ready && (
-                  <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-fill px-3 text-footnote font-semibold">
-                    <ArrowUp size={14} weight="bold" className="text-status-green" aria-hidden="true" /> Klar til mere vægt
-                  </span>
-                )}
-              </p>
-            )}
-            {(dose.tempo || dose.note) && <p className="text-footnote">{[dose.tempo, dose.note].filter(Boolean).join(' · ')}</p>}
-            {!useAlt && resolved.planned.cue && <p className="text-footnote text-ink-2">{resolved.planned.cue}</p>}
-            {last?.note && <p className="text-footnote text-ink-2">Sidst: “{last.note}”</p>}
-          </div>
-        )}
-
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Chip icon={<Timer size={18} aria-hidden="true" />}>Pause {restText(dose.restSec)}</Chip>
-          <Chip icon={<NotePencil size={18} aria-hidden="true" />} pressed={open === 'note'} onClick={() => setOpen((o) => (o === 'note' ? null : 'note'))}>
+          <Chip pressed={open === 'note'} onClick={() => setOpen((o) => (o === 'note' ? null : 'note'))}>
             {note?.note ? 'Note ✓' : 'Note'}
           </Chip>
-          <Chip pressed={open === 'rpe'} onClick={() => setOpen((o) => (o === 'rpe' ? null : 'rpe'))} icon={null}>
-            <span className="num">RPE{note?.rpe != null ? ` ${formatDecimal(note.rpe)}` : intensity ? ` · mål ${intensity}` : ''}</span>
+          <Chip pressed={open === 'rpe'} onClick={() => setOpen((o) => (o === 'rpe' ? null : 'rpe'))}>
+            RPE{note?.rpe != null && ` ${formatDecimal(note.rpe)}`}
           </Chip>
+          <button type="button" onClick={() => setMenu(true)} aria-label={`Mere for ${label}`} className={`${stepButton} ml-auto bg-fill`}>
+            <DotsThree size={24} weight="bold" aria-hidden="true" />
+          </button>
         </div>
         {open === 'note' && (
-          <div className="mt-3">
+          <div className="px-3 pb-3">
             <NoteField label="Note til øvelsen" value={note?.note ?? null} onSave={(v) => void upsertExerciseNote(workoutUuid, exercise.id, { note: v })} />
           </div>
         )}
-        {open !== 'note' && note?.note && <p className="mt-2 text-footnote text-ink-2">“{note.note}”</p>}
         {open === 'rpe' && (
-          <div className="mt-3">
+          <div className="px-3 pb-3">
             <RpePicker
-              label="RPE for øvelsen"
-              target={intensity}
+              label="Hvor hård var øvelsen?"
+              target={intensity && `Målet er RPE ${intensity}`}
               value={note?.rpe ?? null}
               onChange={(rpe) => {
                 void upsertExerciseNote(workoutUuid, exercise.id, { rpe });
@@ -270,62 +317,26 @@ export function ExerciseBlock({
         )}
       </div>
 
-      <div aria-hidden="true" className={`mt-3 grid ${gridOf(exercise.kind)} gap-x-2 px-3 pb-1 text-caption font-semibold tracking-wide text-ink-2 uppercase`}>
-        <span className="text-center">Sæt</span>
-        <span>Sidst</span>
-        {fields.map((f) => (
-          <span key={f} className="text-center">
-            {COLUMN[f]}
-          </span>
-        ))}
-        {exercise.kind === 'time' && <span className="text-center">Ur</span>}
-        <span className="text-center">✓</span>
-      </div>
-      <ul aria-label={`Sæt, ${label}`}>
-        {rounds.map((round) => {
-          const row = round.rows.length > 1 ? { ...round.rows[0], side: null } : round.rows[0];
-          const write = (patch: Parameters<typeof upsertSet>[1]) => {
-            for (const r of round.rows) void upsertSet(key(r.side, r.setNo), patch);
-          };
-          return (
-            <SetRow
-              key={`${exercise.id}-${perSide ? 'side' : 'runde'}-${row.side}-${row.setNo}`}
-              row={{ ...row, optional: round.optional }}
-              kind={exercise.kind}
-              log={roundLog(round)}
-              ghost={ghostFor(last, round.rows[0].side, round.setNo)}
-              previous={previousSet(last, round.rows.map((r) => r.side), round.setNo, exercise.kind)}
-              onPatch={write}
-              onDone={(done, values) => {
-                write({ ...values, done });
-                if (!done) return;
-                // Pr. side: ingen pause mellem siderne i samme sæt. Runder: pause efter hver runde.
-                const rest = perSide || !exercise.perSide ? restAfter(rows, rows.indexOf(round.rows[0]), dose, { supersetFirst }) : supersetFirst ? 0 : dose.restSec;
-                if (rest > 0) startTimer(rest, label, workoutUuid);
-              }}
-            />
-          );
-        })}
-      </ul>
-
-      <div className="flex gap-2 p-3">
-        {canRemoveSet && (
-          <button
-            type="button"
-            onClick={() => void removeSet()}
-            aria-label={`Fjern sæt ${lastRow!.setNo}, ${label}`}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-fill text-body font-semibold text-ink transition-transform duration-150 ease-ios active:scale-[.98]"
-          >
-            <Minus size={18} weight="bold" aria-hidden="true" /> Fjern sæt
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => void addSet()}
-          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-fill text-body font-semibold text-ink transition-transform duration-150 ease-ios active:scale-[.98]"
-        >
-          <Plus size={18} weight="bold" aria-hidden="true" /> Tilføj sæt
-        </button>
+      <div className="flex items-start gap-3">
+        <ExerciseIllustration
+          id={exercise.id}
+          name={label}
+          size="stage"
+          details={
+            <div className="flex flex-col gap-1 px-1">
+              <p className="num text-body">{[meta, `pause ${dose.restSec} s`].filter(Boolean).join(' · ')}</p>
+              {(dose.tempo || dose.note) && <p className="text-secondary">{[dose.tempo, dose.note].filter(Boolean).join(' · ')}</p>}
+              {cue && <p className="text-secondary text-ink-2">{cue}</p>}
+            </div>
+          }
+        />
+        <div className="min-w-0 flex-1 text-secondary">
+          <p className="num text-footnote text-ink-2">{[`Pause ${restText(dose.restSec)}`, aside].filter(Boolean).join(' · ')}</p>
+          {(dose.tempo || dose.note) && <p>{[dose.tempo, dose.note].filter(Boolean).join(' · ')}</p>}
+          {cue && <p>{cue}</p>}
+          {last?.note && <p className="text-ink-2">Sidst: “{last.note}”</p>}
+          {open !== 'note' && note?.note && <p>Note: “{note.note}”</p>}
+        </div>
       </div>
 
       <Sheet open={menu} onClose={() => setMenu(false)} title={label}>
@@ -348,7 +359,7 @@ export function ExerciseBlock({
               </span>
             </InsetRow>
           )}
-          <InsetRow href={`/historik/oevelse/${encodeURIComponent(exercise.id)}`} chevron={false}>
+          <InsetRow href={historyHref} chevron={false}>
             <ChartLineUp size={22} className="shrink-0 text-ink-2" aria-hidden="true" />
             <span className="flex-1 text-row">Se historik</span>
           </InsetRow>

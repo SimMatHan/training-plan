@@ -111,12 +111,41 @@ async function toFirstExercise(page: Page) {
   await page.getByText('50 kg × 8').first().waitFor();
 }
 
+/** Logningen med mobiliteten lavet før: første øvelse står lige under scenen, som i designet. */
+async function readyToLift(page: Page) {
+  await startSession(page);
+  await page.getByRole('checkbox').first().waitFor({ state: 'attached' });
+  for (const box of await page.getByRole('checkbox').all()) await box.check({ force: true });
+  await page.waitForTimeout(300);
+  await page.reload();
+  await page.getByText('50 kg × 8').first().waitFor();
+}
+
+/** Trykker ✓ på alle sæt, der mangler, og springer pauserne over. */
+async function finishAllSets(page: Page) {
+  const skip = page.getByRole('button', { name: 'Spring over' });
+  for (;;) {
+    const open = page.locator('button[aria-label$="færdigt"][aria-pressed="false"]');
+    if ((await open.count()) === 0) break;
+    await open.first().click();
+    if (await skip.isVisible()) await skip.click();
+  }
+}
+
+/** iPhones tastatur: den synlige viewport bliver 336 px lavere, mens et felt har fokus. */
+const fakeKeyboard = `{
+  const vv = window.visualViewport;
+  const open = () => document.activeElement?.matches('input[type=text], textarea');
+  Object.defineProperty(vv, 'height', { get: () => window.innerHeight - (open() ? 336 : 0) });
+  for (const e of ['focusin', 'focusout']) document.addEventListener(e, () => setTimeout(() => vv.dispatchEvent(new Event('resize'))));
+}`;
+
 /** En øvelse på logningssiden (kortet), scrollet op under topbjælken. */
 async function toExercise(page: Page, name: RegExp) {
   await toFirstExercise(page);
   const card = page.getByRole('article', { name });
   await card.evaluate((e) => e.scrollIntoView({ block: 'start' }));
-  await page.evaluate('window.scrollBy(0, -96)');
+  await page.evaluate('window.scrollBy(0, -128)');
   return card;
 }
 
@@ -146,6 +175,41 @@ const scenarios: Scenario[] = [
       await p.getByRole('timer').waitFor();
     },
   },
+  { name: '2b-logning-klar', run: readyToLift },
+  {
+    // Som designet: første sæt er lavet, og pausen kører.
+    name: '3b-logning-pause-klar',
+    run: async (p) => {
+      await readyToLift(p);
+      await p.getByRole('button', { name: 'Sæt 1 færdigt' }).first().click();
+      await p.clock.setFixedTime(new Date(Date.parse(f.NOW) + 20_000));
+      await p.getByText('1:10').waitFor();
+    },
+  },
+  {
+    // Pausen dækker aldrig næste sæt, heller ikke som den store ring.
+    name: '3c-logning-pause-stor',
+    run: async (p) => {
+      await readyToLift(p);
+      await p.getByRole('button', { name: 'Sæt 1 færdigt' }).first().click();
+      await p.getByRole('button', { name: /^Vis pausen stort/ }).click();
+      // Kaster, hvis næste sæt ikke er rullet fri af pausen.
+      await p.waitForFunction(`document.querySelector('[data-next-set]').getBoundingClientRect().bottom <= document.querySelector('[role=timer]').getBoundingClientRect().top`);
+      await p.waitForTimeout(400);
+    },
+  },
+  {
+    name: '3d-logning-tastatur',
+    run: async (p) => {
+      await readyToLift(p);
+      await p.evaluate(fakeKeyboard);
+      await p.getByRole('button', { name: 'Sæt 1 færdigt' }).first().click();
+      await p.getByRole('textbox', { name: 'Sæt 2, kg' }).first().click();
+      await p.waitForTimeout(500);
+      // Hvor tastaturet ligger på telefonen.
+      await p.evaluate(`document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:auto 0 0;height:336px;background:#8e8e93;z-index:99"></div>')`);
+    },
+  },
   {
     name: '4-logning-rekord',
     run: async (p) => {
@@ -155,7 +219,7 @@ const scenarios: Scenario[] = [
       await p.getByText('Ny rekord').waitFor();
       await p.getByRole('button', { name: 'Spring over' }).click();
       await card.evaluate((e) => e.scrollIntoView({ block: 'start' }));
-      await p.evaluate('window.scrollBy(0, -96)');
+      await p.evaluate('window.scrollBy(0, -128)');
     },
   },
   {
@@ -181,8 +245,8 @@ const scenarios: Scenario[] = [
       const card = await toExercise(p, /Bulgarian split squat/);
       await card.getByRole('button', { name: /^Sæt 1 færdigt/ }).click();
       await p.getByRole('button', { name: 'Spring over' }).click();
-      await p.getByText('1/17', { exact: true }).waitFor();
-      console.log('  runde logget på begge sider (1/17 sæt)');
+      await p.getByText(/· 1 af 17 sæt/).waitFor();
+      console.log('  runde logget på begge sider (1 af 17 sæt)');
     },
   },
   {
@@ -238,7 +302,7 @@ const scenarios: Scenario[] = [
       const card = p.getByRole('article', { name: /Kabelrows/ }).first();
       await card.getByRole('button', { name: 'Håndvægtsrows', exact: true }).click();
       await card.evaluate((e) => e.scrollIntoView({ block: 'start' }));
-      await p.evaluate('window.scrollBy(0, -96)');
+      await p.evaluate('window.scrollBy(0, -128)');
       await p.waitForTimeout(300);
     },
   },
@@ -272,25 +336,46 @@ const scenarios: Scenario[] = [
   { name: '5-logning-afslut', run: async (p) => {
       await startSession(p);
       await p.getByRole('button', { name: 'Afslut', exact: true }).click();
-      await p.getByRole('heading', { name: 'Afslut' }).waitFor();
+      await p.getByRole('heading', { name: 'Afslut Styrke A' }).waitFor();
     } },
+  {
+    // Alt er lavet, og ét sæt slog rekorden.
+    name: '5b-logning-afslut-rekord',
+    run: async (p) => {
+      await readyToLift(p);
+      await p.getByRole('article', { name: /Bulgarian split squat/ }).getByRole('textbox', { name: 'Sæt 1, kg' }).fill('14');
+      await finishAllSets(p);
+      await p.clock.setFixedTime(new Date(Date.parse(f.NOW) + 41 * 60_000));
+      await p.getByRole('button', { name: 'Afslut', exact: true }).click();
+      await p.getByRole('heading', { name: 'Styrke A er i hus' }).waitFor();
+      await p.getByText('Ny rekord').waitFor();
+      await p.waitForTimeout(900);
+    },
+  },
+  {
+    name: '5c-logning-afslut-valgt',
+    full: true,
+    run: async (p) => {
+      await startSession(p);
+      await p.getByRole('button', { name: 'Afslut', exact: true }).click();
+      const plus = p.getByRole('button', { name: 'Én højere' });
+      for (let i = 0; i < 4; i++) await plus.click();
+      await p.getByRole('button', { name: 'RPE 7,5' }).click();
+      await p.getByText(/^Gul:/).waitFor();
+    },
+  },
   {
     // Definition of done: en hel Styrke A logget med ✓ alene (sidste gangs tal), uden at tastaturet åbnes.
     name: '13-hel-styrke-a',
     run: async (p) => {
       await startSession(p);
-      await p.evaluate(`window.__keyboard = 0; addEventListener('focusin', (e) => { if (e.target.matches('input, textarea')) window.__keyboard++; });`);
+      await p.getByRole('checkbox').first().waitFor({ state: 'attached' });
+      await p.evaluate(`window.__keyboard = 0; addEventListener('focusin', (e) => { if (e.target.matches('input[type=text], textarea')) window.__keyboard++; });`);
       for (const box of await p.getByRole('checkbox').all()) await box.check({ force: true });
-      const skip = p.getByRole('button', { name: 'Spring over' });
-      for (;;) {
-        const open = p.locator('button[aria-label$="færdigt"][aria-pressed="false"]');
-        if ((await open.count()) === 0) break;
-        await open.first().click();
-        if (await skip.isVisible()) await skip.click();
-      }
+      await finishAllSets(p);
       await p.getByRole('button', { name: 'Afslut', exact: true }).click();
-      await p.getByRole('group', { name: /Venstre lyske under/ }).getByRole('button', { name: '1', exact: true }).click();
-      await p.getByRole('button', { name: 'Afslut session' }).click();
+      await p.getByRole('group', { name: /venstre lyske under/ }).getByRole('button', { name: 'Én højere' }).click();
+      await p.getByRole('button', { name: 'Gem og afslut' }).click();
       await p.waitForURL((u) => u.pathname === '/');
       await p.getByRole('button', { name: 'Vis session' }).waitFor();
       const keyboard = await p.evaluate('window.__keyboard');

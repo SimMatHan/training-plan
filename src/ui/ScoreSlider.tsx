@@ -109,7 +109,7 @@ export function ScoreSlider({
         </button>
       </div>
       <p aria-live="polite" className="mt-3 text-secondary text-ink-2">
-        {value === null ? 'Ikke valgt endnu. Træk, eller brug minus og plus.' : words}
+        {value === null ? 'Træk, eller brug minus og plus' : words}
       </p>
     </div>
   );

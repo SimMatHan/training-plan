@@ -46,3 +46,8 @@ export function setScore(s: Pick<SetLog, 'weight_kg' | 'reps' | 'seconds'>, kind
 export function bestScore(sets: Pick<SetLog, 'weight_kg' | 'reps' | 'seconds'>[], kind: Exercise['kind']): number | null {
   return sets.length ? Math.max(...sets.map((s) => setScore(s, kind))) : null;
 }
+
+/** Det første af sættene med den højeste score. */
+export function bestSet<T extends Pick<SetLog, 'weight_kg' | 'reps' | 'seconds'>>(sets: readonly T[], kind: Exercise['kind']): T | undefined {
+  return sets.reduce<T | undefined>((a, s) => (!a || setScore(s, kind) > setScore(a, kind) ? s : a), undefined);
+}

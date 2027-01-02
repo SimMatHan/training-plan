@@ -148,6 +148,9 @@
 @utility ambient-strength {
   background-image: var(--ambient-strength);
 }
+@utility ambient-stage {
+  background-image: var(--ambient-stage);
+}
 @utility ambient-run {
   background-image: var(--ambient-run);
 }
@@ -315,6 +318,35 @@
   }
 }
 
+@keyframes sheen {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(320%) skewX(-18deg);
+  }
+}
+/* Figuren i logningens scene: bliver mindre og svagere, mens siden ruller forbi den. */
+@keyframes stage-out {
+  to {
+    transform: translateY(24px) scale(0.72);
+    opacity: 0;
+  }
+}
+
+/* Én lysrefleks hen over en glasflade (ny rekord). Ligger i fladen, som skal have overflow: clip. */
+@utility animate-sheen {
+  background: linear-gradient(90deg, transparent, var(--sheen), transparent);
+  animation: sheen 700ms var(--ease) both;
+}
+@utility stage-figure {
+  transform-origin: 50% 100%;
+  @supports (animation-timeline: scroll()) {
+    animation: stage-out linear both;
+    animation-timeline: scroll();
+    animation-range: 0 220px;
+  }
+}
 @utility animate-sheet {
   animation: sheet-up 240ms var(--ease);
 }
@@ -335,6 +367,11 @@
   animation: pop 220ms var(--ease);
 }
 
+/* Logningen har sit eget lag (data-tone="stage"); dagens styrkefarve ligger ikke også under det. */
+body:has([data-tone='stage']) [data-tone='strength'] {
+  display: none;
+}
+
 dialog[open]::backdrop {
   animation: fade-in 240ms var(--ease);
 }
@@ -345,6 +382,13 @@ dialog[open]::backdrop {
   .animate-roll,
   .animate-pop {
     animation: fade-in 200ms var(--ease);
+  }
+  .stage-figure,
+  .animate-sheen {
+    animation: none;
+  }
+  .animate-sheen {
+    display: none;
   }
   *,
   *::before,

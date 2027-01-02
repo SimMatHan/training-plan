@@ -22,13 +22,13 @@ export function describeSet(v: SetValues, kind: ExerciseKind) {
 /** Felterne en øvelse logger: kg og reps, kun reps, eller sekunder. */
 export const fieldsOf = (kind: ExerciseKind): Field[] => (kind === 'time' ? ['seconds'] : kind === 'weight_reps' ? ['weight_kg', 'reps'] : ['reps']);
 
-/** Kolonnerne i sættabellen: sæt, sidst, felterne (tidsøvelser: sekunder og uret) og ✓. */
+/** Kolonnerne i sættabellen: sæt, sidst, felterne (tidsøvelser: sekunder og uret) og ✓. Felterne er lidt smallere under 390 px. */
 export const gridOf = (kind: ExerciseKind) =>
   kind === 'time'
-    ? 'grid-cols-[2.75rem_minmax(0,1fr)_4.5rem_2.75rem_2.75rem]'
+    ? 'grid-cols-[32px_minmax(0,1fr)_clamp(56px,17.4vw,68px)_48px_48px]'
     : fieldsOf(kind).length === 2
-      ? 'grid-cols-[2.75rem_minmax(0,1fr)_4.25rem_4.25rem_2.75rem]'
-      : 'grid-cols-[2.75rem_minmax(0,1fr)_5.5rem_2.75rem]';
+      ? 'grid-cols-[32px_minmax(0,1fr)_clamp(56px,17.4vw,68px)_clamp(50px,15.4vw,60px)_48px]'
+      : 'grid-cols-[32px_minmax(0,1fr)_clamp(56px,17.4vw,68px)_48px]';
 
 /** Nedtælling før uret starter, så man kan komme i position. */
 const LEAD_IN_MS = 3000;
@@ -53,16 +53,21 @@ function suggested(ghost: Ghost | undefined, row: Row): SetValues {
 
 /**
  * Ét sæt som en række i tabellen: sætnummer, hvad sættet var sidst, felter og ✓. Felterne er
- * tomme med sidste gangs tal (ellers målet) i gråt, så et sæt magen til sidst er ét tryk på ✓
- * uden tastatur. Et færdigt sæt får grøn baggrund.
+ * tomme med sidste gangs tal (ellers målet) som forslag, så et sæt magen til sidst er ét tryk på ✓
+ * uden tastatur. Næste sæt har kant og fremhævet ✓, og forslaget står så tydeligt som det, ✓ gemmer.
+ * Et færdigt sæt får grøn baggrund.
  */
-export function SetRow({ row, kind, log, ghost, previous, onPatch, onDone }: {
+export function SetRow({ row, kind, log, ghost, previous, next = false, record = false, onPatch, onDone }: {
   row: Row;
   kind: ExerciseKind;
   log: SetLog | undefined;
   ghost: Ghost | undefined;
   /** Sættet sidste gang, fx "50 kg × 8". */
   previous?: string;
+  /** Det sæt, man er nået til. */
+  next?: boolean;
+  /** Sættet er dagens nye rekord. */
+  record?: boolean;
   onPatch: (p: Patch) => void;
   /** ✓: gemmer tallene (de skrevne, ellers de foreslåede) sammen med done. */
   onDone: (done: boolean, values: SetValues) => void;
@@ -150,17 +155,22 @@ export function SetRow({ row, kind, log, ghost, previous, onPatch, onDone }: {
   };
 
   const dim = row.optional && !log;
+  const edge = next ? 'border-[1.5px] border-ink/40' : 'border-[1.5px] border-transparent';
   return (
-    <li className={`grid ${gridOf(kind)} items-center gap-x-2 px-3 py-1.5 transition-colors duration-200 ease-ios ${done ? 'bg-status-green/15' : ''}`}>
-      <span className={`flex flex-col items-center justify-center leading-none ${dim ? 'opacity-60' : ''}`}>
-        <span className={`num grid h-8 min-w-8 place-items-center rounded-lg px-1 text-headline ${done ? '' : 'bg-fill'}`}>
-          {row.setNo}
-          {row.side && <span className="text-caption text-ink-2">{row.side}</span>}
-        </span>
-        {(row.optional || row.extra) && <span className="mt-0.5 text-[10px] leading-3 text-ink-2">{row.extra ? 'ekstra' : 'valgfri'}</span>}
+    <li data-next-set={next ? '' : undefined} className={`grid ${gridOf(kind)} items-center gap-x-2 px-3 py-1.5 transition-colors duration-200 ease-ios ${done ? 'bg-status-green/15' : ''}`}>
+      <span className={`num flex flex-col items-center text-center text-headline ${dim ? 'opacity-60' : ''}`}>
+        {row.setNo}
+        {row.side && <span className="text-caption font-normal text-ink-2">{sideName(row.side).toLowerCase()}</span>}
+        {(row.optional || row.extra) && <span className="text-caption font-normal text-ink-2">{row.extra ? 'ekstra' : 'valgfri'}</span>}
       </span>
-      <span className="num truncate text-secondary text-ink-2" title={previous}>
-        {previous ?? '–'}
+      <span className={`num text-ink-2 ${previous?.includes(' / ') ? 'text-footnote leading-4' : 'text-secondary'}`}>
+        {/* Var siderne forskellige, får de hver sin linje. */}
+        {(previous ?? '–').split(' / ').map((line) => (
+          <span key={line} className="block">
+            {line}
+          </span>
+        ))}
+        {record && <span className="animate-roll block text-footnote font-semibold text-brand-ink">Ny rekord</span>}
       </span>
       {fields.map((f) =>
         clock && f === 'seconds' ? (
@@ -168,26 +178,26 @@ export function SetRow({ row, kind, log, ghost, previous, onPatch, onDone }: {
             key={f}
             role="timer"
             aria-label={elapsedMs < 0 ? `Starter om ${clockText}` : `${clockText} sekunder`}
-            className={`num grid h-10 place-items-center rounded-[10px] text-row font-semibold ${elapsedMs < 0 ? 'bg-fill text-ink-2' : 'bg-brand text-on-brand'}`}
+            className={`num grid h-12 place-items-center rounded-field text-[20px] font-semibold ${elapsedMs < 0 ? 'bg-fill text-ink-2' : 'bg-ink text-surface'}`}
           >
             {clockText}
           </span>
         ) : (
-        <input
-          key={f}
-          type="text"
-          inputMode={f === 'weight_kg' ? 'decimal' : 'numeric'}
-          enterKeyHint="done"
-          autoComplete="off"
-          aria-label={`${name}, ${unit[f]}`}
-          placeholder={text(hint[f]) || '–'}
-          value={input[f]}
-          onFocus={(e) => e.currentTarget.select()}
-          onChange={(e) => setInput((i) => ({ ...i, [f]: e.target.value }))}
-          onBlur={() => commit(f)}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-          className={`num h-10 w-full min-w-0 rounded-[10px] text-center text-row placeholder:text-placeholder ${done ? 'bg-transparent' : 'bg-fill'}`}
-        />
+          <input
+            key={f}
+            type="text"
+            inputMode={f === 'weight_kg' ? 'decimal' : 'numeric'}
+            enterKeyHint="done"
+            autoComplete="off"
+            aria-label={`${name}, ${unit[f]}`}
+            placeholder={text(hint[f]) || '–'}
+            value={input[f]}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setInput((i) => ({ ...i, [f]: e.target.value }))}
+            onBlur={() => commit(f)}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            className={`num h-12 w-full min-w-0 rounded-field bg-fill p-0 text-center text-[20px] font-semibold ${edge} ${next ? 'placeholder:text-ink' : ''}`}
+          />
         ),
       )}
       {kind === 'time' && (
@@ -195,7 +205,7 @@ export function SetRow({ row, kind, log, ghost, previous, onPatch, onDone }: {
           type="button"
           aria-label={`${clock ? 'Stop' : 'Start'} uret, ${name.toLowerCase()}`}
           onClick={clock ? stopClock : startClock}
-          className={`grid size-10 place-items-center justify-self-end rounded-[10px] transition-colors duration-200 ease-ios ${clock ? 'bg-ink text-surface' : done ? 'text-ink-3' : 'bg-fill text-ink'}`}
+          className={`grid size-12 place-items-center rounded-full transition-[background-color,transform] duration-100 ease-ios active:scale-[.97] ${clock ? 'bg-ink text-surface' : 'bg-fill text-ink'}`}
         >
           {clock ? <Stop size={18} weight="fill" aria-hidden="true" /> : <Play size={18} weight="fill" aria-hidden="true" />}
         </button>
@@ -205,9 +215,9 @@ export function SetRow({ row, kind, log, ghost, previous, onPatch, onDone }: {
         aria-pressed={done}
         aria-label={`${name} færdigt`}
         onClick={toggle}
-        className={`grid size-10 place-items-center justify-self-end rounded-[10px] transition-colors duration-200 ease-ios ${done ? 'animate-pop bg-status-green text-on-brand' : 'bg-fill text-ink-3'}`}
+        className={`grid size-12 place-items-center rounded-full transition-[background-color,transform] duration-100 ease-ios active:scale-[.97] ${done ? 'animate-pop bg-status-green text-on-status-green' : next ? 'bg-ink text-surface' : 'bg-fill text-ink-3'}`}
       >
-        <Check size={20} weight="bold" aria-hidden="true" />
+        <Check size={22} weight="bold" aria-hidden="true" />
       </button>
     </li>
   );
