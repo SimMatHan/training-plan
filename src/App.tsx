@@ -4,7 +4,7 @@ import { AppFrame } from './components/AppFrame';
 import { UpdateBanner } from './components/UpdateBanner';
 import { openUserDb } from './data/db';
 import { PlanProvider } from './data/plan';
-import { startUserSession } from './data/session';
+import { forgetRevoked, startUserSession } from './data/session';
 import { loadMe, ownAthlete, useAuth } from './lib/auth';
 import { InvitePage, LoginPage, OnboardingPage, Splash } from './pages/AuthPages';
 import { CalendarPage } from './pages/CalendarPage';
@@ -46,6 +46,11 @@ export function App() {
     if (auth.status === 'in') startUserSession(auth.me);
     // Kun når brugeren skifter, ikke ved hver opdatering af /api/me.
   }, [userId]);
+
+  const access = auth.status === 'in' ? auth.me.athletes.map((a) => a.slug).join() : undefined;
+  useEffect(() => {
+    if (auth.status === 'in') void forgetRevoked(auth.me);
+  }, [userId, access]);
 
   if (DevFigures && location === '/dev/figurer')
     return (

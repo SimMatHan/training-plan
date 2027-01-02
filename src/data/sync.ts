@@ -7,7 +7,7 @@ import type { SyncTable } from '../../shared/records.schema';
 import { SYNC_TABLES } from '../../shared/tables';
 import { api, ApiError, athleteApi, OfflineError } from '../lib/api';
 import { getAuth, ownSlug } from '../lib/auth';
-import { db, kvGet, kvSet, recordTable, type OutboxRow } from './db';
+import { db, type KvRow, type LocalDb, type OutboxRow } from './db';
 
 const TABLES: readonly SyncTable[] = SYNC_TABLES;
 const CURSOR_KEY = 'syncCursor';
@@ -43,12 +43,22 @@ export async function runSync(): Promise<void> {
     return;
   }
   running = true;
+  // Databasen holdes fast: skifter brugeren, mens et kald er undervejs, må svaret ikke lande hos den nye bruger.
+  const local = db;
+  const current = () => db === local && ownSlug() === slug;
   setState({ phase: 'syncing' });
   try {
-    await push();
-    await pull(slug);
-    setState({ phase: 'idle', lastSyncAt: new Date().toISOString(), error: undefined });
+    const rejected = await push(local);
+    await pull(local, slug, current);
+    if (!current()) return;
+    if (rejected)
+      setState({
+        phase: 'error',
+        error: `${rejected} ${rejected === 1 ? 'ændring' : 'ændringer'} kunne ikke gemmes på serveren. De ligger stadig på denne enhed.`,
+      });
+    else setState({ phase: 'idle', lastSyncAt: new Date().toISOString(), error: undefined });
   } catch (e) {
+    if (!current()) return;
     if (e instanceof OfflineError) setState({ phase: 'offline' });
     else setState({ phase: 'error', error: e instanceof ApiError ? e.message : String(e) });
   } finally {
@@ -60,10 +70,35 @@ export async function runSync(): Promise<void> {
   }
 }
 
-async function push() {
+/**
+ * Sender udbakken nu og venter på svaret (højst `timeoutMs`). Svarer med, hvor mange ændringer der stadig mangler
+ * at blive sendt. Bruges før "Log ud", så intet slettes uden advarsel.
+ */
+export async function flushOutbox(timeoutMs = 8000): Promise<number> {
+  const local = db;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const deadline = Date.now() + timeoutMs;
+  clearTimeout(timer);
+  while (running && Date.now() < deadline) await wait(50);
+  if (await local.outbox.count()) await Promise.race([runSync(), wait(Math.max(0, deadline - Date.now()))]);
+  return local.outbox.count();
+}
+
+interface PushResult {
+  /** Poster serveren ikke kunne gemme. Mangler i svar fra en ældre Worker. */
+  rejected?: { table: SyncTable; uuid: string }[];
+}
+
+/** Sender udbakken. Poster serveren afviser, bliver liggende; svarer med antallet. */
+async function push(local: LocalDb): Promise<number> {
+  const rejected = new Set<string>();
   for (;;) {
-    const pending = await db.outbox.orderBy('queuedAt').limit(PUSH_BATCH).toArray();
-    if (!pending.length) return;
+    const pending = await local.outbox
+      .orderBy('queuedAt')
+      .filter((p) => !rejected.has(p.key))
+      .limit(PUSH_BATCH)
+      .toArray();
+    if (!pending.length) return rejected.size;
     // Posterne sendes til den atlet, de blev logget for.
     for (const slug of new Set(pending.map((p) => p.athleteSlug))) {
       const group = pending.filter((p) => p.athleteSlug === slug);
@@ -71,43 +106,47 @@ async function push() {
       for (const table of TABLES) {
         const uuids = group.filter((p) => p.table === table).map((p) => p.uuid);
         if (!uuids.length) continue;
-        changes[table] = (await recordTable(table).bulkGet(uuids)).filter(Boolean);
+        changes[table] = (await local.table(table).bulkGet(uuids)).filter(Boolean);
       }
-      await athleteApi(slug, '/sync/push', { method: 'POST', json: { changes } });
-      await clearSent(group);
+      const res = await athleteApi<PushResult>(slug, '/sync/push', { method: 'POST', json: { changes } });
+      for (const r of res.rejected ?? []) rejected.add(`${r.table}:${r.uuid}`);
+      await clearSent(
+        local,
+        group.filter((p) => !rejected.has(p.key)),
+      );
     }
-    if (pending.length < PUSH_BATCH) return;
+    if (pending.length < PUSH_BATCH) return rejected.size;
   }
 }
 
 /** Fjerner kun rækker der ikke er ændret igen mens push kørte. */
-async function clearSent(sent: OutboxRow[]) {
-  await db.transaction('rw', db.outbox, async () => {
+async function clearSent(local: LocalDb, sent: OutboxRow[]) {
+  await local.transaction('rw', local.outbox, async () => {
     for (const s of sent) {
-      const current = await db.outbox.get(s.key);
-      if (current?.queuedAt === s.queuedAt) await db.outbox.delete(s.key);
+      const current = await local.outbox.get(s.key);
+      if (current?.queuedAt === s.queuedAt) await local.outbox.delete(s.key);
     }
   });
 }
 
-async function pull(slug: string) {
-  const since = await kvGet<string>(CURSOR_KEY);
+async function pull(local: LocalDb, slug: string, current: () => boolean) {
+  const since = (await local.kv.get(CURSOR_KEY))?.value as string | undefined;
   const res = await athleteApi<{ changes: Partial<Record<SyncTable, { uuid: string; updated_at: string }[]>>; cursor: string | null }>(
     slug,
     `/sync/pull${since ? `?since=${encodeURIComponent(since)}` : ''}`,
   );
-  const tables = TABLES.map((t) => recordTable(t));
-  await db.transaction('rw', [...tables, db.kv], async () => {
+  if (!current()) return;
+  await local.transaction('rw', [...TABLES.map((t) => local.table(t)), local.kv], async () => {
     for (const table of TABLES) {
       const rows = res.changes[table];
       if (!rows?.length) continue;
-      const t = recordTable(table);
-      const local = (await t.bulkGet(rows.map((r) => r.uuid))) as ({ updated_at: string } | undefined)[];
+      const t = local.table(table);
+      const existing = (await t.bulkGet(rows.map((r) => r.uuid))) as ({ updated_at: string } | undefined)[];
       // Last-write-wins: en lokal post der er nyere (eller lige så ny) beholdes.
-      const incoming = rows.filter((r, i) => !local[i] || local[i]!.updated_at < r.updated_at);
+      const incoming = rows.filter((r, i) => !existing[i] || existing[i]!.updated_at < r.updated_at);
       if (incoming.length) await t.bulkPut(incoming as never[]);
     }
-    if (res.cursor) await kvSet(CURSOR_KEY, res.cursor);
+    if (res.cursor) await local.kv.put({ key: CURSOR_KEY, value: res.cursor } satisfies KvRow);
   });
 }
 

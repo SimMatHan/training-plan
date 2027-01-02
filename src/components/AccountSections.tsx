@@ -4,6 +4,7 @@ import type { MobilityTest, Monitor, PasskeyInfo, Sharing, UserInfo } from '../.
 import { ruleText, thresholdsOf } from '../../shared/painRules';
 import { usePlan } from '../data/plan';
 import { signOut } from '../data/session';
+import { flushOutbox } from '../data/sync';
 import { api, athleteApi, OfflineError } from '../lib/api';
 import { useMe } from '../lib/auth';
 import { formatWithYear } from '../lib/dates';
@@ -26,8 +27,13 @@ export function AccountSection() {
   const me = useMe();
   const [busy, setBusy] = useState(false);
   async function out() {
-    if (!confirm('Log ud? Data på denne enhed slettes; alt synket ligger sikkert på serveren. Usendte ændringer går tabt.')) return;
+    // Send først det, der venter, så der kun advares om det, der reelt går tabt.
     setBusy(true);
+    const unsent = await flushOutbox();
+    const question = unsent
+      ? `${unsent} ${unsent === 1 ? 'ændring er' : 'ændringer er'} ikke sendt til serveren og går tabt, hvis du logger ud nu. Log ud alligevel?`
+      : 'Log ud? Alt er sendt til serveren. Data på denne enhed slettes.';
+    if (!confirm(question)) return setBusy(false);
     await signOut();
   }
   return (
@@ -38,7 +44,7 @@ export function AccountSection() {
           {me.user.isAdmin && <span className="text-ink-2"> · admin</span>}
         </p>
         <TextButton danger onClick={() => void out()} disabled={busy}>
-          {busy ? 'Logger ud …' : 'Log ud'}
+          {busy ? 'Vent …' : 'Log ud'}
         </TextButton>
       </Card>
     </Group>

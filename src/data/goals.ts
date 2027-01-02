@@ -78,11 +78,12 @@ export function useRemote<T>(slug: string | undefined, path: string | null): { v
   const key = slug && path ? `remote:${slug}:${path}` : null;
   const load = useCallback(async () => {
     if (!slug || !path || !key) return;
+    const local = db;
     try {
       const value = await athleteApi<T>(slug, path);
       const savedAt = new Date().toISOString();
       setState({ value, savedAt, offline: false });
-      await kvSet(key, { value, savedAt } satisfies Cached<T>);
+      await kvSet(key, { value, savedAt } satisfies Cached<T>, local);
     } catch (e) {
       if (e instanceof OfflineError) setState((s) => ({ ...s, offline: true }));
       else setState((s) => ({ ...s, error: (e as Error).message }));
@@ -169,10 +170,11 @@ export function usePendingGoalProposals(): GoalProposal[] {
   const { slug } = usePlan();
   const [list, setList] = useState<GoalProposal[]>([]);
   const load = useCallback(async () => {
+    const local = db;
     try {
       const fresh = await athleteApi<GoalProposal[]>(slug, '/goal-proposals?status=afventer');
       setList(fresh);
-      await kvSet(PENDING_KEY, fresh);
+      await kvSet(PENDING_KEY, fresh, local);
     } catch (e) {
       if (!(e instanceof OfflineError)) console.warn('Målforslag', e);
     }

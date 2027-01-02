@@ -5,6 +5,7 @@
 // (fx kg og derefter ✓) ikke overskriver hinanden.
 import type { SyncTable, Workout } from '../../shared/records.schema';
 import { ownSlug } from '../lib/auth';
+import { deterministicUuid } from '../logic/uuid';
 import { db, recordTable, type RecordTypes } from './db';
 import { scheduleSync } from './sync';
 
@@ -53,6 +54,20 @@ export async function patchRecord<T extends SyncTable>(table: T, uuid: string, p
 
 /** Sletning er en tombstone, så den også synker. */
 export const deleteRecord = (table: SyncTable, uuid: string) => patchRecord(table, uuid, { deleted_at: new Date().toISOString() });
+
+/**
+ * Fast uuid for en post, der kun findes én gang pr. atlet (fx flytningen af en session i en uge). Atleten er med i
+ * nøglen, fordi uuid er unikt på tværs af atleter på serveren. Poster fra før det har et uuid uden atlet; findes en
+ * sådan allerede på enheden, rettes den videre, så den ikke får en dublet.
+ */
+export async function athleteUuid(table: SyncTable, kind: string, ...parts: (string | number | null)[]): Promise<string> {
+  const slug = ownSlug();
+  if (!slug) throw new Error('Ingen egen atlet: log ind igen');
+  const own = await deterministicUuid(kind, slug, ...parts);
+  if (await recordTable(table).get(own)) return own;
+  const legacy = await deterministicUuid(kind, ...parts);
+  return (await recordTable(table).get(legacy)) ? legacy : own;
+}
 
 export const newUuid = () => crypto.randomUUID();
 

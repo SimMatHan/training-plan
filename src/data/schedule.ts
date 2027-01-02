@@ -2,10 +2,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ScheduleOverride } from '../../shared/records.schema';
 import { sincePlanStart } from '../../shared/schedule';
-import { deterministicUuid } from '../logic/uuid';
 import { db } from './db';
 import { usePlan } from './plan';
-import { upsertRecord } from './records';
+import { athleteUuid, upsertRecord } from './records';
 
 /** Ugens flytninger (aktive), uden en tidligere plans flytninger i samme ugenummer. undefined mens de indlæses. */
 export function useWeekOverrides(weekNo: number | undefined): ScheduleOverride[] | undefined {
@@ -23,7 +22,7 @@ export function useWeekOverrides(weekNo: number | undefined): ScheduleOverride[]
  * sessionen flere gange i ugen (`repeated`), én pr. forekomst, så uuid'en får planens dag med.
  */
 export async function moveSession(weekNo: number, sessionId: string, day: number, plannedDay: number, repeated = false) {
-  const uuid = repeated ? await deterministicUuid('flyt', weekNo, sessionId, plannedDay) : await deterministicUuid('flyt', weekNo, sessionId);
+  const uuid = await athleteUuid('schedule_overrides', 'flyt', weekNo, sessionId, ...(repeated ? [plannedDay] : []));
   const back = day === plannedDay;
   await upsertRecord(
     'schedule_overrides',

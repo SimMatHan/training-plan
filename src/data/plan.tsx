@@ -6,7 +6,7 @@ import type { Profile } from '../../shared/athletes';
 import type { Plan } from '../../shared/plan.schema';
 import type { PlanVersionMeta } from '../../shared/records.schema';
 import { athleteApi, OfflineError } from '../lib/api';
-import { kvGet, kvSet } from './db';
+import { db, kvGet, kvSet } from './db';
 
 export interface ActivePlan {
   meta: PlanVersionMeta;
@@ -42,15 +42,18 @@ export function PlanProvider({ slug, children }: { slug: string; children: React
   const [error, setError] = useState<string>();
 
   const refresh = useCallback(async () => {
+    // Skifter brugeren, mens kaldet er undervejs, må svaret ikke gemmes i den nye brugers database.
+    const local = db;
     try {
       const [fresh, prof] = await Promise.all([athleteApi<ActivePlan | null>(slug, '/plan/active'), athleteApi<Profile>(slug, '/profile')]);
+      if (db !== local) return;
       setActive(fresh ?? undefined);
       setNone(!fresh);
       setProfile(prof);
       setOffline(false);
       setError(undefined);
-      await kvSet(PLAN_KEY, fresh);
-      await kvSet(PROFILE_KEY, prof);
+      await kvSet(PLAN_KEY, fresh, local);
+      await kvSet(PROFILE_KEY, prof, local);
     } catch (e) {
       if (e instanceof OfflineError) setOffline(true);
       else setError((e as Error).message);

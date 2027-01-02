@@ -6,7 +6,7 @@ import { todayIso } from '../lib/dates';
 import { pickLastTime, type LastTime } from '../logic/lastTime';
 import { deterministicUuid } from '../logic/uuid';
 import { db } from './db';
-import { emptyWorkout, patchRecord, saveRecord, upsertRecord } from './records';
+import { athleteUuid, emptyWorkout, patchRecord, saveRecord, upsertRecord } from './records';
 
 const typeOf = (kind: Session['kind']): WorkoutType => kind;
 
@@ -158,7 +158,7 @@ export async function setMobilityCheck(workoutUuid: string, itemId: string, done
 
 /** Et punkt i en mobilitetsrunde (morgen/aften) på en dato. Én post pr. dato + runde + punkt. */
 export async function setRoundCheck(date: string, round: MobilityRound, itemId: string, done: boolean) {
-  const uuid = await deterministicUuid('mobility-round', date, round, itemId);
+  const uuid = await athleteUuid('mobility_round_checks', 'mobility-round', date, round, itemId);
   return upsertRecord('mobility_round_checks', uuid, { uuid, date, round, item_id: itemId, done }, { done, deleted_at: null });
 }
 
