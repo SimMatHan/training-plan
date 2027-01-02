@@ -468,6 +468,7 @@ export function GoalMetricChart({
   tolerance,
   targetDate,
   today,
+  zoom = false,
 }: {
   series: MetricSeries;
   trend: MetricSeries | null;
@@ -476,6 +477,8 @@ export function GoalMetricChart({
   tolerance: number | null;
   targetDate: string;
   today: string;
+  /** Kun målingerne: aksen går ikke frem til måldatoen. */
+  zoom?: boolean;
 }) {
   const def = getMetric(series.key);
   const format = def?.format === 'andel' ? pct : (v: number) => formatMetric(series.key, v, series.unit || undefined);
@@ -497,11 +500,8 @@ export function GoalMetricChart({
       refs={hold ? [] : [{ value: target, label: `Mål ${format(target)}` }]}
       band={hold ? { lo: target - (tolerance ?? 0), hi: target + (tolerance ?? 0), label: `Mål ${format(target - (tolerance ?? 0))}–${format(target + (tolerance ?? 0))}` } : undefined}
       conflicts={series.conflicts}
-      marks={[
-        { date: today, label: 'i dag' },
-        { date: targetDate, label: 'måldato' },
-      ]}
-      to={targetDate > today ? targetDate : undefined}
+      marks={zoom ? [] : [{ date: today, label: 'i dag' }, { date: targetDate, label: 'måldato' }]}
+      to={!zoom && targetDate > today ? targetDate : undefined}
     />
   );
 }

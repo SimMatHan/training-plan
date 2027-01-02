@@ -3,7 +3,7 @@ import { illustrationFor } from '../logic/illustrations';
 import { Figure } from '../ui/Figure';
 import { Sheet } from '../ui/Sheet';
 
-const SIZE = { sm: 'w-14 rounded-[12px] bg-bg p-1', md: 'w-28 rounded-[12px] bg-surface p-1', stage: 'grid h-13 w-16 place-items-center rounded-field bg-surface px-[5px]' };
+const SIZE = { lg: 'w-[150px] max-w-[42%]', sm: 'w-14 rounded-[12px] bg-bg p-1', md: 'w-28 rounded-[12px] bg-surface p-1', stage: 'grid h-13 w-16 place-items-center rounded-field bg-surface px-[5px]' };
 
 /**
  * Lille illustration af en øvelse (stillestående: slutstillingen med starten svagt bagved).
@@ -20,7 +20,7 @@ export function ExerciseIllustration({
   name: string;
   /** Dosering, tempo og udførelse til arket. */
   details?: ReactNode;
-  size?: 'sm' | 'md' | 'stage';
+  size?: 'sm' | 'md' | 'lg' | 'stage';
 }) {
   const [open, setOpen] = useState(false);
   const illustration = illustrationFor(id, name);

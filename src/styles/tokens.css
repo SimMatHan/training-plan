@@ -97,6 +97,8 @@
   /* Løb i plan og grafer: løbet kraftigt, kommende svagt. */
   --run: #f07f00;
   --run-soft: #f3cf9f;
+  --run-easy: #ffc46b;
+  --run-pause: #c6c6cc;
   /* Fliserne på Log: hvid tekst har mindst 4,5:1 på hele fladen. Ens i lys og mørk. */
   --run-deep: #b85c00;
   --tile-run: linear-gradient(145deg, #b85c00, #a34a00);
@@ -169,6 +171,8 @@
     --sheen: rgba(255, 255, 255, 0.4);
     --run: #ff9f0a;
     --run-soft: rgba(255, 159, 10, 0.36);
+    --run-easy: #b9791c;
+    --run-pause: #636366;
     color-scheme: dark;
   }
 }
@@ -228,6 +232,8 @@
   --sheen: rgba(255, 255, 255, 0.4);
   --run: #ff9f0a;
   --run-soft: rgba(255, 159, 10, 0.36);
+  --run-easy: #b9791c;
+  --run-pause: #636366;
   color-scheme: dark;
 }
 

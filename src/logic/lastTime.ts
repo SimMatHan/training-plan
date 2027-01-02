@@ -101,3 +101,13 @@ export function summarizeSets(sets: SetLog[], kind: ExerciseKind): string {
   if (per.every((p) => p.text === per[0].text)) return per[0].text.replace(/^(\d+ × [^ ,@]+(?: sek)?)/, '$1/side');
   return per.map((p) => `${p.side} ${p.text}`).join(' · ');
 }
+
+/** Dagens bedste sæt kort: "3 × 8, 16 kg", "3 × 12", "2 × 45 sek". Har sættene forskellige tal, står det tungeste (eller længste). */
+export function bestSetText(sets: readonly SetLog[], kind: ExerciseKind): string {
+  const key = (s: SetLog) => (kind === 'time' ? (s.seconds ?? 0) : kind === 'weight_reps' ? (s.weight_kg ?? 0) * 1000 + (s.reps ?? 0) : (s.reps ?? 0));
+  const best = sets.reduce((a, s) => (key(s) > key(a) ? s : a), sets[0]);
+  if (!best) return '';
+  const same = new Set(sets.filter((s) => key(s) === key(best)).map((s) => s.set_no)).size;
+  const amount = kind === 'time' ? `${best.seconds ?? '–'} sek` : `${best.reps ?? '–'}`;
+  return `${same} × ${amount}${kind === 'weight_reps' && best.weight_kg != null ? `, ${formatDecimal(best.weight_kg)} kg` : ''}`;
+}

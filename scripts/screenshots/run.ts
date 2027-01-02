@@ -454,6 +454,7 @@ const scenarios: Scenario[] = [
     },
   },
   { name: '8-historik-oevelse', run: (p) => p.goto('/historik/oevelse/enbens-rdl').then(() => p.getByText('Bedste resultat').waitFor()) },
+  { name: '8b-historik-oevelse-valgt', run: (p) => p.goto('/historik/oevelse/enbens-rdl').then(() => p.getByRole('button', { name: /5\. oktober/ }).click()).then(() => p.evaluate(() => scrollTo(0, 0))) },
   { name: '8-historik-oevelse-hele', full: true, run: (p) => p.goto('/historik/oevelse/enbens-rdl').then(() => p.getByText('Bedste resultat').waitFor()) },
   { name: '9-uge', run: (p) => p.goto('/uge').then(() => p.getByText('Styrke A').first().waitFor()) },
   { name: '9-uge-hele', full: true, run: (p) => p.goto('/uge').then(() => p.getByText('Styrke A').first().waitFor()) },
@@ -471,6 +472,7 @@ const scenarios: Scenario[] = [
   { name: '9d-pas-styrke', run: (p) => p.goto('/session/styrke-b?uge=6&dag=4').then(() => p.getByRole('button', { name: 'Start session' }).waitFor()) },
   { name: '9e-pas-loeb', run: (p) => p.goto('/session/t2?uge=6&dag=3').then(() => p.getByRole('button', { name: 'Log løbet' }).waitFor()) },
   // Log: med et løb fra uret, uden ur, og uden plan.
+  { name: '9i-pas-loeb-meter', run: (p) => p.goto('/session/i-a?uge=9&dag=3').then(() => p.getByText('6 × 800 m').waitFor()) },
   { name: '9f-log', coros: 'forbundet', run: (p) => watchRuns(p).then(() => atDay(p, 2, '/log')).then(() => p.getByText('Log det').waitFor()) },
   { name: '9g-log-uden-ur', noWatch: true, run: (p) => p.goto('/log').then(() => p.getByRole('heading', { name: 'Kroppen' }).waitFor()) },
   { name: '9h-log-loeb', rounds: true, run: (p) => atDay(p, 2, '/log').then(() => p.getByRole('button', { name: /Løb/ }).first().click()).then(() => p.getByText('Planens løb i dag').waitFor()) },

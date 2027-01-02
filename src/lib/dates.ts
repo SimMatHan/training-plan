@@ -23,6 +23,9 @@ const withYear = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'shor
 
 /** "onsdag 7. oktober" */
 export const formatLong = (iso: string) => long.format(fromIsoDate(iso));
+const dayMonth = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'long' });
+/** "19. oktober" */
+export const formatDayMonth = (iso: string) => dayMonth.format(fromIsoDate(iso));
 /** "7. okt." */
 export const formatShort = (iso: string) => short.format(fromIsoDate(iso));
 /** "7. okt. 2026" — tager også et fuldt tidsstempel. */

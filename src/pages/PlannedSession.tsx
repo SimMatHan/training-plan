@@ -5,14 +5,18 @@ import { dateOfDay } from '../../shared/resolve';
 import { effectiveSessions } from '../../shared/schedule';
 import { CoachNotes } from '../components/CoachNotes';
 import { PlannedOptions } from '../components/plan/PlannedOptions';
-import { RunPlan } from '../components/RunLog';
+import { PainRuleNote, RunPlan } from '../components/RunPlan';
 import { useSessionOpener } from '../components/SessionAction';
 import { SessionOutline } from '../components/SessionOverview';
 import { useCoachNotes } from '../data/notes';
+import { useUsesCoros } from '../data/plan';
 import { useWeekOverrides } from '../data/schedule';
+import { useDayTone } from '../data/today';
 import type { Back } from '../lib/back';
 import { formatLong, todayIso } from '../lib/dates';
 import { sessionTitle } from '../lib/sessions';
+import { toneOfKind } from '../logic/today';
+import { Ambient } from '../ui/Ambient';
 import { PrimaryButton } from '../ui/Button';
 import { Card } from '../ui/InsetList';
 import { Screen } from '../ui/Screen';
@@ -22,6 +26,8 @@ export function PlannedSession({ plan, week, scheduled, session, workouts, back 
   const { status, workout, open, busy } = useSessionOpener(session, week, workouts, scheduled.day, back.href);
   const overrides = useWeekOverrides(week.weekNo);
   const notes = useCoachNotes(week.weekNo).filter((n) => n.session_id === session.id);
+  const usesCoros = useUsesCoros();
+  const tone = useDayTone();
   const [options, setOptions] = useState(false);
   const day = effectiveSessions(week, overrides ?? []).find((s) => s.sessionId === session.id && s.plannedDay === scheduled.day)?.day ?? scheduled.day;
   const date = dateOfDay(week, day);
@@ -41,6 +47,8 @@ export function PlannedSession({ plan, week, scheduled, session, workouts, back 
         </button>
       }
     >
+      {/* Passets egen farve, medmindre smerten gør siden grå. */}
+      {tone !== 'pain' && <Ambient own tone={toneOfKind(session.kind)} />}
       <div className="flex flex-col gap-3">
         {skipped && (
           <Card>
@@ -49,7 +57,14 @@ export function PlannedSession({ plan, week, scheduled, session, workouts, back 
           </Card>
         )}
         <CoachNotes notes={notes} plan={plan} showSession={false} className="" />
-        {run ? <RunPlan session={run} scheduled={scheduled} /> : <SessionOutline bare plan={plan} session={session} weekNo={week.weekNo} />}
+        {run ? (
+          <>
+            <RunPlan session={run} scheduled={scheduled} />
+            {run.kind === 'løb' && <PainRuleNote />}
+          </>
+        ) : (
+          <SessionOutline bare plan={plan} session={session} weekNo={week.weekNo} />
+        )}
       </div>
       {!skipped && (
         <div className="sticky bottom-[max(18px,calc(var(--safe-bottom)-10px))] z-10 mt-3">
@@ -58,6 +73,7 @@ export function PlannedSession({ plan, week, scheduled, session, workouts, back 
           </PrimaryButton>
         </div>
       )}
+      {run?.kind === 'løb' && !skipped && usesCoros && <p className="mt-3 text-center text-footnote text-ink-2">Distance, tid og puls hentes fra uret</p>}
       {options && <PlannedOptions plan={plan} week={week} sessionId={session.id} plannedDay={scheduled.day} onClose={() => setOptions(false)} />}
     </Screen>
   );

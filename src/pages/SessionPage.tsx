@@ -1,12 +1,12 @@
 import { PencilSimple, Plus, X } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useRoute, useSearch } from 'wouter';
-import type { Exercise, MobilityRound, Plan, Session } from '../../shared/plan.schema';
+import type { Exercise, MobilityRound, Plan } from '../../shared/plan.schema';
 import { newExerciseId } from '../../shared/planEdit';
-import type { MobilityCheck, Workout } from '../../shared/records.schema';
+import type { MobilityCheck } from '../../shared/records.schema';
 import { warmupRound } from '../../shared/mobility';
 import { itemsDone, routineFromMobility } from '../../shared/mobilityRoutine';
-import { formatRange, getExercise, getSession, resolveStrengthSession } from '../../shared/resolve';
+import { getExercise, getSession, resolveStrengthSession } from '../../shared/resolve';
 import { scheduledOf } from '../../shared/schedule';
 import { CoachNotes } from '../components/CoachNotes';
 import { ExerciseBlock, splitLabel } from '../components/ExerciseBlock';
@@ -39,7 +39,6 @@ import { currentExercise, exerciseSteps, isComplete, mobilityProgress, totalProg
 import { plannedRpe } from '../logic/summary';
 import { Ambient } from '../ui/Ambient';
 import { ButtonLink, PrimaryButton, SecondaryButton, TextButton } from '../ui/Button';
-import { HeroNumber } from '../ui/HeroNumber';
 import { Segmented } from '../ui/Segmented';
 import { Sheet } from '../ui/Sheet';
 import { backFrom } from '../lib/back';
@@ -290,6 +289,7 @@ export function SessionPage() {
   return (
     <main className={`mx-auto max-w-xl px-4 lg:max-w-[704px] ${timerFor && listing ? (timerCompact ? 'pb-36' : 'pb-[26rem]') : 'pb-safe'}`}>
       {listing && tone === 'strength' && <Ambient tone="stage" />}
+      {(workout.type === 'løb' || workout.type === 'cardio') && tone !== 'pain' && <Ambient own tone="run" />}
       {listing && (
         <>
           <h1 className="sr-only">{name}</h1>
@@ -407,7 +407,6 @@ export function SessionPage() {
         </>
       )}
 
-      {!stepped && session && (session.kind === 'løb' || session.kind === 'cardio') && <RunHeader workout={workout} plan={plan} session={session} />}
       {!stepped && (session?.kind === 'løb' || session?.kind === 'cardio') && (
         <RunLog workout={workout} session={session} scheduled={scheduledOf(plan.weeks.find((w) => w.weekNo === workout.week_no), session.id, workout.planned_day)} />
       )}
@@ -483,13 +482,4 @@ function MobilitySection({
       <MobilityBlockCard plan={plan} title={plan.mobility!.name} kicker={warmup ? 'Morgenrunden' : undefined} checks={checks} onToggle={onToggle} progress={progress} />
     </section>
   );
-}
-
-/** Løb: målet som heltetal. */
-function RunHeader({ workout, plan, session }: { workout: Workout; plan: Plan; session: Session }) {
-  const scheduled = scheduledOf(plan.weeks.find((w) => w.weekNo === workout.week_no), session.id, workout.planned_day);
-  const km = scheduled?.targetKm;
-  const min = scheduled?.targetMin;
-  if (!km && !min) return null;
-  return <HeroNumber className="mb-4 px-1" label="Mål" value={km ? formatRange(km) : formatRange(min)} unit={km ? 'km' : 'min'} />;
 }

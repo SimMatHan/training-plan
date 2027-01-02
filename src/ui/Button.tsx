@@ -23,7 +23,7 @@ export const smallButton = (variant: Variant, className = '') => `${base} ${look
 export const roundButton = `${base} ${look.secondary} size-11 shrink-0 rounded-full`;
 
 /** Lille rødt tekstlink ("Åbn", "Hele skærmen"). Trykfladen er 44 px høj, uden at linket fylder mere i linjen. */
-export const textLink = 'relative inline-flex shrink-0 items-center text-footnote font-semibold text-brand-ink underline-offset-4 before:absolute before:-inset-x-2 before:-inset-y-3 hover:underline';
+export const textLink = 'relative inline-flex shrink-0 items-center text-footnote font-semibold text-brand-ink underline-offset-4 before:absolute before:-inset-x-2 before:-inset-y-3.25 hover:underline';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { children: ReactNode };
 

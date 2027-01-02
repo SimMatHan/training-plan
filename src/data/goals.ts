@@ -119,6 +119,13 @@ export function useGoalDetail(slug: string, own: boolean, uuid: string | undefin
   return { detail: remote.value, savedAt: remote.savedAt, offline: remote.offline };
 }
 
+/** Milepælene på vejen til ét mål (egne fra telefonen, ellers fra API'et), også dem uden mål, fx en ferie. */
+export function useGoalMilestones(slug: string, own: boolean, uuid: string | undefined, data?: ProgressData): GoalMilestone[] {
+  const { detail } = useGoalDetail(slug, own, own ? undefined : uuid);
+  if (!uuid) return [];
+  return own ? (data?.milestones ?? []).filter((m) => m.goal_uuid === uuid || m.goal_uuid == null) : (detail?.milestones ?? []);
+}
+
 /** En metriks serie (graferne). */
 export function useMetricSeries(slug: string, own: boolean, key: string | null, data?: ProgressData): MetricSeries | undefined {
   const remote = useRemote<MetricSeries>(own || !key ? undefined : slug, key ? `/metrics/${encodeURIComponent(key)}?from=${addDays(todayIso(), -365)}` : null);
