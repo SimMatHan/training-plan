@@ -1,16 +1,17 @@
 import { DotsThree } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { Link } from 'wouter';
-import type { Plan, Session, Week } from '../../shared/plan.schema';
+import type { NumRange, Plan, Session, Week } from '../../shared/plan.schema';
 import type { Workout } from '../../shared/records.schema';
-import { dateOfDay, getSession } from '../../shared/resolve';
+import { dateOfDay, formatRange, getSession } from '../../shared/resolve';
 import { effectiveSessions, type EffectiveSession } from '../../shared/schedule';
 import { useWorstLights } from '../data/health';
 import { useWeekOverrides } from '../data/schedule';
 import { statusOf, useWeekWorkouts } from '../data/workouts';
 import { formatShort, todayIso, weekday, WEEKDAYS_SHORT } from '../lib/dates';
-import { sessionDetail, sessionTitle } from '../lib/sessions';
+import { plannedKm, sessionDetail, sessionTitle } from '../lib/sessions';
 import { sessionCategory } from '../logic/category';
+import { formatDecimal } from '../logic/numbers';
 import { formatDuration } from '../logic/pace';
 import { dayState } from '../logic/progress';
 import { IconTile } from '../ui/IconTile';
@@ -35,6 +36,24 @@ function Day({ date, today, href }: { date: string; today: boolean; href?: strin
       {content}
     </Link>
   );
+}
+
+const kmText = (km: number) => `${formatDecimal(Math.round(km * 100) / 100)} km`;
+
+/** Løbets kilometer: "5 km" før løbet, "5,25 km af 5 km" efter. Null uden distance. */
+function RunKm({ planned, run, done, muted }: { planned: NumRange | null; run: number | null; done: boolean; muted: boolean }) {
+  const plan = planned && formatRange(planned, ' km');
+  const strong = `font-semibold ${muted ? '' : 'text-ink'}`;
+  if (run != null)
+    return (
+      // Egen linje: "5,25 km af 5 km" og koden er for langt til én på en telefon.
+      <span className="block">
+        <span className={strong}>{kmText(run)}</span>
+        {plan && ` af ${plan}`}
+      </span>
+    );
+  // Afsluttet uden distance: tallet er planens, ikke det, der blev løbet.
+  return done ? <>{plan} planlagt</> : <span className={strong}>{plan}</span>;
 }
 
 /**
@@ -65,8 +84,11 @@ export function WeekSessions({ plan, week, today = todayIso() }: { plan: Plan; w
             missed && 'Misset',
             s.moved && `Flyttet fra ${WEEKDAYS_SHORT[s.plannedDay]}`,
             status === 'i-gang' && 'I gang',
-            !skipped && sessionDetail(s, session),
+            !skipped && sessionDetail(s, session, { km: false }),
           ].filter(Boolean);
+          const planned = plannedKm(s, session);
+          const run = session.kind === 'løb' || session.kind === 'cardio' ? (workout?.distance_km ?? null) : null;
+          const showKm = !skipped && (run != null || planned != null);
           return (
             <InsetRow key={`${s.sessionId}-${s.plannedDay}`} current={state === 'today'} chevron={false} className="gap-2.5">
               {/* Under 360 px (lille iPhone) står dagen over titlen, så navnet får plads. */}
@@ -77,6 +99,8 @@ export function WeekSessions({ plan, week, today = todayIso() }: { plan: Plan; w
                   title={sessionTitle(session)}
                   detail={
                     <>
+                      {showKm && <RunKm planned={planned} run={run} done={status === 'lavet'} muted={missed} />}
+                      {showKm && run == null && notes.length > 0 && ' · '}
                       {notes.join(' · ')}
                       {light && (
                         <span className="mt-0.5 block">
@@ -120,7 +144,14 @@ export function WeekSessions({ plan, week, today = todayIso() }: { plan: Plan; w
                 <InsetRow key={w.uuid} href={`/session/${w.uuid}`} className="gap-2.5">
                   <Day date={w.date} today={w.date === today} />
                   <IconTile category={sessionCategory({ kind: 'cardio', colorKey: 'run' })} />
-                  <RowText title={w.activity ?? 'Anden aktivitet'} detail={w.duration_sec ? formatDuration(w.duration_sec) : w.finished_at ? 'Lavet' : 'I gang'} />
+                  <RowText title={w.activity ?? 'Anden aktivitet'} detail={
+                      <>
+                        {w.type === 'løb' && w.distance_km != null && <span className="font-semibold text-ink">{kmText(w.distance_km)}</span>}
+                        {w.type === 'løb' && w.distance_km != null && ' · '}
+                        {w.duration_sec ? formatDuration(w.duration_sec) : w.finished_at ? 'Lavet' : 'I gang'}
+                      </>
+                    }
+                  />
                   {light && <StatusLight light={light} />}
                 </InsetRow>
               );
