@@ -67,7 +67,7 @@ function doseText(plan: Plan, exerciseId: string, dose: Dose) {
   return ex ? [formatDose(ex, dose), formatIntensity(dose), `pause ${dose.restSec} s`].filter(Boolean).join(', ') : '?';
 }
 
-/** Smerte pr. træning og monitor: [{ monitor: "Venstre lyske", under: 2, morgen: 1, lys: "grøn" }]. */
+/** Smerte pr. træning og monitor: [{ monitor: "Højre knæ", under: 2, morgen: 1, lys: "grøn" }]. */
 type PainOf = (workoutUuid: string) => { monitor: string; under: number | null; morgen: number | null; lys: PainLight }[];
 
 /** Trafiklyset pr. træning, beregnet over hele historikken med hver monitors grænser (shared/painRules.ts). */
@@ -147,12 +147,16 @@ export interface ToolDef<S extends z.ZodObject = z.ZodObject> {
   description: string;
   input: S;
   readOnly: boolean;
-  /** Kræver rollen ejer (fx log_lob). */
+  /** Kræver rollen ejer: værktøjet skriver i loggen. En træner kan kun læse og foreslå. */
   ownerOnly?: boolean;
+  /** Gemmer data fra COROS på Claude-kontoen. Kun når det er atletens eget ur (athletes.claude_coros). */
+  claudeCorosOnly?: boolean;
   run: (ctx: ToolContext, input: z.output<S>) => Promise<Record<string, unknown>>;
 }
 
 const tool = <S extends z.ZodObject>(def: ToolDef<S>) => def as unknown as ToolDef;
+
+const NO_PLAN = 'Ingen aktiv plan endnu. Hent profilen med hent_profil, og foreslå den første plan med foreslaa_ny_plan.';
 
 const Uge = z.int().min(1).max(60);
 const Tekst = (max: number) => z.string().trim().min(1).max(max);
@@ -176,7 +180,7 @@ const smerteTrend = tool({
   name: 'hent_smertetrend',
   title: 'Smerte-trend',
   description:
-    'Smerte pr. monitor (fx "Venstre lyske") og træning: score under træning og morgenen efter (0–10) og trafiklys (grøn, gul, rød, afventer, ukendt), ' +
+    'Smerte pr. monitor (fx "Højre knæ") og træning: score under træning og morgenen efter (0–10) og trafiklys (grøn, gul, rød, afventer, ukendt), ' +
     'monitorens grænser og tendensen i morgenscorerne. Lyset beregnes ved hvert kald, så al historik følger den gældende regel. ' +
     PAIN_RULE,
   input: z.object({ fra: IsoDate.optional().describe('Fra og med dato (YYYY-MM-DD). Standard: planens start.') }),
@@ -203,6 +207,11 @@ const smerteTrend = tool({
     };
   },
 });
+
+const LOG_RUN =
+  'Logger et løb i appen. Brug KUN når atleten selv beder om det (kræver at forbindelsen er atletens egen, ikke en træners). ' +
+  'Angiv sessionId (fra hent_uge), hvis løbet er en planlagt session; ellers logges det som et løb uden for planen, også uden en aktiv plan. ' +
+  'Svarer med det oprettede.';
 
 export const TOOLS: ToolDef[] = [
   tool({
@@ -264,10 +273,16 @@ export const TOOLS: ToolDef[] = [
           corosBesked:
             direct.status === 'aktiv'
               ? `Nyeste COROS-måling er ${coros.ageDays} dage gammel, selv om Træningsnav er forbundet direkte. Se Datakilder i appen`
-              : `Nyeste COROS-måling er ${coros.ageDays} dage gammel. Hent nye med COROS og gem dem med gem_coros_data`,
+              : !athlete.claude_coros
+                ? `Nyeste COROS-måling er ${coros.ageDays} dage gammel. Nye kommer, når uret forbindes under Datakilder i appen`
+                : `Nyeste COROS-måling er ${coros.ageDays} dage gammel. Hent nye med COROS og gem dem med gem_coros_data`,
         }),
       };
-      if (!active) return { ...base, plan: 'Ingen aktiv plan endnu. Hent profilen med hent_profil og lav en plan med foreslaa_ny_plan.' };
+      if (!active) {
+        // Uden plan er der ingen uger: vis det, der er logget, så Claude kan bygge videre på det.
+        const [workouts, painOf] = await Promise.all([listWorkouts(db, athlete.id, { from: addDays(today, -27) }), painLookup(ctx)]);
+        return { ...base, plan: NO_PLAN, træningerSeneste28Dage: workouts.map((w) => ({ ...runOut(w, null, painOf), session: w.activity ?? w.type, type: w.type })) };
+      }
       const { meta, plan } = active;
       const week = weekForDate(plan, today);
       let uge: unknown = null;
@@ -366,7 +381,9 @@ export const TOOLS: ToolDef[] = [
     }),
     readOnly: true,
     async run({ db, athlete }, { version, sti }) {
-      const { meta, plan } = version ? await getPlanVersion(db, athlete.id, version) : await getActivePlan(db, athlete.id);
+      const found = version ? await getPlanVersion(db, athlete.id, version) : await findActivePlan(db, athlete.id);
+      if (!found) return { plan: NO_PLAN };
+      const { meta, plan } = found;
       if (sti !== undefined) {
         try {
           return { version: meta.version, sti, json: getAt(plan, sti) };
@@ -448,8 +465,10 @@ export const TOOLS: ToolDef[] = [
     readOnly: true,
     async run(ctx, { uge }) {
       const { db, athlete } = ctx;
-      const [{ plan }, summary, view, workouts, notes, pain] = await Promise.all([
-        getActivePlan(db, athlete.id),
+      const active = await findActivePlan(db, athlete.id);
+      if (!active) return { uge, plan: NO_PLAN };
+      const { plan } = active;
+      const [summary, view, workouts, notes, pain] = await Promise.all([
         getWeeklySummary(db, athlete.id, uge),
         getWeek(db, athlete.id, uge),
         listWorkouts(db, athlete.id, { weekNo: uge }),
@@ -522,7 +541,7 @@ export const TOOLS: ToolDef[] = [
     title: 'Historik for én øvelse',
     description:
       'Hver gang en øvelse er logget, nyeste først: dato, uge, sæt med vægt/reps/side, RPE, note, valgt mulighed (for "X eller Y"-øvelser), og om "Klar til mere vægt" var udløst. ' +
-      'Brug list_ovelser for at finde exerciseId, fx "enbens-rdl".',
+      'Brug list_ovelser for at finde exerciseId, fx "squat".',
     input: z.object({
       exerciseId: Slug.max(80).describe('Øvelsens id fra list_ovelser'),
       antal: z.int().min(1).max(100).default(10).describe('Hvor mange gange (standard 10)'),
@@ -570,8 +589,9 @@ export const TOOLS: ToolDef[] = [
     input: z.object({}),
     readOnly: true,
     async run({ db, athlete }) {
-      const { plan } = await getActivePlan(db, athlete.id);
-      return { øvelser: plan.exercises.map((e) => ({ exerciseId: e.id, navn: e.name, type: KIND[e.kind], prSide: e.perSide || null, fokus: e.focus })) };
+      const active = await findActivePlan(db, athlete.id);
+      if (!active) return { plan: NO_PLAN };
+      return { øvelser: active.plan.exercises.map((e) => ({ exerciseId: e.id, navn: e.name, type: KIND[e.kind], prSide: e.perSide || null, fokus: e.focus })) };
     },
   }),
 
@@ -583,7 +603,7 @@ export const TOOLS: ToolDef[] = [
     name: 'hent_mobilitet',
     title: 'Mobilitetstests',
     description:
-      'Alle målinger pr. mobilitetstest (fx knee-to-wall i cm, højre og venstre). For tests pr. side vises forskellen venstre − højre over tid.',
+      'Alle målinger pr. mobilitetstest (fx ankelbevægelighed i cm, højre og venstre). For tests pr. side vises forskellen venstre − højre over tid.',
     input: z.object({}),
     readOnly: true,
     async run({ db, now, athlete }) {
@@ -675,7 +695,7 @@ export const TOOLS: ToolDef[] = [
     title: 'Foreslå ændret overvågning',
     description:
       'Foreslår at tilføje eller deaktivere en smerte-monitor (fx "Højre knæ"), ændre en monitors trafiklysgrænser, eller tilføje/deaktivere en ' +
-      'mobilitetstest (fx "Knee-to-wall", cm, pr. side). Grænserne (aendr_graenser) er højeste score der stadig er grøn og gul, under træning og ' +
+      'mobilitetstest (fx "Ankelbevægelighed", cm, pr. side). Grænserne (aendr_graenser) er højeste score der stadig er grøn og gul, under træning og ' +
       'morgenen efter, hele tal 0–10, grøn højst lig gul; udeladte felter beholder deres værdi. Godkendes i appen som andre forslag. ' +
       'Id\'er og nuværende grænser findes med hent_profil.',
     input: z.object({
@@ -720,7 +740,7 @@ export const TOOLS: ToolDef[] = [
     description:
       'Laver en yoga-/mobilitetsrutine og lægger den i planen som en session, ligesom resten af træningen: hvor lang tid (minutter), hvilke områder ' +
       'der skal blive mere mobile (omraader), og hvor ofte (gangePrUge, evt. faste dage). Appen afspiller rutinen med figur, nedtælling og lyde ' +
-      'ved skift, på telefonen eller castet til et TV. Mobilitetstestene (fx knee-to-wall) tages automatisk med: et område med en test kommer med, ' +
+      'ved skift, på telefonen eller castet til et TV. Mobilitetstestene tages automatisk med: et område med en test kommer med, ' +
       'og den strammeste side får længere tid og tages først. Spørger atleten om immobilitet et sted, så tag området med i omraader. ' +
       'Uden stillinger bygger appen rutinen selv (åbning, fokusområderne på skift, afslutning) så den rammer tiden; med stillinger (poseId fra ' +
       'list_yogastillinger) bruges din rækkefølge og dine tider. Dagene vælges jævnt fordelt og helst på dage uden styrke. Angiv sessionId for at ' +
@@ -808,10 +828,8 @@ export const TOOLS: ToolDef[] = [
     name: 'log_lob',
     title: 'Log et løb',
     description:
-      'Logger et løb i appen. Brug KUN når atleten selv beder om det (kræver at forbindelsen er atletens egen, ikke en træners). ' +
-      'Angiv sessionId (fra hent_uge), hvis løbet er en planlagt session; ellers logges det som et løb uden for planen. ' +
-      'Et løb fra uret logges med corosActivityId (labelId fra COROS): findes et løb med samme aktivitet allerede, oprettes intet, og det eksisterende returneres. ' +
-      'Svarer med det oprettede.',
+      LOG_RUN +
+      ' Et løb fra uret logges med corosActivityId (labelId fra COROS): findes et løb med samme aktivitet allerede, oprettes intet, og det eksisterende returneres.',
     input: z.object({
       dato: IsoDate.optional().describe('YYYY-MM-DD. Standard: i dag'),
       distanceKm: z.number().positive().max(100),
@@ -824,14 +842,15 @@ export const TOOLS: ToolDef[] = [
         .optional()
         .describe('Smerte under løbet pr. monitor (id fra hent_profil), 0–10'),
       note: z.string().trim().max(1000).optional(),
-      sessionId: Slug.max(80).optional().describe('Planens løbesession i ugen, fx "t1"'),
+      sessionId: Slug.max(80).optional().describe('Planens løbesession i ugen (sessionId fra hent_uge)'),
       corosActivityId: z.string().trim().min(1).max(40).optional().describe('Aktivitetens id i COROS (labelId), så løbet aldrig logges to gange'),
     }),
     readOnly: false,
     ownerOnly: true,
     async run(ctx, i) {
       const { db, now, athlete } = ctx;
-      const { plan } = await getActivePlan(db, athlete.id);
+      if (i.corosActivityId && !athlete.claude_coros) throw new ForbiddenError(notOwnWatch(athlete));
+      const plan = (await findActivePlan(db, athlete.id))?.plan ?? null;
       const { workout, existing } = await logRun(
         db,
         athlete.id,
@@ -857,7 +876,7 @@ export const TOOLS: ToolDef[] = [
     name: 'skriv_note',
     title: 'Skriv en note til atleten',
     description:
-      'Efterlader en note i appen, knyttet til en uge, en session i en uge, eller generel (uden uge). Brug når der bliver bedt om det, ' +
+      'Efterlader en note i appen (kræver atletens egen forbindelse, ikke en træners), knyttet til en uge, en session i en uge, eller generel (uden uge). Brug når der bliver bedt om det, ' +
       'eller når en kort påmindelse hører til en bestemt uge eller session. Noten vises, til atleten lukker den.',
     input: z.object({
       tekst: Tekst(2000),
@@ -865,6 +884,7 @@ export const TOOLS: ToolDef[] = [
       sessionId: Slug.max(80).optional().describe('Session i ugen, fx "styrke-a". Uden uge bruges denne uge.'),
     }),
     readOnly: false,
+    ownerOnly: true,
     async run({ db, now, athlete }, { tekst, uge, sessionId }) {
       let weekNo = uge ?? null;
       if (sessionId && weekNo === null) {
@@ -879,8 +899,22 @@ export const TOOLS: ToolDef[] = [
   ...GOAL_TOOLS,
 ];
 
+const notOwnWatch = (athlete: Pick<Athlete, 'name'>) =>
+  `COROS på denne Claude-konto er ikke sat som ${genitive(athlete.name)} ur, så intet derfra kan gemmes her. ${athlete.name} kan ændre det i appen under Indstillinger → Claude`;
+
+/**
+ * Værktøjerne forbindelsen viser. Flere atleter kan dele én Claude-konto, hvor COROS er den enes ur: for de andre vises
+ * gem_coros_data og corosActivityId slet ikke. Det gamle hent_lysketrend vises kun, hvor der er en lyske-monitor.
+ */
+export async function visibleTools(db: D1Database, athlete: Athlete): Promise<ToolDef[]> {
+  const groin = (await listMonitors(db, athlete.id)).some((m) => /lyske/i.test(m.label));
+  return TOOLS.filter((t) => (t.name !== 'hent_lysketrend' || groin) && (!t.claudeCorosOnly || athlete.claude_coros)).map((t) =>
+    t.name === 'log_lob' && !athlete.claude_coros ? { ...t, description: LOG_RUN, input: t.input.omit({ corosActivityId: true }) } : t,
+  );
+}
+
 /** Navn og instruktioner for forbindelsen, så Claude ved hvis data den indeholder. */
-export function serverInfo(athlete: Pick<Athlete, 'name'>, role: Role) {
+export function serverInfo(athlete: Pick<Athlete, 'name' | 'claude_coros'>, role: Role) {
   const whose = genitive(athlete.name);
   return {
     name: `Træningsnav – ${athlete.name}`,
@@ -893,9 +927,11 @@ export function serverInfo(athlete: Pick<Athlete, 'name'>, role: Role) {
       `Mål og fremdrift: hent_maal, hent_maalfremdrift og hent_metrik (list_metrikker viser metrikkerne). Nye eller ændrede mål og milepæle foreslås med foreslaa_maal og venter på ${genitive(athlete.name)} godkendelse; gæt aldrig mål, tider eller datoer. ` +
       'Smerte-trafiklyset går forud for al fremdrift. ' +
       (role === 'ejer'
-        ? 'Målinger fra COROS gemmes med gem_coros_data (fra dagen efter corosSenest i hent_status), og løb fra uret logges med log_lob og corosActivityId. ' +
+        ? (athlete.claude_coros
+            ? 'Målinger fra COROS gemmes med gem_coros_data (fra dagen efter corosSenest i hent_status), og løb fra uret logges med log_lob og corosActivityId. '
+            : `Andre connectorer på Claude-kontoen (fx COROS) er ikke ${whose} data: brug dem aldrig om ${athlete.name}, og gem intet derfra. `) +
           'log_lob og skriv_note bruges kun, når der bliver bedt om det.'
-        : `Du er forbundet som træner: du kan læse og foreslå, men ikke logge løb for ${athlete.name}.`),
+        : `Du er forbundet som træner: du kan læse og foreslå, men ikke logge løb, skrive noter eller gemme målinger for ${athlete.name}.`),
   };
 }
 
@@ -936,6 +972,7 @@ export async function callTool(ctx: ToolContext, name: string, args: unknown): P
   else
     try {
       if (def.ownerOnly && ctx.role !== 'ejer') throw new ForbiddenError(`${def.name} kan kun bruges på ${genitive(ctx.athlete.name)} egen forbindelse, ikke som træner`);
+      if (def.claudeCorosOnly && !ctx.athlete.claude_coros) throw new ForbiddenError(notOwnWatch(ctx.athlete));
       const input = def.input.parse(args ?? {});
       result = { ok: true, text: JSON.stringify(compact({ atlet, ...(await def.run(ctx, input)) })) };
     } catch (e) {

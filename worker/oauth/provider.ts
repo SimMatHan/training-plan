@@ -55,7 +55,7 @@ export async function handleOAuth(request: Request, env: Env, ctx: ExecutionCont
 
   // Fase 3's fælles /mcp findes ikke længere: hver atlet har sin egen forbindelse.
   if (pathname === '/mcp' || pathname === '/mcp/' || pathname === `${PROTECTED_RESOURCE_PREFIX}/mcp`)
-    return text('Træningsnav har nu én forbindelse pr. atlet. Brug https://<domæne>/mcp/<atlet>, fx /mcp/simon (se README).', 410);
+    return text('Træningsnav har nu én forbindelse pr. atlet. Brug https://<domæne>/mcp/<atlet> (adressen står i appen under Indstillinger → Claude).', 410);
 
   const origin = url.origin;
   const allowLocalhost = env.OAUTH_ALLOW_LOCALHOST === 'true';

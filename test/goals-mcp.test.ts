@@ -159,6 +159,6 @@ describe('mål via MCP', () => {
     expect(k).toMatchObject({ atlet: { slug: w.karo.slug }, naesteAMaal: 'intet aktivt A-mål', corosSenest: 'ingen målinger fra COROS endnu' });
     expect(k.aktive).toBeUndefined();
     expect((await callAs('karo', 'ejer', 'hent_metrik', { metricKey: 'vo2max' })).json.punkter).toBeUndefined();
-    expect((await callAs('karo', 'ejer', 'hent_maalfremdrift')).error).toBe('ikke-fundet');
+    expect((await callAs('karo', 'ejer', 'hent_maalfremdrift')).json.maal).toContain('Intet aktivt A-mål');
   });
 });

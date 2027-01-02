@@ -43,6 +43,8 @@ export interface Profile {
   mobilityTests: MobilityTest[];
   /** Øvelserne atleten følger i Mål (exerciseId). Tom = ikke valgt. Mangler i en profil cachet før migration 0017. */
   followedExercises?: string[];
+  /** COROS på atletens Claude-konto er atletens eget ur, så Claude må gemme målinger derfra. Mangler i en ældre kopi. */
+  claudeCoros?: boolean;
 }
 
 export interface AccessEntry {

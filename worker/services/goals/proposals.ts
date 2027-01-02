@@ -258,7 +258,7 @@ async function dryRun(db: D1Database, athleteId: number, ops: GoalOp[], today: s
   for (const uuid of touchedGoals) {
     const g = goals.get(uuid)!;
     if (g.status === 'aktiv' && g.metric_key === null && !live.some((c) => c.parent_uuid === g.uuid && c.kind === 'proces' && c.status === 'aktiv'))
-      throw new ValidationError(`"${g.title}" har intet tal: tilføj et procesmål i samme forslag (fx lysken grøn i 85 % af sessionerne)`);
+      throw new ValidationError(`"${g.title}" har intet tal: tilføj et procesmål i samme forslag (fx smertefri (grøn) i 85 % af sessionerne)`);
   }
   // Et procesmål der bliver droppet eller nået kan efterlade et mål uden tal uden procesmål.
   for (const uuid of touchedGoals) {

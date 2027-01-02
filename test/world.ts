@@ -88,3 +88,80 @@ export async function call(w: World, who: Person | null, path: string, init: { m
 export function fetchWorker(w: World, path: string, init: RequestInit = {}) {
   return worker.fetch(new Request(path.startsWith('http') ? path : `${ORIGIN}${path}`, init), w.env as never, { waitUntil() {}, passThroughOnException() {} } as never);
 }
+
+// ─── Claude: OAuth og MCP ───────────────────────────────────────────────────
+
+export const CLAUDE = 'https://claude.ai/api/mcp/auth_callback';
+const VERIFIER = 'a'.repeat(64);
+const b64url = (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const FORM = { 'Content-Type': 'application/x-www-form-urlencoded' };
+
+export interface Connection {
+  client: string;
+  access: string;
+  refresh: string;
+}
+
+/** Registrerer en klient, som claude.ai gør det. */
+export async function registerClient(w: World): Promise<string> {
+  const reg = await fetchWorker(w, '/oauth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ redirect_uris: [CLAUDE], token_endpoint_auth_method: 'none', client_name: 'Claude' }),
+  });
+  if (reg.status !== 201) throw new Error(`Registrering: ${reg.status}`);
+  return ((await reg.json()) as { client_id: string }).client_id;
+}
+
+/** Forespørgslen til /authorize for /mcp/<slug>. */
+export async function authorizeQuery(w: World, slug: string, client?: string) {
+  const client_id = client ?? (await registerClient(w));
+  const code_challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(VERIFIER)));
+  const resource = `${ORIGIN}/mcp/${slug}`;
+  return { client: client_id, resource, query: new URLSearchParams({ response_type: 'code', client_id, redirect_uri: CLAUDE, state: 'st', code_challenge, code_challenge_method: 'S256', resource }) };
+}
+
+async function token(w: World, client: string, body: Record<string, string>): Promise<Connection> {
+  const res = await fetchWorker(w, '/oauth/token', { method: 'POST', headers: FORM, body: new URLSearchParams({ client_id: client, ...body }) });
+  if (res.status !== 200) throw new Error(`Token: ${res.status} ${await res.text()}`);
+  const t = (await res.json()) as { access_token: string; refresh_token: string };
+  return { client, access: t.access_token, refresh: t.refresh_token };
+}
+
+/** Hele OAuth-flowet som claude.ai: registrering, samtykke med app-session, token til /mcp/<slug>. */
+export async function oauthConnect(w: World, who: Person, slug: string, clientId?: string): Promise<Connection> {
+  const { client, resource, query } = await authorizeQuery(w, slug, clientId);
+  const page = await fetchWorker(w, `/authorize?${query}`, { headers: { Cookie: who.cookie } });
+  if (page.status !== 200) throw new Error(`Samtykke: ${page.status}`);
+  const html = await page.text();
+  const handle = html.match(/name="handle" value="([^"]+)"/)![1];
+  const consent = page.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  const post = await fetchWorker(w, `/authorize?${query}`, {
+    method: 'POST',
+    headers: { Cookie: `${who.cookie}; ${consent}`, Origin: ORIGIN, ...FORM },
+    body: new URLSearchParams({ handle, decision: 'approve' }),
+  });
+  if (post.status !== 302) throw new Error(`Godkendelse: ${post.status}`);
+  const code = new URL(post.headers.get('Location')!).searchParams.get('code')!;
+  return token(w, client, { grant_type: 'authorization_code', code, redirect_uri: CLAUDE, code_verifier: VERIFIER, resource });
+}
+
+export const oauthRefresh = (w: World, c: Connection, slug: string) =>
+  token(w, c.client, { grant_type: 'refresh_token', refresh_token: c.refresh, resource: `${ORIGIN}/mcp/${slug}` });
+
+/** Som når forbindelsen fjernes i claude.ai. */
+export async function oauthRevoke(w: World, c: Connection) {
+  const res = await fetchWorker(w, '/oauth/token', { method: 'POST', headers: FORM, body: new URLSearchParams({ client_id: c.client, token: c.refresh, token_type_hint: 'refresh_token' }) });
+  if (res.status !== 200) throw new Error(`Fjern: ${res.status} ${await res.text()}`);
+}
+
+export async function mcpCall(w: World, slug: string, accessToken: string, method = 'tools/call', params: unknown = { name: 'hent_profil', arguments: {} }) {
+  const res = await fetchWorker(w, `/mcp/${slug}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  const body = await res.text();
+  const json = body.startsWith('{') ? body : (body.match(/^data: (.*)$/m)?.[1] ?? '');
+  return { status: res.status, json: json ? (JSON.parse(json) as { result?: { content?: { text: string }[]; isError?: boolean; serverInfo?: { name: string } } }) : null };
+}

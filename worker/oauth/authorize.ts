@@ -4,10 +4,10 @@
 // Kun claude.ai's callback-URL'er accepteres som redirect_uri.
 import { AuthorizationError, CimdFetchError, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import type { Role } from '../../shared/athletes';
-import { sessionIdFrom } from '../auth';
+import { appOrigin, clearSessionCookie, sessionIdFrom } from '../auth';
 import type { Env } from '../env';
 import { getAthleteBySlug, getRole, type Athlete } from '../services/athletes';
-import { getSessionUser, type SessionUser } from '../services/users';
+import { deleteSession, getSessionUser, type SessionUser } from '../services/users';
 import { slugFromMcpPath } from '../mcp/server';
 import { CLAUDE_REDIRECT_URIS, isAllowedRedirect } from './redirects';
 
@@ -17,7 +17,8 @@ const SECURITY_HEADERS: Record<string, string> = {
   'Content-Type': 'text/html; charset=utf-8',
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer',
+  // Ikke no-referrer: så sender browseren "Origin: null" med formularen, og "Skift bruger" kan ikke tjekke den.
+  'Referrer-Policy': 'same-origin',
   'Cache-Control': 'no-store',
 };
 
@@ -56,24 +57,30 @@ function page(body: string, opts: { status?: number; headers?: Headers; allowLoc
 }
 
 
-const ROLE_TEXT: Record<Role, string> = { ejer: 'dig selv', traener: 'træner' };
+const ROLE_TEXT: Record<Role, string> = { ejer: 'ejer (det er dine egne data)', traener: 'træner (du kan læse og foreslå)' };
 const genitive = (name: string) => (/[sxz]$/i.test(name) ? `${name}'` : `${name}s`);
 
-function form(handle: string, opts: { athlete: Athlete; user: SessionUser; role: Role; clientName?: string; redirectHost?: string }): string {
+/** Egen formular, så "Skift bruger" hverken godkender eller afviser. `action` bærer anmodningen med til efter login. */
+const switchUser = (action: string) => `<form method="post" action="${escape(action)}">
+  <div class="row"><button type="submit" name="decision" value="switch">Skift bruger</button></div>
+</form>`;
+
+function form(handle: string, action: string, opts: { athlete: Athlete; user: SessionUser; role: Role; clientName?: string; redirectHost?: string }): string {
   const whose = genitive(opts.athlete.name);
   return `<h1>Giv Claude adgang til <strong>${escape(whose)}</strong> træningsdata?</h1>
-<p>Du logger ind som <strong>${escape(opts.user.name)}</strong> (${ROLE_TEXT[opts.role]}).</p>
+<p>Du er logget ind som <strong>${escape(opts.user.name)}</strong>. Din rolle: <strong>${ROLE_TEXT[opts.role]}</strong>.</p>
 <p>${opts.clientName ? `<strong>${escape(opts.clientName)}</strong> beder om adgang. ` : ''}Forbindelsen indeholder kun ${escape(whose)} plan og logs.
 Claude kan læse dem og foreslå ændringer, som ${escape(opts.athlete.name)} selv godkender i appen${opts.role === 'ejer' ? ', og logge løb og skrive noter' : ''}.
 Claude kan ikke slette noget eller aktivere en plan.</p>
 ${opts.redirectHost ? `<p>Adgangen sendes til <strong>${escape(opts.redirectHost)}</strong>.</p>` : ''}
-<form method="post" action="/authorize">
+<form method="post" action="${escape(action)}">
   <input type="hidden" name="handle" value="${escape(handle)}">
   <div class="row">
     <button type="submit" name="decision" value="deny">Afvis</button>
     <button type="submit" name="decision" value="approve" autofocus>Giv adgang</button>
   </div>
-</form>`;
+</form>
+${switchUser(action)}`;
 }
 
 /** Atleten som ressourcen (https://<domæne>/mcp/<slug>) peger på. */
@@ -90,7 +97,14 @@ export async function handleAuthorize(request: Request, env: Env, oauth: OAuthHe
   const message = (title: string, text: string, status: number) => show(`<h1>${escape(title)}</h1><p>${escape(text)}</p>`, status);
   const notAllowed = () => message('Ikke tilladt', 'Kun Claude (claude.ai) kan forbindes til Træningsnav.', 400);
   // Ingen adgang og ukendt atlet ser ens ud, så andre atleters eksistens ikke afsløres.
-  const noAccess = (user: SessionUser) => message('Ingen adgang', `${user.name} har ikke adgang til denne forbindelse.`, 403);
+  const noAccess = (user: SessionUser) =>
+    show(`<h1>Ingen adgang</h1><p>Du er logget ind som <strong>${escape(user.name)}</strong>, som ikke har adgang til denne forbindelse.</p>${switchUser(action)}`, 404);
+
+  const url = new URL(request.url);
+  const action = `/authorize${url.search}`;
+  // Log ind med passkey i appen og kom tilbage til samtykket.
+  const toLogin = (headers?: Record<string, string>) =>
+    new Response(null, { status: 302, headers: { Location: `/login?next=${encodeURIComponent(action)}`, 'Cache-Control': 'no-store', ...headers } });
 
   const sessionId = sessionIdFrom(request);
   const user = sessionId ? await getSessionUser(env.DB, sessionId) : null;
@@ -99,21 +113,23 @@ export async function handleAuthorize(request: Request, env: Env, oauth: OAuthHe
     if (request.method === 'GET') {
       const authRequest = await oauth.parseAuthRequest(request);
       if (!isAllowedRedirect(authRequest.redirectUri, allowLocalhost)) return notAllowed();
-      if (!user) {
-        // Log ind med passkey i appen og kom tilbage til samtykket.
-        const url = new URL(request.url);
-        return new Response(null, { status: 302, headers: { Location: `/login?next=${encodeURIComponent(url.pathname + url.search)}`, 'Cache-Control': 'no-store' } });
-      }
+      if (!user) return toLogin();
       const athlete = await athleteOf(env, authRequest.resource);
       const role = athlete ? await getRole(env.DB, user.id, athlete.id) : null;
       if (!athlete || !role) return noAccess(user);
       const details = await oauth.describeConsent(authRequest);
       const consent = await oauth.beginConsent(authRequest);
-      return show(form(consent.handle, { athlete, user, role, clientName: details.clientName, redirectHost: details.redirectHost }), 200, consent.headers);
+      return show(form(consent.handle, action, { athlete, user, role, clientName: details.clientName, redirectHost: details.redirectHost }), 200, consent.headers);
     }
 
     if (request.method === 'POST') {
       const data = await request.formData();
+      if (data.get('decision') === 'switch') {
+        // Kun serverens session i denne browser. Det, der ligger lokalt på enheden, røres ikke.
+        if (request.headers.get('Origin') !== appOrigin(env, request.url)) return message('Ikke tilladt', 'Forkert oprindelse.', 403);
+        if (sessionId) await deleteSession(env.DB, sessionId);
+        return toLogin({ 'Set-Cookie': clearSessionCookie() });
+      }
       const handle = String(data.get('handle') ?? '');
       if (data.get('decision') !== 'approve' || !user) {
         const denied = await oauth.denyConsent(request, handle);

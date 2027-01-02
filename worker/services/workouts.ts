@@ -8,7 +8,7 @@ import { assignToOccurrences, effectiveSessions, occurrenceKey } from '../../sha
 import { todayInCopenhagen } from './clock';
 import { ConflictError, ValidationError } from './errors';
 import { readTable } from './history';
-import { getActivePlan, getScheduleOverrides } from './plan';
+import { findActivePlan, getScheduleOverrides } from './plan';
 import { pushChanges } from './sync';
 
 /** Ikke-slettede træninger, ældste først. */
@@ -37,7 +37,7 @@ export const RunInput = z.object({
   avgHr: z.int().min(30).max(250).nullable().default(null),
   rpe: z.number().min(1).max(10).multipleOf(0.5).nullable().default(null),
   note: z.string().trim().max(1000).nullable().default(null),
-  /** Smerte under løbet pr. monitor (fx venstre lyske), 0–10. */
+  /** Smerte under løbet pr. monitor (fx højre knæ), 0–10. */
   pain: z.array(z.object({ monitorId: z.int().min(1), score: z.int().min(0).max(10) })).max(20).default([]),
   /** Planens løbesession (fx "t1"), hvis løbet er en planlagt session. */
   sessionId: z.string().nullable().default(null),
@@ -54,7 +54,9 @@ export type RunInput = z.input<typeof RunInput>;
  */
 /** Dagens planlagte løb (efter flytninger), når det ikke er logget. Null, når der er intet eller flere at vælge imellem. */
 export async function openRunSession(db: D1Database, athleteId: number, date: string): Promise<string | null> {
-  const { plan, startedAt } = await getActivePlan(db, athleteId);
+  const active = await findActivePlan(db, athleteId);
+  if (!active) return null;
+  const { plan, startedAt } = active;
   const week = weekForDate(plan, date);
   if (!week) return null;
   const weekday = ((new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1;
@@ -89,11 +91,14 @@ export async function logRun(
     const existing = await findRunByCorosId(db, athleteId, input.corosActivityId);
     if (existing) return { workout: existing, pain: [], existing: true };
   }
-  const { meta, plan, startedAt } = await getActivePlan(db, athleteId);
-  const week = weekForDate(plan, input.date);
+  // Uden en plan (en ny atlet) gemmes løbet som et løb uden for planen.
+  const active = await findActivePlan(db, athleteId);
+  const week = active && weekForDate(active.plan, input.date);
 
   let plannedDay: number | null = null;
   if (input.sessionId) {
+    if (!active) throw new ValidationError('Der er ingen plan endnu. Log løbet uden sessionId');
+    const { plan, startedAt } = active;
     if (!week) throw new ValidationError(`${input.date} ligger uden for planen, så løbet kan ikke knyttes til en session`);
     const session = plan.sessions.find((s) => s.id === input.sessionId);
     if (!session || session.kind !== 'løb') throw new ValidationError(`"${input.sessionId}" er ikke en løbesession i planen`);
@@ -116,7 +121,7 @@ export async function logRun(
     uuid: crypto.randomUUID(),
     planned_session_id: input.sessionId,
     planned_day: plannedDay,
-    plan_version: meta.version,
+    plan_version: active?.meta.version ?? null,
     week_no: week?.weekNo ?? null,
     date: input.date,
     started_at: null,

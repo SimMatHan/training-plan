@@ -4,6 +4,7 @@ import { usePlan } from '../data/plan';
 import { athleteApi, OfflineError } from '../lib/api';
 import { useMe } from '../lib/auth';
 import { ButtonLink, smallButton } from '../ui/Button';
+import { Switch } from '../ui/Field';
 import { Group, Subheading } from '../ui/InsetList';
 import { groupProps, SECTIONS } from './settingsSections';
 import { ErrorText, Muted } from '../ui/Screen';
@@ -24,7 +25,7 @@ const ERRORS: Record<NonNullable<McpAuditEntry['error']>, string> = {
  */
 export function ClaudeSection() {
   const me = useMe();
-  const { slug } = usePlan();
+  const { slug, profile, refresh } = usePlan();
   const [audit, setAudit] = useState<McpAuditEntry[]>();
   const [error, setError] = useState<string>();
   const [copied, setCopied] = useState<string>();
@@ -40,6 +41,16 @@ export function ClaudeSection() {
       setTimeout(() => setCopied(undefined), 2000);
     } catch {
       setError('Kunne ikke kopiere. Markér adressen og kopiér den manuelt.');
+    }
+  }
+
+  async function setClaudeCoros(claudeCoros: boolean) {
+    setError(undefined);
+    try {
+      await athleteApi(slug, '/profile', { method: 'PATCH', json: { claudeCoros } });
+      await refresh();
+    } catch (e) {
+      setError(e instanceof OfflineError ? 'Kræver net. Prøv igen, når der er forbindelse.' : (e as Error).message);
     }
   }
 
@@ -69,6 +80,15 @@ export function ClaudeSection() {
           );
         })}
       </ul>
+      {profile?.claudeCoros !== undefined && (
+        <>
+          <Subheading>COROS</Subheading>
+          <div className="mb-2 rounded-card bg-surface px-4 py-1.5">
+            <Switch label="COROS på min Claude-konto er mit eget ur" checked={profile.claudeCoros} onChange={(v) => void setClaudeCoros(v)} />
+          </div>
+          <Muted className="mb-4 px-1">Slå det kun til, hvis uret er dit. Deler I Claude-konto, kan COROS være den andens. Slået fra kan Claude ikke gemme målinger eller løb derfra hos dig.</Muted>
+        </>
+      )}
       <Subheading>Forslag</Subheading>
       <ButtonLink href="/forslag">Alle forslag</ButtonLink>
       <Subheading>Seneste kald fra Claude på din træning</Subheading>
