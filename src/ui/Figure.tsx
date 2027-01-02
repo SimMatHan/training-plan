@@ -15,6 +15,12 @@ function Limb({ s, joints, color, width = 6 }: { s: Skeleton; joints: Joint[]; c
   return <polyline points={joints.map((j) => s[j].join(',')).join(' ')} stroke={color} strokeWidth={width} {...LINE} />;
 }
 
+/** Kroppen fra hofte til nakke gennem ryggens midte, så en rund eller svajet ryg kan ses. */
+function spinePath({ hip, spine, neck }: Skeleton): string {
+  const control = [2 * spine[0] - (hip[0] + neck[0]) / 2, 2 * spine[1] - (hip[1] + neck[1]) / 2];
+  return `M${hip.join(',')} Q${control.join(',')} ${neck.join(',')}`;
+}
+
 /** Selve figuren. `tone` "ghost" tegner hele kroppen svagt (startstillingen bag slutstillingen). */
 function Body({ s, ghost = false }: { s: Skeleton; ghost?: boolean }) {
   const near = ghost ? FAR : NEAR;
@@ -23,7 +29,7 @@ function Body({ s, ghost = false }: { s: Skeleton; ghost?: boolean }) {
     <g opacity={ghost ? 0.35 : 1}>
       <Limb s={s} joints={['hip', 'kneeF', 'ankleF', 'toeF']} color={far} />
       <Limb s={s} joints={['shoulder', 'elbowF', 'wristF']} color={far} />
-      <Segment a={s.hip} b={s.neck} color={near} width={8} />
+      <path d={spinePath(s)} stroke={near} strokeWidth={8} {...LINE} />
       <circle cx={s.head[0]} cy={s.head[1]} r={8} fill={near} />
       <Limb s={s} joints={['hip', 'kneeN', 'ankleN', 'toeN']} color={near} />
       <Limb s={s} joints={['shoulder', 'elbowN', 'wristN']} color={near} />
@@ -68,6 +74,12 @@ function Gear({ props, s, layer }: { props: Prop[]; s: Skeleton; layer: 'back' |
           return (p.hands === 'naer' ? (['wristN'] as const) : (['wristF', 'wristN'] as const)).map((w) => (
             <rect key={`${i}${w}`} x={s[w][0] - 8} y={s[w][1] - 3.5} width={16} height={7} rx={2.5} fill={w === 'wristF' ? FAR : GEAR} />
           ));
+        if (p.kind === 'press') {
+          // Pil ned mod leddet: her presses der, uden at noget flytter sig.
+          const x = s[p.at][0] + (p.dx ?? 0);
+          const y = s[p.at][1] - 7;
+          return <path key={i} d={`M${x},${y - 20} V${y} M${x - 5},${y - 6} L${x},${y} L${x + 5},${y - 6}`} stroke={GEAR} strokeWidth={3} {...LINE} />;
+        }
         if (p.kind === 'band') return <Segment key={i} a={s[p.a]} b={s[p.b]} color={GEAR} width={2} />;
         if (p.kind === 'pad') return <rect key={i} x={s[p.at][0] - 7} y={s[p.at][1] - 3} width={14} height={7} rx={3} fill={GEAR} />;
         return null;
