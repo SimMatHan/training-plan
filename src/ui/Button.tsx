@@ -4,17 +4,17 @@ import { Link } from 'wouter';
 type Variant = 'primary' | 'secondary';
 
 const base =
-  'inline-flex items-center justify-center gap-2 select-none transition-[transform,opacity,background-color,filter] duration-150 ease-ios active:scale-[.98] active:opacity-90 disabled:pointer-events-none disabled:opacity-40';
+  'inline-flex items-center justify-center gap-2 select-none transition-[transform,opacity,background-color,filter] duration-100 ease-ios active:scale-[.97] active:opacity-90 disabled:pointer-events-none disabled:opacity-40';
 
 const look: Record<Variant, string> = {
-  // Gradienten er forbeholdt primærknappen (og få andre steder, se tokens.css).
-  primary: 'bg-brand text-on-brand hover:brightness-[1.06]',
+  // Gradienten er forbeholdt primærknappen (og få andre steder, se tokens.css). Én primærknap pr. skærm.
+  primary: 'bg-brand-button text-on-brand hover:brightness-[1.06]',
   // --fill i stedet for --surface-2: ellers forsvinder knappen på den grå baggrund.
   secondary: 'bg-fill text-ink hover:bg-fill-strong',
 };
 
-/** Stor knap: fuld bredde, 52 px, radius 14, tekst 17/600. */
-export const bigButton = (variant: Variant, className = '') => `${base} ${look[variant]} min-h-[52px] w-full rounded-button px-5 text-headline ${className}`;
+/** Stor knap: fuld bredde, 54 px, fuldt rund, tekst 17/600. */
+export const bigButton = (variant: Variant, className = '') => `${base} ${look[variant]} ${variant === 'primary' ? 'shadow-brand-button' : ''} min-h-[54px] w-full rounded-full px-5 text-headline ${className}`;
 
 /** Lille knap i en række (fx "Start"): min. 44 px høj, pilleformet. */
 export const smallButton = (variant: Variant, className = '') => `${base} ${look[variant]} min-h-11 rounded-full px-4 text-secondary font-semibold ${className}`;

@@ -3,7 +3,11 @@ import { CalendarDots, ChartLineUp, GearSix, Lightning } from '@phosphor-icons/r
 import { useState } from 'react';
 import type { Category } from '../logic/category';
 import { CATEGORY_LABEL } from '../logic/category';
+import { DEFAULT_THRESHOLDS, trafficLight } from '../../shared/painRules';
+import type { Tone } from '../logic/today';
+import { morningWord } from '../logic/today';
 import { wheelValues } from '../logic/wheel';
+import { Ambient } from './Ambient';
 import { Avatar } from './Avatar';
 import { PrimaryButton, SecondaryButton, SmallButton, TextButton } from './Button';
 import { ExerciseRow, TILE_INSET } from './ExerciseRow';
@@ -14,14 +18,58 @@ import { Card, Group, InsetList, InsetRow, RowText } from './InsetList';
 import { LargeTitle } from './LargeTitle';
 import { LineChart } from './LineChart';
 import { Ring } from './Ring';
+import { ScoreSlider } from './ScoreSlider';
 import { Segmented } from './Segmented';
 import { Sheet } from './Sheet';
-import { StatusLight } from './StatusLight';
+import { LIGHT_TEXT, StatusLight } from './StatusLight';
 import { TabBar } from './TabBar';
 import { Wheel } from './Wheel';
 
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as Category[];
 const POINTS = [12, 12.5, 13, 14, 14, 15, 16, 16, 17, 18].map((v, i) => ({ key: String(i), date: `2026-${String(8 + Math.floor(i / 4)).padStart(2, '0')}-${String(1 + (i % 4) * 7).padStart(2, '0')}`, value: v }));
+
+const TONES: [Tone, string][] = [
+  ['strength', 'Styrke'],
+  ['run', 'Løb'],
+  ['mobility', 'Mobilitet'],
+  ['rest', 'Hviledag'],
+  ['pain', 'Gul eller rød smerte'],
+];
+
+/** De fem baggrunde med glasset ovenpå: helte-kort og rund knap (fanebjælken står nederst på siden). */
+function Glass() {
+  return (
+    <Group title="Baggrund og glas">
+      <div className="grid gap-3">
+        {TONES.map(([tone, name]) => (
+          <div key={tone} className="relative isolate overflow-hidden rounded-hero p-4">
+            <Ambient tone={tone} inline />
+            <div className={`glass-hero flex items-center justify-between rounded-hero p-4 ${tone === 'strength' ? '' : 'glass-neutral'}`}>
+              <div>
+                <p className="text-card-title">{name}</p>
+                <p className="text-secondary text-ink-2">Tekst på glas-hero</p>
+              </div>
+              <span className="bg-fill grid h-11 place-items-center rounded-full px-4 text-secondary font-semibold">Neutral</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="relative isolate mt-3 flex h-24 items-center justify-around overflow-hidden rounded-hero">
+        <Ambient tone="strength" inline />
+        <span className="glass-float grid size-14 place-items-center rounded-full text-headline">float</span>
+        <span className="glass-bar grid h-14 place-items-center rounded-full px-5 text-headline">bar</span>
+        <span className="glass-sheet grid h-14 place-items-center rounded-card px-5 text-headline">sheet</span>
+      </div>
+    </Group>
+  );
+}
+
+/** Smerteskalaen: urørt (grå) og med grøn, gul og rød score. */
+function Score({ start }: { start: number | null }) {
+  const [v, setV] = useState(start);
+  const light = v === null ? undefined : trafficLight({ under: 0, morning: v }, DEFAULT_THRESHOLDS);
+  return <ScoreSlider label="Hvordan er venstre lyske i morges?" value={v} onChange={setV} light={light} words={light && `${LIGHT_TEXT[light]}: ${morningWord(v!, DEFAULT_THRESHOLDS)}`} />;
+}
 
 function Showcase() {
   const [seg, setSeg] = useState<'vaegt' | 'volumen'>('vaegt');
@@ -97,6 +145,16 @@ function Showcase() {
           </div>
         </Card>
       </Group>
+
+      <Group title="Smerteskala">
+        <Card className="grid gap-6">
+          {[null, 1, 4, 7].map((v) => (
+            <Score key={String(v)} start={v} />
+          ))}
+        </Card>
+      </Group>
+
+      <Glass />
 
       <Group title="Ring og status">
         <Card className="flex items-center gap-5">

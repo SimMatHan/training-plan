@@ -20,13 +20,13 @@ export function latestText(test: MobilityTest, last: MobilityPoint) {
 }
 
 /** Mobilitetstests på I dag: seneste resultat og påmindelse, når der skal måles. */
-export function MobilityCards() {
+export function MobilityCards({ className = 'mb-8 xl:mb-10' }: { className?: string }) {
   const tests = useMobilityTests();
   const trends = useMobilityTrends(tests);
   const reminderDays = useReminderDays();
   if (!trends?.length) return null;
   return (
-    <InsetList inset={TILE_INSET} className="mb-8 xl:mb-10">
+    <InsetList inset={TILE_INSET} className={className}>
       {trends.map(({ test, points }) => {
         const { due, days, last } = measurementDue(points, todayIso(), reminderDays);
         return (

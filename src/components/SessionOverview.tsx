@@ -65,7 +65,8 @@ function ProgressMark({ p }: { p: Progress }) {
 
 /**
  * Hele træningen på én skærm: mobilitet og alle øvelser med figur, dosering, sidste gang og
- * hvad der er nået i dag. I logningen springer et tryk på en række til øvelsen.
+ * hvad der er nået i dag. I logningen springer et tryk på en række til øvelsen;
+ * ellers åbner det øvelsens historik.
  */
 export function SessionOverview({
   open,
@@ -175,7 +176,7 @@ export function SessionOverview({
             const today = sets.filter((s) => s.exercise_id === e.exercise.id && s.done);
             const meta = [formatDose(e.exercise, e.dose), formatIntensity(e.dose), `pause ${e.dose.restSec} s`].filter(Boolean).join(' · ');
             return (
-              <InsetRow key={`${slot.slotId}-${ex.exercise.id}`} onClick={pick(slot.slotId)} chevron={false} current={current === slot.slotId} className="items-start!">
+              <InsetRow key={`${slot.slotId}-${ex.exercise.id}`} onClick={pick(slot.slotId)} href={onPick ? undefined : `/historik/oevelse/${e.exercise.id}`} chevron={false} current={current === slot.slotId} className="items-start!">
                 <span className="w-14 shrink-0 rounded-[10px] bg-bg p-0.5">
                   {ill ? <Figure illustration={ill} label="" className="block h-auto w-full" /> : <span className="block aspect-[5/4]" />}
                 </span>

@@ -10,14 +10,14 @@ const ROUND_TITLE: Record<MobilityRound, string> = { morgen: 'Morgen', aften: 'A
  * runde, uden for sessionerne. Den første runde, der ikke er lavet, står åben. Morgenrunden kan også
  * krydses af som opvarmning i en styrkesession; det er de samme afkrydsninger.
  */
-export function MobilityRounds({ plan, date }: { plan: Plan; date: string }) {
+export function MobilityRounds({ plan, date, className = 'mb-10' }: { plan: Plan; date: string; className?: string }) {
   const checks = useRoundChecks(date);
   const rounds = plan.mobility?.schedule;
   if (!plan.mobility || !rounds || !checks) return null;
   const progress = rounds.map((round) => mobilityProgress(plan, checks.filter((c) => c.round === round)));
   const first = progress.findIndex((p) => !isComplete(p));
   return (
-    <section aria-label={plan.mobility.name} className="mb-10 flex flex-col gap-3">
+    <section aria-label={plan.mobility.name} className={`flex flex-col gap-3 ${className}`}>
       {rounds.map((round, i) => (
         <MobilityBlockCard
           key={round}

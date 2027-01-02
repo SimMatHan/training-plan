@@ -8,10 +8,10 @@ import { sessionTitle } from '../lib/sessions';
 import { TextButton } from '../ui/Button';
 
 /** Noter fra Claude med "Luk". Sessionsnoter viser hvilken session de hører til. */
-export function CoachNotes({ notes, plan, showSession = true }: { notes: CoachNote[]; plan: Plan; showSession?: boolean }) {
+export function CoachNotes({ notes, plan, showSession = true, className = 'mb-10' }: { notes: CoachNote[]; plan: Plan; showSession?: boolean; className?: string }) {
   if (!notes.length) return null;
   return (
-    <section aria-label="Noter fra Claude" className="mb-10 flex flex-col gap-2">
+    <section aria-label="Noter fra Claude" className={`flex flex-col gap-2 ${className}`}>
       {notes.map((n) => {
         const session = n.session_id ? getSession(plan, n.session_id) : undefined;
         return (

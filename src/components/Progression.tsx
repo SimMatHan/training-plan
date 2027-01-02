@@ -1,6 +1,5 @@
 // Fremgang i Mål: km pr. uge mod planen, de øvelser man følger, og vægten. Vises også uden mål; "Sæt mål" åbner
 // formularen med metrikken valgt. Tal og datoer kommer altid fra brugeren.
-import { Barbell, Path, Scales } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import type { ChartsData } from '../../shared/charts';
@@ -60,7 +59,7 @@ function KmCard({ charts, own, readOnly, query, slug }: Props) {
   const any = km.weeks.some((x) => (x.actual ?? 0) > 0 || x.planned != null);
   const ran = w?.actual ?? 0;
   return (
-    <DashCard title="Km pr. uge" icon={Path} href={`/maal/graf/km${query}`} className="md:col-span-2">
+    <DashCard title="Km pr. uge" href={`/maal/graf/km${query}`} className="md:col-span-2">
       {any ? (
         <>
           <div className="mb-3 flex flex-wrap gap-x-6 gap-y-2">
@@ -166,7 +165,7 @@ function StrengthCard({ charts, own, readOnly, query }: Props) {
   const { exercises, chosen } = charts.progression;
   const [open, setOpen] = useState(false);
   return (
-    <DashCard title="Styrke" icon={Barbell} href={`/maal/graf/styrke${query}`}>
+    <DashCard title="Styrke" href={`/maal/graf/styrke${query}`}>
       {exercises.length ? (
         <>
           <ul>
@@ -253,7 +252,7 @@ function ExercisePickerSheet({ current, chosen, onClose }: { current: string[]; 
 function WeightCard({ charts, own, readOnly, query }: Props) {
   const { latest, change, goal, body } = charts.progression.weight;
   return (
-    <DashCard title="Vægt" icon={Scales} href={`/maal/graf/vaegt${query}`} note={latest ? dayLabel(latest.date, false) : undefined}>
+    <DashCard title="Vægt" href={`/maal/graf/vaegt${query}`} note={latest ? dayLabel(latest.date, false) : undefined}>
       {latest ? (
         <>
           <div className="mb-3 grid grid-cols-2 gap-x-4 gap-y-3">

@@ -1,7 +1,7 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 /** Fælles udseende for felter: --fill, radius 10, 44 px. */
-export const fieldClass = 'num min-h-11 w-full min-w-0 rounded-[10px] bg-fill px-3 text-body text-ink disabled:opacity-50';
+export const fieldClass = 'num min-h-11 w-full min-w-0 rounded-field bg-fill px-3 text-body text-ink disabled:opacity-50';
 
 export function TextField({ label, hint, className = '', ...rest }: InputHTMLAttributes<HTMLInputElement> & { label?: ReactNode; hint?: ReactNode }) {
   const id = useId();
@@ -93,7 +93,7 @@ export function ChoiceGrid<T extends string | number>({
               type="button"
               aria-pressed={selected}
               onClick={() => onChange(o)}
-              className={`num min-h-11 rounded-[10px] px-1 text-body transition-colors duration-150 ${selected ? 'bg-ink font-semibold text-surface' : 'bg-fill text-ink'}`}
+              className={`num min-h-11 rounded-field px-1 text-body transition-colors duration-150 ${selected ? 'bg-ink font-semibold text-surface' : 'bg-fill text-ink'}`}
             >
               {format(o)}
             </button>

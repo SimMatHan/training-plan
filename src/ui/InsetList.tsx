@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'wouter';
 
 /**
- * iOS "inset grouped": hvid flade, radius 16, ingen skygge. Separatorerne starter ved
+ * iOS "inset grouped": hvid flade, radius 22, ingen skygge. Separatorerne starter ved
  * `inset` px (efter ikonflisen, når rækkerne har en).
  */
 export function InsetList({ children, inset = 16, className = '', label }: { children: ReactNode; inset?: number; className?: string; label?: string }) {

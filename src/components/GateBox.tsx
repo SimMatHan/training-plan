@@ -10,7 +10,7 @@ import { StatusLight } from '../ui/StatusLight';
  * Porten efter rehab-blokken: vises i ugen før porten med trafiklysene for de afgørende uger
  * (det værste lys pr. træning på tværs af monitors).
  */
-export function GateBox({ plan, week }: { plan: Plan; week: Week }) {
+export function GateBox({ plan, week, className = 'mb-10' }: { plan: Plan; week: Week; className?: string }) {
   const gate = parseGate(plan.groin?.gate);
   const show = !!gate && week.weekNo === gate.toWeek - 1;
   const assessments = [...worstByWorkout(usePainAssessments()).values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -20,7 +20,7 @@ export function GateBox({ plan, week }: { plan: Plan; week: Week }) {
   const green = relevant.filter((a) => a.light === 'grøn').length;
 
   return (
-    <section aria-labelledby="gate" className="mb-10">
+    <section aria-labelledby="gate" className={className}>
       <Card>
         <h2 id="gate" className="text-title">
           Port til uge {gate.toWeek}
